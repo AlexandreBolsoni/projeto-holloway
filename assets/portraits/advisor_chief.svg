@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 280" width="256" height="280">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1D2937"/>
+      <stop offset="100%" stop-color="#131C26"/>
+    </linearGradient>
+    <linearGradient id="coatGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2F4259"/>
+      <stop offset="100%" stop-color="#1D2937"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="272" rx="22" fill="url(#bgGrad)" stroke="#E0AE4A" stroke-width="4"/>
+  <circle cx="128" cy="112" r="84" fill="#26364A" opacity="0.55"/>
+  <circle cx="128" cy="112" r="72" fill="none" stroke="#52C4D1" stroke-width="1.5" stroke-dasharray="6 5" opacity="0.5"/>
+  <!-- Officer Uniform Coat & Epaulettes -->
+  <path d="M34 272 L52 188 Q74 166 128 166 Q182 166 204 188 L222 272 Z" fill="url(#coatGrad)" stroke="#5F7690" stroke-width="3"/>
+  <!-- Gold Epaulettes -->
+  <rect x="46" y="176" width="38" height="12" rx="5" transform="rotate(-12 65 182)" fill="#E0AE4A"/>
+  <rect x="172" y="176" width="38" height="12" rx="5" transform="rotate(12 191 182)" fill="#E0AE4A"/>
+  <!-- Shirt & Tie -->
+  <polygon points="108,168 148,168 128,226" fill="#F4F1EA"/>
+  <polygon points="122,174 134,174 137,218 128,230 119,218" fill="#131C26"/>
+  <!-- Collar Lapels -->
+  <polygon points="94,168 108,168 122,222 86,198" fill="#26364A" stroke="#5F7690" stroke-width="2"/>
+  <polygon points="162,168 148,168 134,222 170,198" fill="#26364A" stroke="#5F7690" stroke-width="2"/>
+  <!-- Tactical Ribbons & Star -->
+  <rect x="150" y="208" width="28" height="8" rx="2" fill="#E0AE4A"/>
+  <rect x="150" y="219" width="20" height="7" rx="2" fill="#52C4D1"/>
+  <rect x="172" y="219" width="12" height="7" rx="2" fill="#FA8080"/>
+  <!-- Neck & Head -->
+  <rect x="112" y="142" width="32" height="30" rx="10" fill="#D8B08C"/>
+  <path d="M88 96 Q88 58 128 58 Q168 58 168 96 L166 128 Q164 156 128 158 Q92 156 90 128 Z" fill="#E4BE9B" stroke="#8C6B4F" stroke-width="2"/>
+  <!-- Silver-Templed Hair & Distinguished Mustache -->
+  <path d="M88 102 L85 84 Q92 64 128 64 Q164 64 171 84 L168 102 Z" fill="#4A5564"/>
+  <rect x="86" y="96" width="8" height="20" rx="3" fill="#B4C2D1"/>
+  <rect x="162" y="96" width="8" height="20" rx="3" fill="#B4C2D1"/>
+  <!-- Eyes & Brows -->
+  <rect x="102" y="102" width="16" height="4" rx="2" fill="#34404E"/>
+  <rect x="138" y="102" width="16" height="4" rx="2" fill="#34404E"/>
+  <circle cx="110" cy="112" r="4.2" fill="#131C26"/>
+  <circle cx="146" cy="112" r="4.2" fill="#131C26"/>
+  <!-- Nose & Mustache -->
+  <path d="M128 110 L125 126 L132 127" fill="none" stroke="#A67E5B" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M108 136 Q128 129 148 136 Q138 142 128 139 Q118 142 108 136 Z" fill="#5F6D7E"/>
+  <!-- Officer Peaked Cap -->
+  <path d="M74 78 Q128 42 182 78 L172 90 Q128 78 84 90 Z" fill="#26364A" stroke="#5F7690" stroke-width="2.5"/>
+  <path d="M82 88 Q128 78 174 88 L170 96 Q128 88 86 96 Z" fill="#131C26"/>
+  <line x1="84" y1="87" x2="172" y2="87" stroke="#E0AE4A" stroke-width="3.5"/>
+  <!-- Gold Star Emblem on Cap -->
+  <polygon points="128,60 131,68 140,68 133,73 135,81 128,76 121,81 123,73 116,68 125,68" fill="#E0AE4A"/>
+</svg>

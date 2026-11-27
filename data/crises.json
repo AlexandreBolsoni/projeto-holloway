@@ -1,0 +1,326 @@
+[
+  {
+    "id": "cri_epidemic_outbreak",
+    "title": "Surto Epidêmico Urbano",
+    "category": "health",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Alerta Epidemiológico",
+    "warning_message": "Hospitais superlotados e queda na saúde pública apontam risco de epidemia severa em 2 turnos.",
+    "description": "Um surto contagioso atingiu os principais polos urbanos, paralisando parte da força de trabalho e exigindo resposta imediata do Estado.",
+    "trigger": { "metric": "health", "operator": "<", "threshold": 45.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 5,
+    "choices": [
+      {
+        "id": "emergency_quarantine",
+        "label": "Campanha Sanitária de Emergência",
+        "description": "Gasta reservas do Tesouro para conter o surto e recuperar a saúde.",
+        "effects": { "treasury": -30.0, "health": 10.0, "approval": 4.0, "industry": -2.0 }
+      },
+      {
+        "id": "minimal_containment",
+        "label": "Contenção Mínima",
+        "description": "Preserva o caixa no curto prazo, mas agrava mortalidade e aprovação.",
+        "effects": { "health": -6.0, "approval": -10.0, "industry": -4.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_sanitation_collapse",
+    "title": "Colapso do Saneamento Básico",
+    "category": "health",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Risco Sanitário Crítico",
+    "warning_message": "Redes de água e esgoto operam no limite. Sem verba para Saúde/Saneamento, haverá colapso em 2 turnos.",
+    "description": "Contaminação hídrica em bairros operários derrubou a produtividade e gerou forte indignação nas cidades.",
+    "trigger": { "metric": "sanitation", "operator": "<", "threshold": 42.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 5,
+    "choices": [
+      {
+        "id": "rebuild_waterworks",
+        "label": "Obras Emergenciais de Água",
+        "description": "Investimento pesado para estabilizar o saneamento.",
+        "effects": { "treasury": -28.0, "sanitation": 12.0, "health": 4.0, "approval": 3.0 }
+      },
+      {
+        "id": "ration_water",
+        "label": "Racionamento Urbano",
+        "description": "Evita gasto imediato, mas prejudica saúde e moral pública.",
+        "effects": { "sanitation": -4.0, "health": -5.0, "approval": -9.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_general_strike",
+    "title": "Greve Geral Metalúrgica",
+    "category": "economy",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Agitação Sindical nas Fábricas",
+    "warning_message": "Baixa aprovação popular está inflamando paralisações industriais. Contenha em até 2 turnos.",
+    "description": "Operários das usinas estratégicas paralisaram a produção exigindo melhores condições e alívio tributário.",
+    "trigger": { "metric": "approval", "operator": "<", "threshold": 38.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 4,
+    "choices": [
+      {
+        "id": "negotiate_wages",
+        "label": "Negociar Acordo Salarial",
+        "description": "Restaura a paz social usando recursos do Tesouro.",
+        "effects": { "treasury": -25.0, "approval": 11.0, "industry": 2.0 }
+      },
+      {
+        "id": "enforce_martial_shift",
+        "label": "Intervenção Estatal nas Usinas",
+        "description": "Força retorno imediato, mas aprofunda ressentimento e reduz lealdade.",
+        "effects": { "approval": -8.0, "industry": -3.0, "cabinet_loyalty": -6.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_cabinet_insubordination",
+    "title": "Crise de Lealdade no Gabinete",
+    "category": "loyalty",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Tensão Interna no Ministério",
+    "warning_message": "Um ministro apresenta lealdade crítica. Sem verba ou respaldo político, haverá ruptura em 2 turnos.",
+    "description": "Membros do alto escalão contestaram publicamente a condução orçamentária do Estado-Maior, ameaçando renúncia coletiva.",
+    "trigger": { "metric": "min_loyalty", "operator": "<=", "threshold": 35.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 5,
+    "choices": [
+      {
+        "id": "concede_autonomy",
+        "label": "Conceder Verba de Contingência",
+        "description": "Recomponha a confiança do gabinete com crédito suplementar.",
+        "effects": { "treasury": -22.0, "cabinet_loyalty": 16.0, "approval": 2.0 }
+      },
+      {
+        "id": "reassert_command",
+        "label": "Impor Disciplina de Comando",
+        "description": "Mantém o orçamento intacto, mas gera ruído público e desgaste científico.",
+        "effects": { "approval": -7.0, "cabinet_loyalty": 6.0, "research": -3.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_fuel_shortage",
+    "title": "Colapso de Suprimentos de Petróleo",
+    "category": "supply",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Reservas de Combustível no Limite",
+    "warning_message": "Estoques críticos de petróleo ameaçam paralisar blindados e transporte em 2 turnos.",
+    "description": "Faltou combustível para comboios logísticos e batalhões blindados, forçando racionamento severo.",
+    "trigger": { "metric": "oil", "operator": "<", "threshold": 10.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 4,
+    "choices": [
+      {
+        "id": "spot_oil_import",
+        "label": "Importação Emergencial",
+        "description": "Compra petróleo caro no mercado paralelo para salvar a logística.",
+        "effects": { "treasury": -32.0, "oil": 22.0 }
+      },
+      {
+        "id": "domestic_rationing",
+        "label": "Racionamento Civil Rigoroso",
+        "description": "Redireciona combustível para o Estado às custas da indústria e aprovação.",
+        "effects": { "oil": 10.0, "approval": -7.0, "industry": -3.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_food_rationing",
+    "title": "Escassez Grave de Alimentos",
+    "category": "supply",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Alerta de Abastecimento Alimentar",
+    "warning_message": "Armazéns públicos estão baixos; risco de desabastecimento severo em 2 turnos.",
+    "description": "Filas de racionamento se espalharam pelo país, pressionando a saúde pública e a estabilidade social.",
+    "trigger": { "metric": "food", "operator": "<", "threshold": 12.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 4,
+    "choices": [
+      {
+        "id": "import_grain",
+        "label": "Compra Emergencial de Grãos",
+        "description": "Reabastece os estoques nacionais com recursos do Tesouro.",
+        "effects": { "treasury": -26.0, "food": 24.0, "approval": 3.0 }
+      },
+      {
+        "id": "tighten_quotas",
+        "label": "Reduzir Cotas de Consumo",
+        "description": "Segura o caixa, mas derruba saúde e apoio popular.",
+        "effects": { "food": 8.0, "health": -5.0, "approval": -8.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_fiscal_default",
+    "title": "Crise Fiscal e Fuga de Crédito",
+    "category": "economy",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Alerta de Insolvência do Tesouro",
+    "warning_message": "Caixa negativo persistente ameaça provocar moratória interna em 2 turnos.",
+    "description": "Fornecedores estratégicos suspenderam entregas por atraso nos pagamentos do Estado.",
+    "trigger": { "metric": "treasury", "operator": "<", "threshold": 0.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 4,
+    "choices": [
+      {
+        "id": "war_bonds",
+        "label": "Emitir Títulos de Defesa Nacional",
+        "description": "Levanta liquidez imediata, mas exige sacrifício popular.",
+        "effects": { "treasury": 45.0, "approval": -6.0 }
+      },
+      {
+        "id": "cut_state_contracts",
+        "label": "Suspender Contratos Públicos",
+        "description": "Reduz o rombo, mas retrai indústria e ciência.",
+        "effects": { "treasury": 25.0, "industry": -4.0, "research": -3.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_ore_bottleneck",
+    "title": "Gargalo de Minério Estratégico",
+    "category": "supply",
+    "severity": "moderate",
+    "warning_lead_turns": 1,
+    "warning_title": "Baixo Estoque de Minério",
+    "warning_message": "Siderúrgicas operam com reserva mínima de minério.",
+    "description": "Sem minério suficiente, fundições reduziram turnos e atrasaram peças estruturais.",
+    "trigger": { "metric": "ore", "operator": "<", "threshold": 10.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 4,
+    "choices": [
+      {
+        "id": "buy_strategic_ore",
+        "label": "Adquirir Lote de Minério",
+        "description": "Normaliza as usinas mediante pagamento à vista.",
+        "effects": { "treasury": -22.0, "ore": 22.0 }
+      },
+      {
+        "id": "scrap_recycling",
+        "label": "Campanha Nacional de Sucata",
+        "description": "Alternativa barata com ganho moderado e leve desgaste popular.",
+        "effects": { "ore": 12.0, "approval": -3.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_diplomatic_ultimatum",
+    "title": "Pressão Diplomática de Bloco",
+    "category": "diplomacy",
+    "severity": "moderate",
+    "warning_lead_turns": 1,
+    "warning_title": "Escalada Diplomática Internacional",
+    "warning_message": "A Tensão Global elevada motivou cobranças formais das grandes potências.",
+    "description": "Embaixadores estrangeiros pressionam por garantias de trânsito comercial e posicionamento político claro.",
+    "trigger": { "metric": "global_tension", "operator": ">=", "threshold": 60.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 5,
+    "choices": [
+      {
+        "id": "diplomatic_concessions",
+        "label": "Acordo de Moderação",
+        "description": "Reduz a Tensão Global pagando compensações comerciais.",
+        "effects": { "treasury": -16.0, "global_tension": -6.0, "approval": 2.0 }
+      },
+      {
+        "id": "sovereign_defiance",
+        "label": "Afirmar Soberania Irrestrita",
+        "description": "Eleva o orgulho nacional, mas acirra a tensão internacional.",
+        "effects": { "approval": 5.0, "global_tension": 5.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_industrial_sabotage",
+    "title": "Sabotagem em Parque Fabril",
+    "category": "diplomacy",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Atividade de Espionagem Detectada",
+    "warning_message": "Tensão global extrema atraiu agentes estrangeiros para seus centros industriais (2 turnos).",
+    "description": "Explosões coordenadas danificaram linhas de montagem estratégicas, exigindo reforço de contrainteligência.",
+    "trigger": { "metric": "global_tension", "operator": ">=", "threshold": 78.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 6,
+    "choices": [
+      {
+        "id": "counter_intel_sweep",
+        "label": "Operação de Contrainteligência",
+        "description": "Financia segurança fabril e repara rapidamente as linhas.",
+        "effects": { "treasury": -24.0, "industry": -1.0, "research": 2.0 }
+      },
+      {
+        "id": "absorb_losses",
+        "label": "Absorver Perdas e Seguir",
+        "description": "Evita gasto imediato, mas compromete capacidade industrial.",
+        "effects": { "industry": -5.0, "approval": -4.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_brain_drain",
+    "title": "Êxodo de Engenheiros e Cientistas",
+    "category": "economy",
+    "severity": "moderate",
+    "warning_lead_turns": 1,
+    "warning_title": "Descontentamento nos Institutos de P&D",
+    "warning_message": "Baixa confiança política ameaça a permanência de pesquisadores estratégicos.",
+    "description": "Pesquisadores-chave receberam convites estrangeiros diante da instabilidade interna.",
+    "trigger": { "metric": "approval", "operator": "<", "threshold": 46.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 5,
+    "choices": [
+      {
+        "id": "research_grants",
+        "label": "Bolsas Estratégicas de Estado",
+        "description": "Retém talentos e impulsiona a ciência nacional.",
+        "effects": { "treasury": -18.0, "research": 4.0, "cabinet_loyalty": 4.0 }
+      },
+      {
+        "id": "restrict_passports",
+        "label": "Restrição Administrativa",
+        "description": "Impede saídas sem custo fiscal, mas reduz moral acadêmica.",
+        "effects": { "research": -2.0, "approval": -4.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_arms_summit",
+    "title": "Conferência Internacional de Armamentos",
+    "category": "diplomacy",
+    "severity": "moderate",
+    "warning_lead_turns": 1,
+    "warning_title": "Convite Diplomático em Genebra",
+    "warning_message": "Potências convocaram cúpula extraordinária sobre corrida armamentista.",
+    "description": "Sua delegação pode usar a conferência para desacelerar a tensão ou negociar transferência tecnológica.",
+    "trigger": { "metric": "global_tension", "operator": ">=", "threshold": 50.0 },
+    "era_availability": [1, 2, 3],
+    "cooldown_turns": 6,
+    "choices": [
+      {
+        "id": "sign_detente",
+        "label": "Assinar Protocolo de Distensão",
+        "description": "Alivia a Tensão Global e fortalece sua imagem externa.",
+        "effects": { "global_tension": -7.0, "approval": 4.0 }
+      },
+      {
+        "id": "tech_exchange",
+        "label": "Focar em Intercâmbio Técnico",
+        "description": "Investe verba diplomática para absorver avanços científicos.",
+        "effects": { "treasury": -15.0, "research": 5.0, "global_tension": 2.0 }
+      }
+    ]
+  }
+]

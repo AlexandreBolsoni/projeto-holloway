@@ -1,0 +1,542 @@
+class_name BlocAI
+extends RefCounted
+
+const GameStateScript = preload("res://core/game_state.gd")
+const SeededRngScript = preload("res://core/seeded_rng.gd")
+const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
+
+const ERA1_BLOCS: Array[String] = ["allies", "axis", "comintern"]
+const ERA23_BLOCS: Array[String] = ["pole_alpha", "pole_beta"]
+
+
+static func get_available_blocs(era: int, state: RefCounted = null) -> Array[String]:
+	var blocs: Array[String] = []
+	if era >= 2:
+		blocs.assign(ERA23_BLOCS)
+		return blocs
+	blocs.assign(ERA1_BLOCS)
+	if state != null and (state.active_alt_scenarios.has("alt_sovereign_south") or state.player_bloc == "sovereign_league"):
+		blocs.append("sovereign_league")
+	return blocs
+
+
+static func support_or_align_bloc(
+	state: RefCounted,
+	target_bloc: String,
+	catalog: RefCounted = null
+) -> Dictionary:
+	var valid_blocs: Array[String] = get_available_blocs(state.era, state)
+	if not valid_blocs.has(target_bloc):
+		return {"ok": false, "message": "Bloco geopolítico inválido para a Era %d." % state.era}
+
+	var bloc_label: String = _resolve_bloc_label(state, target_bloc, catalog)
+	var current_target: String = str(state.bloc_alignment_support.get("target_bloc", ""))
+	var current_level: int = int(state.bloc_alignment_support.get("level", 0))
+
+	if state.player_bloc != "non_aligned" and state.player_bloc == target_bloc:
+		return {"ok": false, "message": "Sua nação já está formalmente alinhada ao %s." % bloc_label}
+
+	if state.player_bloc != "non_aligned" and state.player_bloc != target_bloc:
+		return {"ok": false, "message": "Ação exclusiva para países não-alinhados."}
+
+	if current_level == 1 and current_target == target_bloc:
+		state.player_bloc = target_bloc
+		state.bloc_alignment_support = {"target_bloc": target_bloc, "level": 2}
+		state.nation["research_points"] = float(state.nation.get("research_points", 0.0)) + 15.0
+		var stockpile: Dictionary = state.nation.get("stockpile", {}) as Dictionary
+		stockpile["oil"] = float(stockpile.get("oil", 0.0)) + 10.0
+		stockpile["ore"] = float(stockpile.get("ore", 0.0)) + 10.0
+		state.nation["stockpile"] = stockpile
+		state.global_tension = clampf(state.global_tension + 4.5, 0.0, 100.0)
+		_shift_bloc_relations(state, target_bloc, 25.0, -25.0, valid_blocs)
+		return {
+			"ok": true,
+			"level": 2,
+			"message": "Alinhamento formal concluído com %s! Recebeu +15 P&D e suprimentos estratégicos." % bloc_label
+		}
+
+	state.bloc_alignment_support = {"target_bloc": target_bloc, "level": 1}
+	state.global_tension = clampf(state.global_tension + 2.0, 0.0, 100.0)
+	_shift_bloc_relations(state, target_bloc, 18.0, -12.0, valid_blocs)
+	return {
+		"ok": true,
+		"level": 1,
+		"message": "Apoio logístico declarado a %s! Auxílio trimestral ativado. Acione novamente para alinhamento formal." % bloc_label
+	}
+
+
+static func run_espionage_operation(state: RefCounted, target_country_id: String) -> Dictionary:
+	if state.era < 2:
+		return {"ok": false, "message": "Operações de espionagem estratégica liberam a partir da Era 2 (Guerra Fria)."}
+	if not state.ai_nations.has(target_country_id):
+		return {"ok": false, "message": "Alvo inválido para operação de inteligência."}
+	var treasury: float = float(state.nation.get("treasury", 0.0))
+	if treasury < 16.0:
+		return {"ok": false, "message": "Tesouro insuficiente para operação de inteligência (custo: $ 16M)."}
+
+	state.nation["treasury"] = roundf((treasury - 16.0) * 10.0) / 10.0
+	state.espionage_level = clampf(state.espionage_level + 6.0, 0.0, 100.0)
+	state.nation["research_points"] = float(state.nation.get("research_points", 0.0)) + 14.0
+	state.arms_race_index = clampf(state.arms_race_index + 3.0, 0.0, 100.0)
+	state.global_tension = clampf(state.global_tension + 2.5, 0.0, 100.0)
+
+	var ai: Dictionary = state.ai_nations[target_country_id] as Dictionary
+	var rel: float = clampf(float(ai.get("relation_with_player", 0.0)) - 8.0, -100.0, 100.0)
+	ai["relation_with_player"] = rel
+	ai["stance"] = GameStateScript.relation_to_stance(rel)
+	state.ai_nations[target_country_id] = ai
+
+	return {"ok": true, "message": "Operação de inteligência concluída: +14 P&D e Espionagem +6 (Tensão +2.5)."}
+
+
+static func reaffirm_neutrality(state: RefCounted) -> Dictionary:
+	if state.player_bloc != "non_aligned":
+		return {"ok": false, "message": "Sua nação já integra um bloco formal."}
+	var treasury: float = float(state.nation.get("treasury", 0.0))
+	if treasury < 10.0:
+		return {"ok": false, "message": "Tesouro insuficiente para conferência de neutralidade (custo: $ 10M)."}
+	state.nation["treasury"] = roundf((treasury - 10.0) * 10.0) / 10.0
+	state.bloc_alignment_support = {"target_bloc": "", "level": 0}
+	state.pending_diplomatic_cooling += 3.0
+	state.global_tension = clampf(state.global_tension - 3.0, 0.0, 100.0)
+	for cid: String in state.ai_nations.keys():
+		var ai: Dictionary = state.ai_nations[cid] as Dictionary
+		var rel: float = clampf(float(ai.get("relation_with_player", 0.0)) + 4.0, -100.0, 100.0)
+		ai["relation_with_player"] = rel
+		ai["stance"] = GameStateScript.relation_to_stance(rel)
+		state.ai_nations[cid] = ai
+	return {"ok": true, "message": "Neutralidade armada reafirmada. Tensão Global reduzida em -3."}
+
+
+static func diplomatic_outreach(state: RefCounted, target_country_id: String) -> Dictionary:
+	if not state.ai_nations.has(target_country_id):
+		return {"ok": false, "message": "País alvo indisponível para diplomacia."}
+	var treasury: float = float(state.nation.get("treasury", 0.0))
+	if treasury < 12.0:
+		return {"ok": false, "message": "Tesouro insuficiente para missão diplomática (custo: $ 12M)."}
+	state.nation["treasury"] = roundf((treasury - 12.0) * 10.0) / 10.0
+	var ai: Dictionary = state.ai_nations[target_country_id] as Dictionary
+	var rel: float = clampf(float(ai.get("relation_with_player", 0.0)) + 14.0, -100.0, 100.0)
+	ai["relation_with_player"] = rel
+	ai["stance"] = GameStateScript.relation_to_stance(rel)
+	state.ai_nations[target_country_id] = ai
+	state.pending_diplomatic_cooling += 2.0
+	return {"ok": true, "message": "Missão diplomática enviada. Relação bilateral melhorada (+14)."}
+
+
+static func mobilize_division(state: RefCounted) -> Dictionary:
+	var treasury: float = float(state.nation.get("treasury", 0.0))
+	var stockpile: Dictionary = state.nation.get("stockpile", {}) as Dictionary
+	var ore: float = float(stockpile.get("ore", 0.0))
+	var food: float = float(stockpile.get("food", 0.0))
+	if treasury < 20.0 or ore < 8.0 or food < 8.0:
+		return {"ok": false, "message": "Recursos insuficientes para mobilizar divisão (requer $ 20M no Caixa, 8 Minério e 8 Alimentos)."}
+	state.nation["treasury"] = roundf((treasury - 20.0) * 10.0) / 10.0
+	stockpile["ore"] = roundf((ore - 8.0) * 10.0) / 10.0
+	stockpile["food"] = roundf((food - 8.0) * 10.0) / 10.0
+	state.nation["stockpile"] = stockpile
+	state.nation["divisions"] = int(state.nation.get("divisions", 0)) + 1
+	state.global_tension = clampf(state.global_tension + 1.2, 0.0, 100.0)
+	return {"ok": true, "message": "Nova divisão mobilizada! Total agora: %d divisões." % int(state.nation["divisions"])}
+
+
+static func adjust_front_divisions(state: RefCounted, front_id: String, delta: int) -> Dictionary:
+	for i: int in range(state.fronts.size()):
+		var front: Dictionary = state.fronts[i] as Dictionary
+		if str(front.get("id", "")) != front_id or str(front.get("status", "")) != "active":
+			continue
+		var current_assigned: int = int(front.get("player_divisions_assigned", 0))
+		if delta > 0:
+			var free_divs: int = state.get_free_divisions()
+			if free_divs < delta:
+				return {"ok": false, "message": "Sem divisões disponíveis na reserva para reforçar esta frente."}
+			front["player_divisions_assigned"] = current_assigned + delta
+		elif delta < 0:
+			if current_assigned + delta < 0:
+				return {"ok": false, "message": "A frente não possui tantas divisões alocadas."}
+			front["player_divisions_assigned"] = current_assigned + delta
+		state.fronts[i] = front
+		return {"ok": true, "message": "Divisões na frente ajustadas para %d." % int(front["player_divisions_assigned"])}
+	return {"ok": false, "message": "Frente ativa não encontrada."}
+
+
+static func open_front(
+	state: RefCounted,
+	catalog: RefCounted,
+	opponent_country_id: String
+) -> Dictionary:
+	for f_var: Variant in state.fronts:
+		var existing: Dictionary = f_var as Dictionary
+		if str(existing.get("opponent_country_id", "")) == opponent_country_id and str(existing.get("status", "")) == "active":
+			return existing
+
+	var opp_country: Dictionary = catalog.get_country(opponent_country_id)
+	var opp_name: String = str(opp_country.get("name", opponent_country_id.to_upper()))
+	var ai_data: Dictionary = state.ai_nations.get(opponent_country_id, {}) as Dictionary
+	var opp_power: float = float(ai_data.get("military_power", 90.0))
+
+	var initial_assigned: int = _allocate_initial_divisions_for_new_front(state)
+
+	var front_id: String = "front_%d" % state.next_front_seq
+	state.next_front_seq += 1
+
+	var era_scale: float = 0.58 if state.era == 1 else (0.64 if state.era == 2 else 0.72)
+	var enemy_strength: float = clampf(opp_power * era_scale, 45.0, 210.0)
+	var new_front: Dictionary = {
+		"id": front_id,
+		"opponent_country_id": opponent_country_id,
+		"name": "Frente contra %s" % opp_name,
+		"progress": 0.0,
+		"enemy_strength": roundf(enemy_strength * 10.0) / 10.0,
+		"player_divisions_assigned": initial_assigned,
+		"status": "active",
+		"opened_on_turn": state.turn
+	}
+	state.fronts.append(new_front)
+	return new_front
+
+
+static func _allocate_initial_divisions_for_new_front(state: RefCounted) -> int:
+	var free_divs: int = state.get_free_divisions()
+	if free_divs > 0:
+		var desired: int = ceili(float(free_divs) * 0.5)
+		return clampi(desired, 1, free_divs)
+
+	var donor_idx: int = -1
+	var max_assigned: int = 1
+	for i: int in range(state.fronts.size()):
+		var f: Dictionary = state.fronts[i] as Dictionary
+		if str(f.get("status", "")) != "active":
+			continue
+		var assigned: int = int(f.get("player_divisions_assigned", 0))
+		if assigned > max_assigned:
+			max_assigned = assigned
+			donor_idx = i
+	if donor_idx != -1:
+		var donor: Dictionary = state.fronts[donor_idx] as Dictionary
+		donor["player_divisions_assigned"] = int(donor.get("player_divisions_assigned", 1)) - 1
+		state.fronts[donor_idx] = donor
+		return 1
+	return 0
+
+
+static func process_turn(
+	state: RefCounted,
+	catalog: RefCounted,
+	rng: RefCounted
+) -> Dictionary:
+	# 1. Era-calibrated Global Tension & Arms Race evolution
+	var era_drift: float = 2.4 if state.era == 1 else (1.3 if state.era == 2 else 2.1)
+	var defense_share: int = int(state.budget.get("defense", 25))
+	var science_share: int = int(state.budget.get("science", 25))
+	var rearm_signal: float = 1.6 if defense_share >= 35 else 0.0
+	var prod_signal: float = float(state.production_queue.size()) * 0.6
+	var cooling: float = state.pending_diplomatic_cooling
+	state.pending_diplomatic_cooling = 0.0
+
+	if state.era == 2:
+		# Cold War AI focuses heavily on Arms Race, Espionage, and R&D
+		var race_gain: float = 2.2 + (1.4 if science_share >= 25 else 0.4) + float(state.production_queue.size()) * 0.8
+		state.arms_race_index = clampf(roundf((state.arms_race_index + race_gain) * 10.0) / 10.0, 0.0, 100.0)
+	elif state.era == 3:
+		# Tech War exerts cyber pressure when global tension is high
+		if state.global_tension >= 65.0:
+			state.cyber_defense_level = clampf(state.cyber_defense_level - 1.2, 0.0, 100.0)
+
+	var tension_delta: float = era_drift + rearm_signal + prod_signal - cooling
+	state.global_tension = clampf(roundf((state.global_tension + tension_delta) * 10.0) / 10.0, 0.0, 100.0)
+
+	# 2. Update AI nations' military power, tech power & relations
+	var most_hostile_id: String = ""
+	var lowest_relation: float = 999.0
+
+	var ai_growth_mult: float = float(DifficultyConfigScript.get_params(state.difficulty_mode).get("ai_growth_mult", 1.0))
+
+	for cid: String in state.ai_nations.keys():
+		var ai: Dictionary = state.ai_nations[cid] as Dictionary
+		var ai_bloc: String = str(ai.get("bloc", "non_aligned"))
+		var current_power: float = float(ai.get("military_power", 80.0))
+		var current_tech: float = float(ai.get("tech_power", 45.0))
+
+		var mil_growth: float = ((1.5 + (state.global_tension / 55.0) + rng.next_float() * 1.2) if state.era != 2 else (0.9 + rng.next_float() * 0.8)) * ai_growth_mult
+		var tech_growth: float = ((0.6 if state.era == 1 else (2.4 if state.era == 2 else 1.8)) + rng.next_float() * 0.5) * ai_growth_mult
+		ai["military_power"] = roundf((current_power + mil_growth) * 10.0) / 10.0
+		ai["tech_power"] = clampf(roundf((current_tech + tech_growth) * 10.0) / 10.0, 0.0, 100.0)
+
+		var rel: float = float(ai.get("relation_with_player", 0.0))
+		if state.global_tension >= 58.0 and _are_rival_blocs(state.player_bloc, ai_bloc):
+			rel -= (2.5 if state.era == 2 else 4.5)
+		elif state.global_tension >= 68.0 and state.player_bloc == "non_aligned" and ai_bloc != "non_aligned":
+			var sup_target: String = str(state.bloc_alignment_support.get("target_bloc", ""))
+			if not sup_target.is_empty() and sup_target != ai_bloc:
+				rel -= 3.5
+			elif sup_target.is_empty():
+				rel -= 1.5
+
+		rel = clampf(roundf(rel * 10.0) / 10.0, -100.0, 100.0)
+		ai["relation_with_player"] = rel
+		ai["stance"] = GameStateScript.relation_to_stance(rel)
+		state.ai_nations[cid] = ai
+
+		if rel < lowest_relation and ai_bloc != "non_aligned":
+			lowest_relation = rel
+			most_hostile_id = cid
+
+	# 3. Direct war threshold is strongly deterred in Era 2 (Cold War) and escalated in Era 1 & Era 3
+	var opened_fronts: Array = []
+	var active_count: int = state.get_active_fronts_count()
+	var front_tension_threshold: float = 68.0 if state.era == 1 else (86.0 if state.era == 2 else 70.0)
+	var forced_tension_threshold: float = 80.0 if state.era == 1 else (94.0 if state.era == 2 else 82.0)
+
+	if active_count < 2 and state.global_tension >= front_tension_threshold and not most_hostile_id.is_empty():
+		var hostile_ai: Dictionary = state.ai_nations[most_hostile_id] as Dictionary
+		var hostile_rel: float = float(hostile_ai.get("relation_with_player", 0.0))
+		var should_open: bool = (hostile_rel <= -45.0) or (state.global_tension >= forced_tension_threshold and active_count == 0)
+		if should_open:
+			var already_fighting: bool = false
+			for f_var: Variant in state.fronts:
+				var f: Dictionary = f_var as Dictionary
+				if str(f.get("opponent_country_id", "")) == most_hostile_id and str(f.get("status", "")) == "active":
+					already_fighting = true
+					break
+			if not already_fighting:
+				var created_front: Dictionary = open_front(state, catalog, most_hostile_id)
+				opened_fronts.append(created_front.duplicate(true))
+
+	# 4. Autonomous AI-vs-AI Wars (USA x Japan, Germany x UK/USSR, Pole Alpha x Pole Beta) so the world fights organically!
+	var war_rng: RefCounted = SeededRngScript.new(state.diplomacy_rng_state)
+	var ai_war_events: Array = process_ai_wars_step(state, catalog, war_rng, 1.0)
+	state.diplomacy_rng_state = war_rng.state
+
+	return {
+		"tension_delta": roundf(tension_delta * 10.0) / 10.0,
+		"global_tension": state.global_tension,
+		"arms_race_index": state.arms_race_index,
+		"opened_fronts": opened_fronts,
+		"ai_war_events": ai_war_events
+	}
+
+
+static func get_active_ai_wars(state: RefCounted) -> Array:
+	var list: Array = []
+	for w_var: Variant in state.ai_wars:
+		var w: Dictionary = w_var as Dictionary
+		if str(w.get("status", "")) == "active":
+			list.append(w)
+	return list
+
+
+static func find_active_ai_war_for(state: RefCounted, country_id: String) -> Dictionary:
+	for w_var: Variant in state.ai_wars:
+		var w: Dictionary = w_var as Dictionary
+		if str(w.get("status", "")) != "active":
+			continue
+		if str(w.get("attacker_id", "")) == country_id or str(w.get("defender_id", "")) == country_id:
+			return w
+	return {}
+
+
+static func open_ai_war(
+	state: RefCounted,
+	catalog: RefCounted,
+	attacker_id: String,
+	defender_id: String
+) -> Dictionary:
+	for w_var: Variant in state.ai_wars:
+		var ex: Dictionary = w_var as Dictionary
+		if str(ex.get("status", "")) != "active":
+			continue
+		var a0: String = str(ex.get("attacker_id", ""))
+		var d0: String = str(ex.get("defender_id", ""))
+		if (a0 == attacker_id and d0 == defender_id) or (a0 == defender_id and d0 == attacker_id):
+			return ex
+
+	var att_name: String = str(catalog.get_country(attacker_id).get("name", attacker_id.to_upper())) if catalog != null else attacker_id.to_upper()
+	var def_name: String = str(catalog.get_country(defender_id).get("name", defender_id.to_upper())) if catalog != null else defender_id.to_upper()
+	var wid: String = "aiwar_%d" % state.next_ai_war_seq
+	state.next_ai_war_seq += 1
+
+	var war_entry: Dictionary = {
+		"id": wid,
+		"attacker_id": attacker_id,
+		"defender_id": defender_id,
+		"attacker_name": att_name,
+		"defender_name": def_name,
+		"name": "%s × %s" % [att_name, def_name],
+		"progress": 0.0,
+		"status": "active",
+		"opened_on_turn": state.turn
+	}
+	state.ai_wars.append(war_entry)
+
+	if state.ai_nations.has(defender_id):
+		var def_ai: Dictionary = state.ai_nations[defender_id] as Dictionary
+		def_ai["under_attack"] = true
+		state.ai_nations[defender_id] = def_ai
+
+	return war_entry
+
+
+static func process_ai_wars_step(
+	state: RefCounted,
+	catalog: RefCounted,
+	rng: RefCounted,
+	step_scale: float = 1.0
+) -> Array:
+	var events: Array = []
+	var active_wars: Array = get_active_ai_wars(state)
+
+	# Advance existing AI-vs-AI fronts
+	for i: int in range(state.ai_wars.size()):
+		var w: Dictionary = (state.ai_wars[i] as Dictionary).duplicate(true)
+		if str(w.get("status", "")) != "active":
+			continue
+		var att_id: String = str(w.get("attacker_id", ""))
+		var def_id: String = str(w.get("defender_id", ""))
+		if not state.ai_nations.has(att_id) or not state.ai_nations.has(def_id):
+			w["status"] = "resolved"
+			state.ai_wars[i] = w
+			continue
+
+		var att_ai: Dictionary = state.ai_nations[att_id] as Dictionary
+		var def_ai: Dictionary = state.ai_nations[def_id] as Dictionary
+		var att_score: float = float(att_ai.get("military_power", 90.0)) + float(att_ai.get("tech_power", 50.0)) * 0.35
+		var def_score: float = float(def_ai.get("military_power", 90.0)) + float(def_ai.get("tech_power", 50.0)) * 0.35
+		var swing: float = ((att_score - def_score) / maxf(40.0, att_score + def_score)) * 28.0 + (rng.next_float() - 0.5) * 14.0
+		var new_prog: float = clampf(float(w.get("progress", 0.0)) + swing * step_scale, -100.0, 100.0)
+		w["progress"] = roundf(new_prog * 10.0) / 10.0
+
+		if absf(new_prog) >= 100.0:
+			w["status"] = "resolved"
+			var winner_id: String = att_id if new_prog >= 100.0 else def_id
+			var loser_id: String = def_id if new_prog >= 100.0 else att_id
+			var win_ai: Dictionary = state.ai_nations[winner_id] as Dictionary
+			var lose_ai: Dictionary = state.ai_nations[loser_id] as Dictionary
+			win_ai["military_power"] = roundf((float(win_ai.get("military_power", 90.0)) + 14.0) * 10.0) / 10.0
+			lose_ai["military_power"] = maxf(45.0, roundf((float(lose_ai.get("military_power", 90.0)) - 12.0) * 10.0) / 10.0)
+			lose_ai["under_attack"] = false
+			win_ai["under_attack"] = false
+			state.ai_nations[winner_id] = win_ai
+			state.ai_nations[loser_id] = lose_ai
+			var win_name: String = str(w.get("attacker_name", "")) if winner_id == att_id else str(w.get("defender_name", ""))
+			var lose_name: String = str(w.get("defender_name", "")) if winner_id == att_id else str(w.get("attacker_name", ""))
+			events.append("⚔ Desfecho Internacional: %s impôs vitória militar sobre %s!" % [win_name, lose_name])
+		else:
+			def_ai["under_attack"] = (new_prog > -10.0)
+			att_ai["under_attack"] = (new_prog < -15.0)
+			state.ai_nations[def_id] = def_ai
+			state.ai_nations[att_id] = att_ai
+
+		state.ai_wars[i] = w
+
+	# Ignite new autonomous rival-bloc wars when tension rises (USA x Japan, Germany x UK, Germany x USSR, etc.)
+	active_wars = get_active_ai_wars(state)
+	var min_tension_for_ai_war: float = 41.0 if state.era == 1 else (58.0 if state.era == 2 else 46.0)
+	if active_wars.size() < 3 and state.global_tension >= min_tension_for_ai_war:
+		var historical_pairs: Array = [
+			["deu", "gbr"],
+			["jpn", "usa"],
+			["deu", "ussr"],
+			["deu", "usa"],
+			["jpn", "gbr"],
+			["ussr", "jpn"]
+		]
+		var picked_pair: Array = []
+		for p_var: Variant in historical_pairs:
+			var pair: Array = p_var as Array
+			var c_a: String = str(pair[0])
+			var c_b: String = str(pair[1])
+			if not state.ai_nations.has(c_a) or not state.ai_nations.has(c_b):
+				continue
+			var b_a: String = str((state.ai_nations[c_a] as Dictionary).get("bloc", "non_aligned"))
+			var b_b: String = str((state.ai_nations[c_b] as Dictionary).get("bloc", "non_aligned"))
+			if not _are_rival_blocs(b_a, b_b):
+				continue
+			if not find_active_ai_war_for(state, c_a).is_empty() and not find_active_ai_war_for(state, c_b).is_empty():
+				continue
+			var dup: bool = false
+			for aw_var: Variant in active_wars:
+				var aw: Dictionary = aw_var as Dictionary
+				var x0: String = str(aw.get("attacker_id", ""))
+				var y0: String = str(aw.get("defender_id", ""))
+				if (x0 == c_a and y0 == c_b) or (x0 == c_b and y0 == c_a):
+					dup = true
+					break
+			if not dup:
+				picked_pair = [c_a, c_b]
+				break
+
+		# Fallback for dynamic Era 2 / Era 3 poles
+		if picked_pair.is_empty():
+			var ai_ids: Array = state.ai_nations.keys()
+			for idx_a: int in range(ai_ids.size()):
+				var id_a: String = str(ai_ids[idx_a])
+				var bl_a: String = str((state.ai_nations[id_a] as Dictionary).get("bloc", "non_aligned"))
+				if bl_a == "non_aligned":
+					continue
+				for idx_b: int in range(idx_a + 1, ai_ids.size()):
+					var id_b: String = str(ai_ids[idx_b])
+					var bl_b: String = str((state.ai_nations[id_b] as Dictionary).get("bloc", "non_aligned"))
+					if _are_rival_blocs(bl_a, bl_b) and find_active_ai_war_for(state, id_a).is_empty():
+						picked_pair = [id_a, id_b]
+						break
+				if not picked_pair.is_empty():
+					break
+
+		if not picked_pair.is_empty() and (active_wars.is_empty() or rng.next_float() < 0.65):
+			var opened_w: Dictionary = open_ai_war(state, catalog, str(picked_pair[0]), str(picked_pair[1]))
+			events.append("🌍 GUERRA MUNDIAL EM CURSO: %s entrou em confronto armado contra %s!" % [
+				str(opened_w.get("attacker_name", "")),
+				str(opened_w.get("defender_name", ""))
+			])
+
+	return events
+
+
+static func _shift_bloc_relations(
+	state: RefCounted,
+	favored_bloc: String,
+	ally_delta: float,
+	rival_delta: float,
+	valid_blocs: Array[String]
+) -> void:
+	for cid: String in state.ai_nations.keys():
+		var ai: Dictionary = state.ai_nations[cid] as Dictionary
+		var ai_bloc: String = str(ai.get("bloc", "non_aligned"))
+		var rel: float = float(ai.get("relation_with_player", 0.0))
+		if ai_bloc == favored_bloc:
+			rel += ally_delta
+		elif valid_blocs.has(ai_bloc):
+			rel += rival_delta
+		rel = clampf(rel, -100.0, 100.0)
+		ai["relation_with_player"] = rel
+		ai["stance"] = GameStateScript.relation_to_stance(rel)
+		state.ai_nations[cid] = ai
+
+
+static func _are_rival_blocs(bloc_a: String, bloc_b: String) -> bool:
+	if bloc_a == "non_aligned" or bloc_b == "non_aligned":
+		return false
+	return bloc_a != bloc_b
+
+
+static func _resolve_bloc_label(state: RefCounted, bloc_id: String, catalog: RefCounted) -> String:
+	if catalog != null:
+		return state.get_bloc_display_name(bloc_id, catalog)
+	match bloc_id:
+		"allies":
+			return "Bloco Aliado"
+		"axis":
+			return "Bloco do Eixo"
+		"comintern":
+			return "Bloco Oriental"
+		"sovereign_league":
+			return "Liga Soberana do Sul"
+		"pacific_empire":
+			return "Império do Pacífico"
+		"pole_alpha":
+			return "Polo Alfa"
+		"pole_beta":
+			return "Polo Beta"
+		_:
+			return "Não-Alinhado"

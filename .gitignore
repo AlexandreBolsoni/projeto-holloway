@@ -1,0 +1,25 @@
+# Godot 4+ specific ignores
+.godot/
+
+# Godot-specific ignores
+*.translation
+*.import
+
+# Imported textures and samples
+.import/
+
+# Export presets (may contain local signing keys/paths)
+export_presets.cfg
+
+# Android / Mobile build artifacts
+android/
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
+
+# Local saves / test logs
+*.log
+.DS_Store
+Thumbs.db

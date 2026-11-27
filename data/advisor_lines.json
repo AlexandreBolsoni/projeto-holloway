@@ -1,0 +1,114 @@
+[
+  {
+    "id": "adv_nation_select_01",
+    "screen_id": "nation_select",
+    "tier": "intro",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Comandante, escolha com cuidado sua nação em 1938. Cada potência possui geografia, reservas estratégicas e desafios políticos assimétricos que moldarão as 3 Eras da nossa campanha."
+  },
+  {
+    "id": "adv_nation_select_detail",
+    "screen_id": "nation_select",
+    "tier": "detail",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Dica prática: nações costeiras projetam frotas navais pelo oceano, enquanto Suíça e Bolívia não têm mar e dependem de indústria, diplomacia ou acordos secretos. Recomendo iniciar pelo Prólogo de 14 Dias para calibrar seu orçamento e ganhar bônus na posse."
+  },
+  {
+    "id": "adv_candidacy_01",
+    "screen_id": "candidacy",
+    "tier": "intro",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Bem-vindo a 1938, Comandante. Vivemos o período crítico de tensões e acordos pré-guerra — e estes 14 dias de campanha definirão a força política do nosso mandato."
+  },
+  {
+    "id": "adv_candidacy_02",
+    "screen_id": "candidacy",
+    "tier": "intro",
+    "order": 2,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Nos 5 debates dinâmicos a seguir, posturas fortes geram repercussão imediata na pergunta seguinte com peso de 1.5x nas urnas. Promessas rendem muitos votos mas cobram metas até o Turno 4; escolhas técnicas reforçam Caixa e P&D na posse."
+  },
+  {
+    "id": "adv_candidacy_detail",
+    "screen_id": "candidacy",
+    "tier": "detail",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Estratégia eleitoral: vencer acima de 50% converte-se em Aprovação extra no Turno 1, mas evite assumir mais de 2 ou 3 Promessas vinculantes ao mesmo tempo. Cumprir cada meta até o Turno 4 rende +8% de Aprovação e +$ 20M no Caixa; descumprir custa -10% de Aprovação."
+  },
+  {
+    "id": "adv_map_01",
+    "screen_id": "map",
+    "tier": "intro",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Este é o Mapa Estratégico Global de 1938. Toque em qualquer nação para enviar Missões Diplomáticas de múltiplas rodadas, firmar Acordos Secretos com neutros ou declarar guerra."
+  },
+  {
+    "id": "adv_map_02",
+    "screen_id": "map",
+    "tier": "intro",
+    "order": 2,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Atenção ao botão 'Recrutar +1 Divisão · $ 20M': ele forma imediatamente +1 divisão terrestre na reserva para defender suas fronteiras, reforçar aliados em troca de materiais ou lutar nas frentes ativas. Custa $ 20M no Caixa e consome manutenção trimestral."
+  },
+  {
+    "id": "adv_map_detail",
+    "screen_id": "map",
+    "tier": "detail",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Realpolitik em detalhes: ao enviar uma Missão Diplomática, nosso avião cumprirá de 2 a 4 rodadas completas de ida, reunião e volta antes do veredito. Se um país neutro recusar aliança aberta por medo da guerra, proponha um Acordo Secreto por baixo dos panos para receber recursos baratos — ou invada, ciente do risco de intervenção de blocos rivais!"
+  },
+  {
+    "id": "adv_cabinet_01",
+    "screen_id": "cabinet",
+    "tier": "intro",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "No Gabinete de Estado, seus 4 Ministros multiplicam a eficiência de Defesa, Indústria, Saúde e P&D. Vigie a Lealdade: em 35 ou menos, um alerta prévio de 2 turnos avisa antes de uma crise política."
+  },
+  {
+    "id": "adv_cabinet_detail",
+    "screen_id": "cabinet",
+    "tier": "detail",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Gestão ministerial avançada: ministros com alta Competência aceleram fortemente sua pasta, mas o Engajamento Popular sustenta sua Aprovação a cada trimestre. Se cortar a verba de um setor abaixo de 15% na aba País, a Lealdade daquele ministro cairá -5 por turno. Trocar um titular custa $ 15M e exige 2 turnos de transição."
+  },
+  {
+    "id": "adv_country_01",
+    "screen_id": "country",
+    "tier": "intro",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Na Gestão Nacional você distribui o Orçamento (soma 100%) acompanhando em tempo real o Saldo Previsto (Receita − Manutenção) e os selos +/T de evolução de cada pilar antes de encerrar o trimestre."
+  },
+  {
+    "id": "adv_country_detail",
+    "screen_id": "country",
+    "tier": "detail",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Equilíbrio macroeconômico: sua Receita cresce com Indústria e Aprovação Popular. Se algum indicador cair para zona crítica, o Diretor de Crises sempre avisa com 2 turnos de antecedência — basta elevar a fatia daquela pasta ou usar Postura de Emergência (1.20x) temporariamente para desarmar a crise e ganhar +2% de Aprovação."
+  },
+  {
+    "id": "adv_workshop_01",
+    "screen_id": "workshop",
+    "tier": "intro",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Bem-vindo à Oficina Modular! Gire o protótipo no Hangar 3D com o dedo e combine peças respeitando Peso × Motor e Recuo × Chassi para liberar novos Tanques, Aviões e Navios."
+  },
+  {
+    "id": "adv_workshop_detail",
+    "screen_id": "workshop",
+    "tier": "detail",
+    "order": 1,
+    "speaker": "Chefe de Estado-Maior",
+    "text": "Segredo de engenharia: nunca ignore o parecer matemático dos engenheiros. Peso acima da potência do motor derruba a velocidade; recuo acima do limite do chassi bloqueia o projeto; e complexidade acima do seu nível de Pesquisa gera risco real de pane mecânica nas frentes de batalha. Projetos antigos sofrem depreciação ao mudar de Era."
+  }
+]

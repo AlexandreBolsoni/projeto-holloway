@@ -1,0 +1,1588 @@
+[
+  {
+    "id": "deb_health_1",
+    "day": 1,
+    "pillar": "health",
+    "pillar_label": "Saúde & Saneamento",
+    "title": "Hospitais Públicos e Redes de Água",
+    "tutorial_hint": "Se Saúde ou Saneamento caírem abaixo da faixa segura, o Diretor de Crises emite um alerta com 2 turnos de antecedência antes de uma epidemia severa.",
+    "prompt": "Bairros operários cobram água tratada e postos médicos já no primeiro ano de mandato. Qual será seu compromisso?",
+    "choices": [
+      {
+        "id": "h1_promise",
+        "stance": "promise",
+        "tag": "social_expansion",
+        "label": "Plano Nacional de Saneamento",
+        "description": "Conquista forte apoio popular nas urnas, assumindo meta sanitária verificável até o Turno 4.",
+        "vote_delta": 11.0,
+        "need_metric": "sanitation",
+        "need_below": 55.0,
+        "need_bonus_votes": 4.0,
+        "budget_shift": { "health": 10, "defense": -5, "science": -5 },
+        "start_bonus": {},
+        "promise": {
+          "id": "prom_health_56",
+          "title": "Elevar Saúde Pública para ≥ 56 até o Turno 4",
+          "metric": "health",
+          "operator": ">=",
+          "target": 56.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "h1_balanced",
+        "stance": "balanced",
+        "tag": "gradual_health",
+        "label": "Expansão Gradual por Regiões",
+        "description": "Ganho moderado de votos com orçamento equilibrado e sem risco de quebra de promessa.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "health": 5, "defense": -5 },
+        "start_bonus": { "health": 2.0 },
+        "promise": null
+      },
+      {
+        "id": "h1_austere",
+        "stance": "austere",
+        "tag": "health_cut",
+        "label": "Contenção Fiscal na Saúde",
+        "description": "Desagrada eleitores, mas preserva caixa extra imediato no Tesouro para o Turno 1.",
+        "vote_delta": -4.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "health": -5, "industry": 5 },
+        "start_bonus": { "treasury": 18.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_health_2",
+    "day": 1,
+    "pillar": "health",
+    "pillar_label": "Saúde & Saneamento",
+    "title": "Erradicação de Endemias Rurais",
+    "tutorial_hint": "Manter Saneamento elevado protege a produtividade agrícola e reduz perdas humanas durante crises prolongadas.",
+    "prompt": "Médicos sanitaristas alertam que surtos no interior ameaçam o abastecimento das cidades e exigem brigadas federais.",
+    "choices": [
+      {
+        "id": "h2_promise",
+        "stance": "promise",
+        "tag": "social_expansion",
+        "label": "Brigadas Nacionais de Saneamento",
+        "description": "Mobiliza o eleitorado do interior com meta vinculante de Saneamento até o Turno 4.",
+        "vote_delta": 10.0,
+        "need_metric": "sanitation",
+        "need_below": 52.0,
+        "need_bonus_votes": 4.0,
+        "budget_shift": { "health": 10, "industry": -5, "science": -5 },
+        "start_bonus": { "food": 6.0 },
+        "promise": {
+          "id": "prom_sanitation_55",
+          "title": "Elevar Saneamento Básico para ≥ 55 até o Turno 4",
+          "metric": "sanitation",
+          "operator": ">=",
+          "target": 55.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "h2_balanced",
+        "stance": "balanced",
+        "tag": "gradual_health",
+        "label": "Convênios com Municípios",
+        "description": "Divide custos com governos locais, somando votos seguros e reserva alimentar.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "health": 5, "science": -5 },
+        "start_bonus": { "health": 1.5, "food": 5.0 },
+        "promise": null
+      },
+      {
+        "id": "h2_austere",
+        "stance": "austere",
+        "tag": "health_cut",
+        "label": "Priorizar Apenas Capitais Industriais",
+        "description": "Gera desgaste nas pesquisas rurais, porém economiza verba substancial para a posse.",
+        "vote_delta": -4.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "health": -5, "industry": 5 },
+        "start_bonus": { "treasury": 20.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_health_3",
+    "day": 1,
+    "pillar": "health",
+    "pillar_label": "Saúde & Saneamento",
+    "title": "Medicina Operária e Previdência Fabril",
+    "tutorial_hint": "Um Ministro da Saúde competente multiplica o ganho trimestral de Saúde e Saneamento sem exigir aumento extra de verba.",
+    "prompt": "Sindicatos urbanos reivindicam ambulatórios junto às fábricas para reduzir afastamentos e acidentes de trabalho.",
+    "choices": [
+      {
+        "id": "h3_promise",
+        "stance": "promise",
+        "tag": "social_expansion",
+        "label": "Rede Federal de Saúde do Trabalhador",
+        "description": "Empolga os centros urbanos e assume meta formal de Saúde Pública até o Turno 4.",
+        "vote_delta": 11.0,
+        "need_metric": "health",
+        "need_below": 58.0,
+        "need_bonus_votes": 3.0,
+        "budget_shift": { "health": 10, "defense": -5, "industry": -5 },
+        "start_bonus": { "health": 2.0 },
+        "promise": {
+          "id": "prom_worker_health_57",
+          "title": "Alcançar Saúde Pública ≥ 57 até o Turno 4",
+          "metric": "health",
+          "operator": ">=",
+          "target": 57.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "h3_balanced",
+        "stance": "balanced",
+        "tag": "gradual_health",
+        "label": "Caixas Mistas de Assistência",
+        "description": "Custeio compartilhado entre Estado e indústrias, garantindo apoio moderado.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "health": 5, "industry": -5 },
+        "start_bonus": { "treasury": 6.0, "health": 1.5 },
+        "promise": null
+      },
+      {
+        "id": "h3_austere",
+        "stance": "austere",
+        "tag": "health_cut",
+        "label": "Veto a Novos Encargos Sociais",
+        "description": "Provoca queda imediata nas intenções de voto, mas reforça o Caixa inicial do Estado.",
+        "vote_delta": -4.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "health": -5, "defense": 5 },
+        "start_bonus": { "treasury": 19.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_industry_1",
+    "day": 4,
+    "pillar": "industry",
+    "pillar_label": "Indústria & Economia",
+    "title": "Siderurgia Nacional vs. Caixa Público",
+    "tutorial_hint": "Sua Indústria eleva a Receita trimestral e evita que projetos caros na Oficina levem o dobro do tempo (4 turnos em vez de 2).",
+    "prompt": "Federações industriais pedem crédito estatal pesado para erguer novas usinas siderúrgicas e estaleiros.",
+    "choices": [
+      {
+        "id": "i1_promise",
+        "stance": "promise",
+        "tag": "state_spending",
+        "label": "Meta de Aceleração Siderúrgica",
+        "description": "Empolga trabalhadores urbanos e registra meta industrial até o Turno 4.",
+        "vote_delta": 10.0,
+        "need_metric": "industry",
+        "need_below": 50.0,
+        "need_bonus_votes": 4.0,
+        "budget_shift": { "industry": 10, "health": -5, "science": -5 },
+        "start_bonus": { "ore": 8.0 },
+        "promise": {
+          "id": "prom_industry_45",
+          "title": "Alcançar Nível Industrial ≥ 45 até o Turno 4",
+          "metric": "industry",
+          "operator": ">=",
+          "target": 45.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "i1_balanced",
+        "stance": "balanced",
+        "tag": "selective_credit",
+        "label": "Incentivo Seletivo à Produção",
+        "description": "Aumenta confiança econômica mantendo equilíbrio entre todas as pastas.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "industry": 5, "science": -5 },
+        "start_bonus": { "treasury": 8.0 },
+        "promise": null
+      },
+      {
+        "id": "i1_austere",
+        "stance": "austere",
+        "tag": "fiscal_hawk",
+        "label": "Superávit Primário Rigoroso",
+        "description": "Esfria as pesquisas eleitorais, porém inicia o Turno 1 com reserva cambial robusta.",
+        "vote_delta": -3.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 22.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_industry_2",
+    "day": 4,
+    "pillar": "industry",
+    "pillar_label": "Indústria & Economia",
+    "title": "Malha Ferroviária e Corredores de Minério",
+    "tutorial_hint": "Sem Minério suficiente em estoque, linhas de montagem de blindados e navios não podem iniciar lotes na Oficina.",
+    "prompt": "Mineradoras e governadores cobram ferrovias estatais para escoar ferro e carvão até os polos fabris.",
+    "choices": [
+      {
+        "id": "i2_promise",
+        "stance": "promise",
+        "tag": "state_spending",
+        "label": "Plano Ferroviário de Integração",
+        "description": "Forte apelo desenvolvimentista nas urnas com meta industrial até o Turno 4.",
+        "vote_delta": 10.0,
+        "need_metric": "industry",
+        "need_below": 52.0,
+        "need_bonus_votes": 3.0,
+        "budget_shift": { "industry": 10, "defense": -5, "health": -5 },
+        "start_bonus": { "ore": 10.0 },
+        "promise": {
+          "id": "prom_rail_industry_46",
+          "title": "Expandir Capacidade Industrial para ≥ 46 até o Turno 4",
+          "metric": "industry",
+          "operator": ">=",
+          "target": 46.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "i2_balanced",
+        "stance": "balanced",
+        "tag": "selective_credit",
+        "label": "Concessões Mistas de Transporte",
+        "description": "Garante expansão logística gradual com estoque extra de Minério na posse.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "industry": 5, "defense": -5 },
+        "start_bonus": { "ore": 6.0, "treasury": 6.0 },
+        "promise": null
+      },
+      {
+        "id": "i2_austere",
+        "stance": "austere",
+        "tag": "fiscal_hawk",
+        "label": "Tarifas Alfandegárias e Corte de Obras",
+        "description": "Desagrada setores produtivos na campanha, mas acumula forte superávit no Caixa.",
+        "vote_delta": -3.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "industry": -5, "defense": 5 },
+        "start_bonus": { "treasury": 21.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_industry_3",
+    "day": 4,
+    "pillar": "industry",
+    "pillar_label": "Indústria & Economia",
+    "title": "Refinarias Estratégicas e Autonomia Energética",
+    "tutorial_hint": "Petróleo sustenta simultaneamente suas divisões mobilizadas, frotas navais e esquadrilhas aéreas a cada trimestre.",
+    "prompt": "Diante do risco de bloqueios marítimos em 1938, economistas debatem criar refinarias estatais ou importar combustível barato.",
+    "choices": [
+      {
+        "id": "i3_promise",
+        "stance": "promise",
+        "tag": "state_spending",
+        "label": "Monopólio Estatal de Refino e Indústria",
+        "description": " Mobiliza o voto nacionalista com meta de crescimento industrial até o Turno 4.",
+        "vote_delta": 10.0,
+        "need_metric": "industry",
+        "need_below": 48.0,
+        "need_bonus_votes": 4.0,
+        "budget_shift": { "industry": 10, "health": -5, "science": -5 },
+        "start_bonus": { "oil": 10.0 },
+        "promise": {
+          "id": "prom_refinery_ind_45",
+          "title": "Elevar Indústria Nacional para ≥ 45 até o Turno 4",
+          "metric": "industry",
+          "operator": ">=",
+          "target": 45.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "i3_balanced",
+        "stance": "balanced",
+        "tag": "selective_credit",
+        "label": "Estoques Reguladores de Combustível",
+        "description": "Solução pragmática que rende votos moderados e reserva estratégica de Petróleo.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "industry": 5, "health": -5 },
+        "start_bonus": { "oil": 8.0, "treasury": 5.0 },
+        "promise": null
+      },
+      {
+        "id": "i3_austere",
+        "stance": "austere",
+        "tag": "fiscal_hawk",
+        "label": "Importação Livre Sem Subsídio Estatal",
+        "description": "Impopular entre sindicatos industriais, porém preserva liquidez máxima no Tesouro.",
+        "vote_delta": -3.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 20.0, "oil": 3.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_defense_1",
+    "day": 7,
+    "pillar": "defense",
+    "pillar_label": "Defesa & Mobilização",
+    "title": "Prontidão Militar Diante da Tensão Mundial",
+    "tutorial_hint": "Divisões e blindados exigem manutenção em Caixa, Petróleo e Alimentos; quando uma frente abre, tropas livres são alocadas automaticamente.",
+    "prompt": "Com a tensão internacional de 1938 subindo após acordos frágeis, generais pedem expansão imediata das forças terrestres.",
+    "choices": [
+      {
+        "id": "d1_promise",
+        "stance": "promise",
+        "tag": "heavy_rearm",
+        "label": "Prometer Expansão de Divisões",
+        "description": "Atrai o voto patriótico e fixa meta de força terrestre até o Turno 4.",
+        "vote_delta": 9.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "defense": 10, "health": -5, "industry": -5 },
+        "start_bonus": { "tension_delta": 2.0 },
+        "promise": {
+          "id": "prom_divisions_6",
+          "title": "Manter ao menos 6 Divisões ativas até o Turno 4",
+          "metric": "divisions",
+          "operator": ">=",
+          "target": 6.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "d1_balanced",
+        "stance": "balanced",
+        "tag": "defense_logistics",
+        "label": "Modernização Logística Moderada",
+        "description": "Apoio sólido com estoques extras de combustível e alimentos na posse.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "oil": 8.0, "food": 8.0 },
+        "promise": null
+      },
+      {
+        "id": "d1_austere",
+        "stance": "austere",
+        "tag": "pacifist_budget",
+        "label": "Doutrina Defensiva Enxuta",
+        "description": "Custa votos na ala militar, mas reduz a Tensão Global inicial e poupa Caixa.",
+        "vote_delta": -3.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "defense": -5, "science": 5 },
+        "start_bonus": { "tension_delta": -3.0, "treasury": 12.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_defense_2",
+    "day": 7,
+    "pillar": "defense",
+    "pillar_label": "Defesa & Mobilização",
+    "title": "Serviço Militar e Fortificação de Fronteiras",
+    "tutorial_hint": "Você pode recrutar novas divisões na aba Mapa por $ 20M sempre que o Saldo Previsto suportar o custo trimestral de suprimentos.",
+    "prompt": "Comandantes regionais alertam para guarnições desfalcadas nas fronteiras e defendem convocação extraordinária de reservistas.",
+    "choices": [
+      {
+        "id": "d2_promise",
+        "stance": "promise",
+        "tag": "heavy_rearm",
+        "label": "Convocação Nacional e Rearme Pesado",
+        "description": "Empolga setores nacionalistas assumindo meta de 6 divisões prontas até o Turno 4.",
+        "vote_delta": 10.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "defense": 10, "health": -5, "science": -5 },
+        "start_bonus": { "ore": 5.0, "tension_delta": 3.0 },
+        "promise": {
+          "id": "prom_border_divisions_6",
+          "title": "Mobilizar ao menos 6 Divisões ativas até o Turno 4",
+          "metric": "divisions",
+          "operator": ">=",
+          "target": 6.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "d2_balanced",
+        "stance": "balanced",
+        "tag": "defense_logistics",
+        "label": "Quadros Profissionais de Prontidão",
+        "description": "Treinamento seletivo de oficiais com suprimentos táticos garantidos na posse.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "defense": 5, "industry": -5 },
+        "start_bonus": { "food": 9.0, "oil": 6.0 },
+        "promise": null
+      },
+      {
+        "id": "d2_austere",
+        "stance": "austere",
+        "tag": "pacifist_budget",
+        "label": "Congelar Efetivos e Priorizar Reserva Civil",
+        "description": "Enfrenta críticas dos quartéis, mas alivia a Tensão Global e reforça o Tesouro.",
+        "vote_delta": -3.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "defense": -5, "health": 5 },
+        "start_bonus": { "tension_delta": -4.0, "treasury": 14.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_defense_3",
+    "day": 7,
+    "pillar": "defense",
+    "pillar_label": "Defesa & Mobilização",
+    "title": "Patrulha Oceânica e Escudo Aéreo",
+    "tutorial_hint": "Esquadrilhas aéreas e frotas navais produzidas na Oficina multiplicam o poder militar das suas divisões nas frentes de combate.",
+    "prompt": "Almirantes e aviadores disputam verbas de emergência para proteger rotas comerciais e céus metropolitanos em 1938.",
+    "choices": [
+      {
+        "id": "d3_promise",
+        "stance": "promise",
+        "tag": "heavy_rearm",
+        "label": "Doutrina de Superioridade Total",
+        "description": "Discurso de força máxima que eleva votos e cobra 6 divisões mobilizadas até o Turno 4.",
+        "vote_delta": 9.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "defense": 10, "industry": -5, "health": -5 },
+        "start_bonus": { "oil": 6.0, "tension_delta": 2.0 },
+        "promise": {
+          "id": "prom_combined_divisions_6",
+          "title": "Sustentar ao menos 6 Divisões em serviço até o Turno 4",
+          "metric": "divisions",
+          "operator": ">=",
+          "target": 6.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "d3_balanced",
+        "stance": "balanced",
+        "tag": "defense_logistics",
+        "label": "Radares Costeiros e Estoque Naval",
+        "description": "Equilibra vigilância defensiva com reservas de Petróleo e P&D inicial.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "oil": 7.0, "research_points": 8.0 },
+        "promise": null
+      },
+      {
+        "id": "d3_austere",
+        "stance": "austere",
+        "tag": "pacifist_budget",
+        "label": "Reduzir Manobras Navais e Aéreas",
+        "description": "Impopular entre oficiais, porém economiza combustível e Caixa para o início do governo.",
+        "vote_delta": -3.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "defense": -5, "industry": 5 },
+        "start_bonus": { "treasury": 15.0, "tension_delta": -2.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_science_1",
+    "day": 10,
+    "pillar": "science",
+    "pillar_label": "Ciência & Oficina",
+    "title": "Engenharia Militar Própria",
+    "tutorial_hint": "Investir em Ciência gera Pontos de P&D para pesquisar peças na Oficina e reduz o risco percentual de falha mecânica em combate.",
+    "prompt": "Universidades e engenheiros propõem projetar o primeiro armamento 100% nacional logo no início do mandato.",
+    "choices": [
+      {
+        "id": "s1_promise",
+        "stance": "promise",
+        "tag": "tech_pledge",
+        "label": "Prometer Protótipo Nacional na Oficina",
+        "description": "Entusiasma a opinião pública com soberania tecnológica até o Turno 4.",
+        "vote_delta": 10.0,
+        "need_metric": "research",
+        "need_below": 45.0,
+        "need_bonus_votes": 3.0,
+        "budget_shift": { "science": 10, "defense": -5, "industry": -5 },
+        "start_bonus": { "research_points": 12.0 },
+        "promise": {
+          "id": "prom_blueprint_1",
+          "title": "Registrar ao menos 1 projeto próprio na Oficina até o Turno 4",
+          "metric": "blueprints_count",
+          "operator": ">=",
+          "target": 1.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "s1_balanced",
+        "stance": "balanced",
+        "tag": "gradual_science",
+        "label": "Bolsas Técnicas Graduais",
+        "description": "Eleva intenção de voto e concede +15 Pontos de P&D na posse.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "science": 5, "industry": -5 },
+        "start_bonus": { "research_points": 15.0 },
+        "promise": null
+      },
+      {
+        "id": "s1_austere",
+        "stance": "austere",
+        "tag": "licensed_tech",
+        "label": "Priorizar Produção Padronizada",
+        "description": "Pouco apelo midiático, mas concede +22 Pontos de P&D silenciosos de laboratório.",
+        "vote_delta": -2.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "research_points": 22.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_science_2",
+    "day": 10,
+    "pillar": "science",
+    "pillar_label": "Ciência & Oficina",
+    "title": "Institutos Politécnicos e Motores de Alta Potência",
+    "tutorial_hint": "Na Oficina Modular, motores mais potentes evitam sobrecarga de peso ao instalar blindagens espessas e canhões pesados.",
+    "prompt": "Reitores pedem verba federal para laboratórios metalúrgicos e testes de propulsão militar e aeronáutica.",
+    "choices": [
+      {
+        "id": "s2_promise",
+        "stance": "promise",
+        "tag": "tech_pledge",
+        "label": "Fundar Centro Nacional de Protótipos",
+        "description": "Ganha votos jovens e acadêmicos cobrando 1 projeto homologado na Oficina até o Turno 4.",
+        "vote_delta": 10.0,
+        "need_metric": "research",
+        "need_below": 48.0,
+        "need_bonus_votes": 3.0,
+        "budget_shift": { "science": 10, "health": -5, "defense": -5 },
+        "start_bonus": { "research_points": 14.0 },
+        "promise": {
+          "id": "prom_polytechnic_bp_1",
+          "title": "Homologar ao menos 1 projeto próprio na Oficina até o Turno 4",
+          "metric": "blueprints_count",
+          "operator": ">=",
+          "target": 1.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "s2_balanced",
+        "stance": "balanced",
+        "tag": "gradual_science",
+        "label": "Parceria Universidade-Arsenal",
+        "description": " Cooperação enxuta com ganho seguro de votos e +16 Pontos de P&D iniciais.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "science": 5, "defense": -5 },
+        "start_bonus": { "research_points": 16.0 },
+        "promise": null
+      },
+      {
+        "id": "s2_austere",
+        "stance": "austere",
+        "tag": "licensed_tech",
+        "label": "Comprar Patentes Estrangeiras Prontas",
+        "description": "Frustra cientistas nacionais nas urnas, mas entrega acervo técnico e Caixa imediato.",
+        "vote_delta": -3.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "science": -5, "industry": 5 },
+        "start_bonus": { "research_points": 18.0, "treasury": 10.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_science_3",
+    "day": 10,
+    "pillar": "science",
+    "pillar_label": "Ciência & Oficina",
+    "title": "Doutrina de Precisão e Confiabilidade Mecânica",
+    "tutorial_hint": "Se a Complexidade total das peças superar a capacidade de Pesquisa da nação, a Confiabilidade do veículo cai drasticamente.",
+    "prompt": "Relatórios técnicos apontam que exércitos modernos vencem pela precisão óptica, rádio e mecânica confiável, não só por números.",
+    "choices": [
+      {
+        "id": "s3_promise",
+        "stance": "promise",
+        "tag": "tech_pledge",
+        "label": "Vanguarda Tecnológica Já em 1938",
+        "description": "Promete inaugurar um veículo nacional moderno na Oficina até o Turno 4.",
+        "vote_delta": 9.0,
+        "need_metric": "research",
+        "need_below": 50.0,
+        "need_bonus_votes": 4.0,
+        "budget_shift": { "science": 10, "industry": -5, "health": -5 },
+        "start_bonus": { "research_points": 15.0 },
+        "promise": {
+          "id": "prom_precision_bp_1",
+          "title": "Criar ao menos 1 projeto modular na Oficina até o Turno 4",
+          "metric": "blueprints_count",
+          "operator": ">=",
+          "target": 1.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "s3_balanced",
+        "stance": "balanced",
+        "tag": "gradual_science",
+        "label": "Modernização Gradual de Oficinas",
+        "description": "Eleva a confiança técnica do eleitorado e soma P&D e Minério na posse.",
+        "vote_delta": 5.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "science": 5, "health": -5 },
+        "start_bonus": { "research_points": 14.0, "ore": 4.0 },
+        "promise": null
+      },
+      {
+        "id": "s3_austere",
+        "stance": "austere",
+        "tag": "licensed_tech",
+        "label": "Manter Equipamento Clássico de Baixo Custo",
+        "description": "Recepção fria nos debates, porém poupa Caixa e acumula reserva técnica silenciosa.",
+        "vote_delta": -2.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 14.0, "research_points": 12.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_diplomacy_1",
+    "day": 14,
+    "pillar": "diplomacy",
+    "pillar_label": "Política Externa",
+    "title": "O Lugar da Nação na Ordem Mundial",
+    "tutorial_hint": "Na aba Mapa você pode apoiar/alinhar-se a blocos ou reafirmar neutralidade. Na transição para a Guerra Fria, o bloco vencedor se divide em dois polos rivais.",
+    "prompt": "Diante das crises diplomáticas de 1938, a imprensa questiona sua postura perante os grandes blocos geopolíticos.",
+    "choices": [
+      {
+        "id": "p1_promise",
+        "stance": "promise",
+        "tag": "national_unity",
+        "label": "Prometer Estabilidade e Confiança Pública",
+        "description": "Impulsiona a votação assumindo compromisso de aprovação ≥ 62% até o Turno 4.",
+        "vote_delta": 11.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "tension_delta": -2.0 },
+        "promise": {
+          "id": "prom_approval_62",
+          "title": "Sustentar Aprovação Popular ≥ 62% até o Turno 4",
+          "metric": "approval",
+          "operator": ">=",
+          "target": 62.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "p1_balanced",
+        "stance": "balanced",
+        "tag": "pragmatic_trade",
+        "label": "Pragmatismo Comercial Soberano",
+        "description": "Garante fechamento seguro e reservas extras de Caixa e Petróleo.",
+        "vote_delta": 6.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 12.0, "oil": 5.0 },
+        "promise": null
+      },
+      {
+        "id": "p1_austere",
+        "stance": "austere",
+        "tag": "closed_realpolitik",
+        "label": "Realpolitik de Portas Fechadas",
+        "description": "Discurso duro que perde votos indecisos, mas fortalece Caixa e P&D na posse.",
+        "vote_delta": -3.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 15.0, "research_points": 10.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_diplomacy_2",
+    "day": 14,
+    "pillar": "diplomacy",
+    "pillar_label": "Política Externa",
+    "title": "Acordos Comerciais e Rotas Marítimas",
+    "tutorial_hint": "Usar Diplomacia na aba Mapa melhora relações bilaterais e reduz o risco de abertura repentina de frentes hostis.",
+    "prompt": "Exportadores e diplomatas debatem se o país deve firmar tratados abertos com todas as potências ou proteger reservas estratégicas.",
+    "choices": [
+      {
+        "id": "p2_promise",
+        "stance": "promise",
+        "tag": "national_unity",
+        "label": "Pacto de Prosperidade e Coesão Nacional",
+        "description": "Une campo e cidade nas urnas exigindo manter Aprovação ≥ 61% até o Turno 4.",
+        "vote_delta": 10.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": { "industry": 5, "defense": -5 },
+        "start_bonus": { "food": 6.0, "tension_delta": -2.0 },
+        "promise": {
+          "id": "prom_trade_approval_61",
+          "title": "Manter Aprovação Popular ≥ 61% até o Turno 4",
+          "metric": "approval",
+          "operator": ">=",
+          "target": 61.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "p2_balanced",
+        "stance": "balanced",
+        "tag": "pragmatic_trade",
+        "label": "Comércio Bilateral Equilibrado",
+        "description": "Atrai eleitores moderados e garante divisas cambiais e Minério no Turno 1.",
+        "vote_delta": 6.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 10.0, "ore": 6.0 },
+        "promise": null
+      },
+      {
+        "id": "p2_austere",
+        "stance": "austere",
+        "tag": "closed_realpolitik",
+        "label": "Cotas Rígidas e Isolamento Cambial",
+        "description": "Custa votos no setor comercial, mas blinda o Tesouro contra choques externos.",
+        "vote_delta": -3.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 18.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_diplomacy_3",
+    "day": 14,
+    "pillar": "diplomacy",
+    "pillar_label": "Política Externa",
+    "title": "Soberania e Pactos de Não-Agressão",
+    "tutorial_hint": "A Tensão Global (0–100) acelera alianças militares da IA; posturas moderadas ganham tempo precioso para industrializar o país.",
+    "prompt": "Embaixadores estrangeiros sondam se seu futuro governo assinará garantias mútuas de fronteira ou manterá mãos livres em 1938.",
+    "choices": [
+      {
+        "id": "p3_promise",
+        "stance": "promise",
+        "tag": "national_unity",
+        "label": "Liderança Pacífica com Respaldo Popular",
+        "description": "Conquista indecisos na reta final com meta de Aprovação ≥ 62% até o Turno 4.",
+        "vote_delta": 11.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "tension_delta": -3.0 },
+        "promise": {
+          "id": "prom_peace_approval_62",
+          "title": "Sustentar Aprovação Popular ≥ 62% até o Turno 4",
+          "metric": "approval",
+          "operator": ">=",
+          "target": 62.0,
+          "deadline_turn": 4
+        }
+      },
+      {
+        "id": "p3_balanced",
+        "stance": "balanced",
+        "tag": "pragmatic_trade",
+        "label": "Neutralidade Vigilante e Diplomacia Ativa",
+        "description": "Soma apoio eleitoral consistente com Caixa e Petróleo extras na posse.",
+        "vote_delta": 6.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 11.0, "oil": 5.0, "tension_delta": -1.0 },
+        "promise": null
+      },
+      {
+        "id": "p3_austere",
+        "stance": "austere",
+        "tag": "closed_realpolitik",
+        "label": "Doutrina de Autonomia Intransigente",
+        "description": "Afasta parte do eleitorado moderado, mas reforça reservas técnicas e financeiras.",
+        "vote_delta": -3.0,
+        "need_metric": "",
+        "need_below": 0.0,
+        "need_bonus_votes": 0.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 14.0, "research_points": 11.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_alt_usa_axis",
+    "day": 14,
+    "pillar": "diplomacy",
+    "pillar_label": "Política Externa",
+    "is_situational": true,
+    "scenario_req": "alt_washington_hardline",
+    "title": "O Novo Eixo Washington–Berlim",
+    "tutorial_hint": "Na Linha Divergente, os blocos globais mudaram em 1938: avalie o novo mapa antes de alinhar sua nação.",
+    "prompt": "Os Estados Unidos romperam com Londres e firmaram pacto industrial com Berlim. Como nossa política externa responderá a essa nova ordem?",
+    "choices": [
+      {
+        "id": "alt_ua_promise",
+        "stance": "promise",
+        "tag": "heavy_rearm",
+        "label": "Aproximar-se da Nova Ordem Industrial",
+        "description": "Atrai setores pragmáticos assumindo meta industrial robusta até o Turno 4.",
+        "vote_delta": 11.0,
+        "budget_shift": { "defense": 5, "industry": 5, "health": -10 },
+        "start_bonus": { "ore": 6.0 },
+        "promise": { "id": "prom_alt_ua_ind", "title": "Alcançar Nível Industrial ≥ 45 até o Turno 4", "metric": "industry", "operator": ">=", "target": 45.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "alt_ua_balanced",
+        "stance": "balanced",
+        "tag": "pragmatic_trade",
+        "label": "Comércio Equilibrado com Ambos os Lados",
+        "description": "Mantém portas abertas e absorve transferência técnica (+8 P&D).",
+        "vote_delta": 5.0,
+        "budget_shift": {},
+        "start_bonus": { "research_points": 8.0, "treasury": 8.0 },
+        "promise": null
+      },
+      {
+        "id": "alt_ua_austere",
+        "stance": "austere",
+        "tag": "closed_realpolitik",
+        "label": "Denunciar Autoritarismo e Blindar Fronteiras",
+        "description": "Custa votos imediatos, mas reduz a Tensão Global e preserva autonomia.",
+        "vote_delta": -3.0,
+        "budget_shift": {},
+        "start_bonus": { "tension_delta": -3.0, "treasury": 14.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_alt_eurasia",
+    "day": 7,
+    "pillar": "defense",
+    "pillar_label": "Defesa & Mobilização",
+    "is_situational": true,
+    "scenario_req": "alt_berlin_moscow_pact",
+    "title": "Diante do Colosso Euroasiático",
+    "tutorial_hint": "Com Berlim e Moscou unidos, a superioridade tecnológica e naval na Oficina torna-se vital.",
+    "prompt": "Alemanha e União Soviética uniram seus exércitos num bloco continental sem precedentes. Qual será nossa garantia de defesa?",
+    "choices": [
+      {
+        "id": "alt_eu_promise",
+        "stance": "promise",
+        "tag": "heavy_rearm",
+        "label": "Rearme Acelerado de Prontidão",
+        "description": "Mobiliza o voto patriótico exigindo ao menos 7 Divisões ativas até o Turno 4.",
+        "vote_delta": 12.0,
+        "budget_shift": { "defense": 10, "health": -5, "science": -5 },
+        "start_bonus": { "ore": 6.0 },
+        "promise": { "id": "prom_alt_eu_div7", "title": "Manter ao menos 7 Divisões ativas até o Turno 4", "metric": "divisions", "operator": ">=", "target": 7.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "alt_eu_balanced",
+        "stance": "balanced",
+        "tag": "defense_logistics",
+        "label": "Pacto Naval e Reserva de Combustível",
+        "description": "Garante votos moderados e +6 Petróleo para patrulhas.",
+        "vote_delta": 6.0,
+        "budget_shift": {},
+        "start_bonus": { "oil": 8.0, "food": 6.0 },
+        "promise": null
+      },
+      {
+        "id": "alt_eu_austere",
+        "stance": "austere",
+        "tag": "pacifist_budget",
+        "label": "Discrição Diplomática e Caixa Forte",
+        "description": "Desagrada militares, mas reforça o Tesouro em +$ 18M.",
+        "vote_delta": -4.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 18.0, "tension_delta": -2.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_alt_berlin_coup",
+    "day": 10,
+    "pillar": "science",
+    "pillar_label": "Ciência & Oficina",
+    "is_situational": true,
+    "scenario_req": "alt_berlin_democratic_coup",
+    "title": "Abertura Técnica com a Nova Alemanha",
+    "tutorial_hint": "Intercâmbios científicos aceleram o desbloqueio de motores e chassis na Oficina.",
+    "prompt": "A queda dos radicais em Berlim abriu oportunidades inéditas de cooperação industrial e científica na Europa.",
+    "choices": [
+      {
+        "id": "alt_bc_promise",
+        "stance": "promise",
+        "tag": "tech_pledge",
+        "label": "Acordo Tecnológico Amplo",
+        "description": "Empolga universidades assumindo meta de protótipo nacional até o Turno 4.",
+        "vote_delta": 10.0,
+        "budget_shift": { "science": 10, "defense": -10 },
+        "start_bonus": { "research_points": 14.0 },
+        "promise": { "id": "prom_alt_bc_bp", "title": "Homologar ao menos 1 projeto na Oficina até o Turno 4", "metric": "blueprints_count", "operator": ">=", "target": 1.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "alt_bc_balanced",
+        "stance": "balanced",
+        "tag": "gradual_science",
+        "label": "Comércio Seletivo de Insumos",
+        "description": "Soma +5% de votos e +8 Minério na posse.",
+        "vote_delta": 5.0,
+        "budget_shift": {},
+        "start_bonus": { "ore": 8.0, "research_points": 10.0 },
+        "promise": null
+      },
+      {
+        "id": "alt_bc_austere",
+        "stance": "austere",
+        "tag": "licensed_tech",
+        "label": "Proteger Indústria Local com Tarifas",
+        "description": "Arrecada +$ 16M para o Caixa T1 com perda leve nas urnas.",
+        "vote_delta": -3.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 16.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_alt_south_league",
+    "day": 14,
+    "pillar": "diplomacy",
+    "pillar_label": "Política Externa",
+    "is_situational": true,
+    "scenario_req": "alt_sovereign_south",
+    "title": "A Cúpula da Liga Soberana do Sul",
+    "tutorial_hint": "A Liga Soberana funciona como um 4º bloco capaz de disputar a liderança pós-guerra.",
+    "prompt": "Brasil, Irã e Suíça articulam um bloco econômico-militar autônomo frente às velhas potências. Qual será nosso papel?",
+    "choices": [
+      {
+        "id": "alt_sl_promise",
+        "stance": "promise",
+        "tag": "national_unity",
+        "label": "Vanguarda da Integração Soberana",
+        "description": "Forte entusiasmo popular com meta de Aprovação ≥ 64% até o Turno 4.",
+        "vote_delta": 13.0,
+        "budget_shift": {},
+        "start_bonus": { "oil": 6.0, "ore": 6.0 },
+        "promise": { "id": "prom_alt_sl_app", "title": "Manter Aprovação Popular ≥ 64% até o Turno 4", "metric": "approval", "operator": ">=", "target": 64.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "alt_sl_balanced",
+        "stance": "balanced",
+        "tag": "pragmatic_trade",
+        "label": "Cooperação Comercial Pragmática",
+        "description": "Garante votos sólidos e +6 Minério e +$ 10M na posse.",
+        "vote_delta": 6.0,
+        "budget_shift": {},
+        "start_bonus": { "ore": 6.0, "treasury": 10.0 },
+        "promise": null
+      },
+      {
+        "id": "alt_sl_austere",
+        "stance": "austere",
+        "tag": "closed_realpolitik",
+        "label": "Evitar Compromissos Multilaterais",
+        "description": "Perde votos, mas preserva +$ 15M livres no Caixa.",
+        "vote_delta": -4.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 15.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_alt_pacific",
+    "day": 4,
+    "pillar": "industry",
+    "pillar_label": "Indústria & Economia",
+    "is_situational": true,
+    "scenario_req": "alt_pacific_isolation",
+    "title": "Tempestade Comercial no Pacífico",
+    "tutorial_hint": "Conflitos navais no Pacífico encarecem petróleo e exigem reservas estratégicas.",
+    "prompt": "Com Tóquio agindo de forma autônoma na Ásia, o frete oceânico disparou. Como proteger nosso abastecimento?",
+    "choices": [
+      {
+        "id": "alt_pa_promise",
+        "stance": "promise",
+        "tag": "state_spending",
+        "label": "Acelerar Estaleiros e Indústria Pesada",
+        "description": "Ganha votos urbanos cobrando Indústria ≥ 45 até o Turno 4.",
+        "vote_delta": 10.0,
+        "budget_shift": { "industry": 10, "health": -10 },
+        "start_bonus": { "ore": 8.0 },
+        "promise": { "id": "prom_alt_pa_ind", "title": "Elevar Nível Industrial para ≥ 45 até o Turno 4", "metric": "industry", "operator": ">=", "target": 45.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "alt_pa_balanced",
+        "stance": "balanced",
+        "tag": "selective_credit",
+        "label": "Formar Estoque Regulador de Combustível",
+        "description": "Soma +5% de votos e +10 Petróleo no Turno 1.",
+        "vote_delta": 5.0,
+        "budget_shift": {},
+        "start_bonus": { "oil": 10.0 },
+        "promise": null
+      },
+      {
+        "id": "alt_pa_austere",
+        "stance": "austere",
+        "tag": "fiscal_hawk",
+        "label": "Cortar Importações Supérfluas",
+        "description": "Esfria as pesquisas, mas economiza +$ 18M no Caixa.",
+        "vote_delta": -3.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 18.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_id_brazil_steel",
+    "day": 4,
+    "pillar": "industry",
+    "pillar_label": "Indústria & Economia",
+    "is_situational": true,
+    "country_req": "bra",
+    "title": "Usina Siderúrgica Nacional vs. Exportação Mineral",
+    "tutorial_hint": "O Brasil possui excelente produção de Minério (+16), ideal para alavancar a Indústria logo nos primeiros turnos.",
+    "prompt": "Engenheiros defendem erguer uma grande siderúrgica estatal, enquanto exportadores preferem vender minério bruto em dólar.",
+    "choices": [
+      {
+        "id": "id_bra_promise",
+        "stance": "promise",
+        "tag": "state_spending",
+        "label": "Fundar Grande Siderúrgica Estatal",
+        "description": "Empolga o país assumindo meta de Indústria ≥ 46 até o Turno 4.",
+        "vote_delta": 12.0,
+        "budget_shift": { "industry": 10, "defense": -5, "science": -5 },
+        "start_bonus": { "ore": 10.0 },
+        "promise": { "id": "prom_bra_steel_46", "title": "Alcançar Nível Industrial ≥ 46 até o Turno 4", "metric": "industry", "operator": ">=", "target": 46.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "id_bra_balanced",
+        "stance": "balanced",
+        "tag": "selective_credit",
+        "label": "Consórcio Siderúrgico Misto",
+        "description": "Apoio sólido nas urnas com +10 Minério e +$ 8M na posse.",
+        "vote_delta": 6.0,
+        "budget_shift": { "industry": 5, "defense": -5 },
+        "start_bonus": { "ore": 10.0, "treasury": 8.0 },
+        "promise": null
+      },
+      {
+        "id": "id_bra_austere",
+        "stance": "austere",
+        "tag": "fiscal_hawk",
+        "label": "Priorizar Exportação Mineral Bruta",
+        "description": "Frustra industrialistas, mas injeta +$ 22M no Caixa T1.",
+        "vote_delta": -4.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 22.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_id_japan_oil",
+    "day": 7,
+    "pillar": "defense",
+    "pillar_label": "Defesa & Mobilização",
+    "is_situational": true,
+    "country_req": "jpn",
+    "title": "O Gargalo Energético da Frota Combinada",
+    "tutorial_hint": "O Japão produz apenas +2 Petróleo base: acordos comerciais, mercado global ou combustível sintético são vitais.",
+    "prompt": "Nossos encouraçados e esquadrilhas consomem muito mais óleo do que o arquipélago produz. Qual diretriz adotar?",
+    "choices": [
+      {
+        "id": "id_jpn_promise",
+        "stance": "promise",
+        "tag": "heavy_rearm",
+        "label": "Projeção Marítima para Garantir Rotas",
+        "description": "Eleva votos nacionalistas exigindo ≥ 9 Divisões prontas até o Turno 4.",
+        "vote_delta": 11.0,
+        "budget_shift": { "defense": 10, "health": -10 },
+        "start_bonus": { "oil": 8.0, "tension_delta": 3.0 },
+        "promise": { "id": "prom_jpn_div9", "title": "Manter ao menos 9 Divisões ativas até o Turno 4", "metric": "divisions", "operator": ">=", "target": 9.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "id_jpn_balanced",
+        "stance": "balanced",
+        "tag": "defense_logistics",
+        "label": "Programa de Combustível Sintético",
+        "description": "Equilibra votos com +12 P&D e +8 Petróleo inicial.",
+        "vote_delta": 5.0,
+        "budget_shift": { "science": 5, "defense": -5 },
+        "start_bonus": { "research_points": 12.0, "oil": 8.0 },
+        "promise": null
+      },
+      {
+        "id": "id_jpn_austere",
+        "stance": "austere",
+        "tag": "pacifist_budget",
+        "label": "Racionamento Civil Severo de Combustível",
+        "description": "Impopular nas urnas, mas garante +14 Petróleo em estoque.",
+        "vote_delta": -5.0,
+        "budget_shift": {},
+        "start_bonus": { "oil": 14.0, "treasury": 10.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_id_swiss_vault",
+    "day": 14,
+    "pillar": "diplomacy",
+    "pillar_label": "Política Externa",
+    "is_situational": true,
+    "country_req": "che",
+    "title": "Sigilo Bancário Alpino e Neutralidade Armada",
+    "tutorial_hint": "Sem mar, a Suíça vence combinando alta Ciência, finanças sólidas e comércio estratégico.",
+    "prompt": "Capitais de toda a Europa buscam refúgio nos bancos suíços enquanto potências vizinhas pressionam por alinhamento.",
+    "choices": [
+      {
+        "id": "id_che_promise",
+        "stance": "promise",
+        "tag": "national_unity",
+        "label": "Doutrina de Fortaleza Financeira Inviolável",
+        "description": "Forte apoio cívico com +$ 18M e meta de Aprovação ≥ 78% até o Turno 4.",
+        "vote_delta": 11.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 18.0 },
+        "promise": { "id": "prom_che_app78", "title": "Sustentar Aprovação Popular ≥ 78% até o Turno 4", "metric": "approval", "operator": ">=", "target": 78.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "id_che_balanced",
+        "stance": "balanced",
+        "tag": "pragmatic_trade",
+        "label": "Mediação Humanitária e Importação de Insumos",
+        "description": "Reduz -3 Tensão e garante +8 Minério e +8 Petróleo.",
+        "vote_delta": 6.0,
+        "budget_shift": {},
+        "start_bonus": { "tension_delta": -3.0, "ore": 8.0, "oil": 8.0 },
+        "promise": null
+      },
+      {
+        "id": "id_che_austere",
+        "stance": "austere",
+        "tag": "closed_realpolitik",
+        "label": "Taxar Capitais Externos para o Tesouro",
+        "description": "Esfria votos bancários, mas acumula +$ 24M no Caixa T1.",
+        "vote_delta": -4.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 24.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_id_bolivia_tin",
+    "day": 4,
+    "pillar": "industry",
+    "pillar_label": "Indústria & Economia",
+    "is_situational": true,
+    "country_req": "bol",
+    "title": "Soberania sobre o Minério do Altiplano",
+    "tutorial_hint": "Na Bolívia, cuide imediatamente do Saneamento (40) no Turno 1 para conter o alerta sanitário e ganhar +2% Aprovação!",
+    "prompt": "Grandes fundições estrangeiras querem contratos baratos sobre nossas minas estratégicas no Altiplano.",
+    "choices": [
+      {
+        "id": "id_bol_promise",
+        "stance": "promise",
+        "tag": "state_spending",
+        "label": "Fundições Estatais no Altiplano",
+        "description": "Mobiliza o país assumindo meta de Indústria ≥ 34 até o Turno 4.",
+        "vote_delta": 13.0,
+        "budget_shift": { "industry": 10, "defense": -10 },
+        "start_bonus": { "ore": 10.0 },
+        "promise": { "id": "prom_bol_ind34", "title": "Elevar Nível Industrial para ≥ 34 até o Turno 4", "metric": "industry", "operator": ">=", "target": 34.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "id_bol_balanced",
+        "stance": "balanced",
+        "tag": "selective_credit",
+        "label": "Leilão Competitivo + Saneamento Mineiro",
+        "description": "Rende +$ 16M e +4 Saneamento crucial para o Turno 1!",
+        "vote_delta": 6.0,
+        "budget_shift": { "health": 5, "defense": -5 },
+        "start_bonus": { "treasury": 16.0, "health": 3.0 },
+        "promise": null
+      },
+      {
+        "id": "id_bol_austere",
+        "stance": "austere",
+        "tag": "fiscal_hawk",
+        "label": "Concessão Rápida por Liquidez Máxima",
+        "description": "Impopular nas urnas, mas reforça o Caixa em +$ 24M.",
+        "vote_delta": -4.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 24.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_id_iran_crude",
+    "day": 4,
+    "pillar": "industry",
+    "pillar_label": "Indústria & Economia",
+    "is_situational": true,
+    "country_req": "irn",
+    "title": "Ouro Negro e Industrialização Persa",
+    "tutorial_hint": "O Irã lidera em Petróleo (+22/T): converter essa riqueza em Indústria e Pesquisa blinda sua soberania.",
+    "prompt": "Companhias estrangeiras controlam parte do refino enquanto o país carece de siderúrgicas e hospitais modernos.",
+    "choices": [
+      {
+        "id": "id_irn_promise",
+        "stance": "promise",
+        "tag": "state_spending",
+        "label": "Controle Estatal e Polo Industrial",
+        "description": "Forte apoio nacionalista com meta de Indústria ≥ 38 até o Turno 4.",
+        "vote_delta": 12.0,
+        "budget_shift": { "industry": 10, "defense": -5, "science": -5 },
+        "start_bonus": { "oil": 10.0 },
+        "promise": { "id": "prom_irn_ind38", "title": "Alcançar Nível Industrial ≥ 38 até o Turno 4", "metric": "industry", "operator": ">=", "target": 38.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "id_irn_balanced",
+        "stance": "balanced",
+        "tag": "selective_credit",
+        "label": "Renegociar Royalties para Infraestrutura",
+        "description": "Garante +$ 18M e +6 Minério logo na posse.",
+        "vote_delta": 6.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 18.0, "ore": 6.0 },
+        "promise": null
+      },
+      {
+        "id": "id_irn_austere",
+        "stance": "austere",
+        "tag": "fiscal_hawk",
+        "label": "Ampliar Extração sem Novos Gastos",
+        "description": "Custa votos, mas entrega +12 Petróleo e +$ 14M.",
+        "vote_delta": -5.0,
+        "budget_shift": {},
+        "start_bonus": { "oil": 12.0, "treasury": 14.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_press_censorship",
+    "day": 14,
+    "pillar": "diplomacy",
+    "pillar_label": "Política Externa",
+    "is_situational": true,
+    "title": "Liberdade de Imprensa em Tempos de Crise",
+    "tutorial_hint": "Alta Aprovação Popular aumenta diretamente sua Receita Bruta trimestral.",
+    "prompt": "Jornais publicaram debates acalorados sobre nossos planos estratégicos de 1938. Qual será o estatuto de imprensa?",
+    "choices": [
+      {
+        "id": "gen_pc_promise",
+        "stance": "promise",
+        "tag": "national_unity",
+        "label": "Garantir Imprensa Livre e Transparência",
+        "description": "Conquista a opinião pública exigindo Aprovação ≥ 64% até o Turno 4.",
+        "vote_delta": 10.0,
+        "budget_shift": {},
+        "start_bonus": { "tension_delta": -2.0 },
+        "promise": { "id": "prom_press_app64", "title": "Sustentar Aprovação Popular ≥ 64% até o Turno 4", "metric": "approval", "operator": ">=", "target": 64.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "gen_pc_balanced",
+        "stance": "balanced",
+        "tag": "pragmatic_trade",
+        "label": "Resguardo Apenas para Segredos da Oficina",
+        "description": "Equilibra apoio popular com +10 P&D e +$ 8M.",
+        "vote_delta": 5.0,
+        "budget_shift": {},
+        "start_bonus": { "research_points": 10.0, "treasury": 8.0 },
+        "promise": null
+      },
+      {
+        "id": "gen_pc_austere",
+        "stance": "austere",
+        "tag": "closed_realpolitik",
+        "label": "Censura Estatal Preventiva",
+        "description": "Perde votos, mas reduz -3 Tensão e reforça o Caixa em +$ 14M.",
+        "vote_delta": -5.0,
+        "budget_shift": {},
+        "start_bonus": { "tension_delta": -3.0, "treasury": 14.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_workers_shift",
+    "day": 1,
+    "pillar": "health",
+    "pillar_label": "Saúde & Saneamento",
+    "is_situational": true,
+    "title": "Jornada nas Usinas e Saúde Operária",
+    "tutorial_hint": "Equilibrar Saúde e Indústria evita greves metalúrgicas e surtos epidêmicos urbanos.",
+    "prompt": "Sindicatos pedem descanso semanal remunerado, enquanto industriais cobram turnos ininterruptos.",
+    "choices": [
+      {
+        "id": "gen_ws_promise",
+        "stance": "promise",
+        "tag": "social_expansion",
+        "label": "Estatuto de Proteção e Saúde Fabril",
+        "description": "Forte apoio trabalhista com meta de Saúde ≥ 56 até o Turno 4.",
+        "vote_delta": 11.0,
+        "budget_shift": { "health": 10, "defense": -10 },
+        "start_bonus": { "health": 2.0 },
+        "promise": { "id": "prom_ws_health56", "title": "Elevar Saúde Pública para ≥ 56 até o Turno 4", "metric": "health", "operator": ">=", "target": 56.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "gen_ws_balanced",
+        "stance": "balanced",
+        "tag": "gradual_health",
+        "label": "Turnos Revezados com Adicional",
+        "description": "Ganha votos moderados e +6 Minério produzido.",
+        "vote_delta": 5.0,
+        "budget_shift": {},
+        "start_bonus": { "ore": 6.0, "health": 1.5 },
+        "promise": null
+      },
+      {
+        "id": "gen_ws_austere",
+        "stance": "austere",
+        "tag": "health_cut",
+        "label": "Escala Industrial Intensiva",
+        "description": "Derruba votos operários, mas soma +$ 18M e +6 Minério.",
+        "vote_delta": -5.0,
+        "budget_shift": { "industry": 5, "health": -5 },
+        "start_bonus": { "treasury": 18.0, "ore": 6.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_refugee_scientists",
+    "day": 10,
+    "pillar": "science",
+    "pillar_label": "Ciência & Oficina",
+    "is_situational": true,
+    "title": "Acolhimento de Cientistas Exilados",
+    "tutorial_hint": "Pontos de P&D iniciais permitem destravar motores V12, radares e chassis pesados já no Turno 1.",
+    "prompt": "Físicos e engenheiros perseguidos no exterior buscam visto e cátedras em nossas universidades.",
+    "choices": [
+      {
+        "id": "gen_rs_promise",
+        "stance": "promise",
+        "tag": "tech_pledge",
+        "label": "Programa Nacional de Cátedras Científicas",
+        "description": "Soma +9% votos e +14 P&D cobrando 1 protótipo na Oficina até o Turno 4.",
+        "vote_delta": 9.0,
+        "budget_shift": { "science": 10, "defense": -10 },
+        "start_bonus": { "research_points": 14.0 },
+        "promise": { "id": "prom_rs_bp1", "title": "Registrar ao menos 1 projeto na Oficina até o Turno 4", "metric": "blueprints_count", "operator": ">=", "target": 1.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "gen_rs_balanced",
+        "stance": "balanced",
+        "tag": "gradual_science",
+        "label": "Bolsas Seletivas de Engenharia",
+        "description": "Concede +16 Pontos de P&D na posse sem risco de quebra.",
+        "vote_delta": 5.0,
+        "budget_shift": { "science": 5, "industry": -5 },
+        "start_bonus": { "research_points": 16.0 },
+        "promise": null
+      },
+      {
+        "id": "gen_rs_austere",
+        "stance": "austere",
+        "tag": "licensed_tech",
+        "label": "Restringir Vistos e Poupar Verba",
+        "description": "Perde votos acadêmicos, mas preserva +$ 14M no Caixa.",
+        "vote_delta": -4.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 14.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_coastal_ports",
+    "day": 4,
+    "pillar": "industry",
+    "pillar_label": "Indústria & Economia",
+    "is_situational": true,
+    "coastal_req": true,
+    "title": "Modernização Portuária e Marinha Mercante",
+    "tutorial_hint": "Países costeiros podem projetar poder naval na Oficina e manter rotas oceânicas protegidas.",
+    "prompt": "Armadores nacionais pedem dragagem de portos e guindastes elétricos para reduzir dependência de navios estrangeiros.",
+    "choices": [
+      {
+        "id": "gen_cp_promise",
+        "stance": "promise",
+        "tag": "state_spending",
+        "label": "Frota Mercante e Estaleiros Nacionais",
+        "description": "Ganha votos costeiros cobrando Indústria ≥ 45 até o Turno 4.",
+        "vote_delta": 10.0,
+        "budget_shift": { "industry": 10, "health": -10 },
+        "start_bonus": { "food": 8.0 },
+        "promise": { "id": "prom_cp_ind45", "title": "Alcançar Nível Industrial ≥ 45 até o Turno 4", "metric": "industry", "operator": ">=", "target": 45.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "gen_cp_balanced",
+        "stance": "balanced",
+        "tag": "selective_credit",
+        "label": "Modernizar Armazéns Portuários",
+        "description": "Rende +5% votos e +8 Alimentos e +$ 8M na posse.",
+        "vote_delta": 5.0,
+        "budget_shift": {},
+        "start_bonus": { "food": 8.0, "treasury": 8.0 },
+        "promise": null
+      },
+      {
+        "id": "gen_cp_austere",
+        "stance": "austere",
+        "tag": "fiscal_hawk",
+        "label": "Elevar Tarifas de Ancoragem",
+        "description": "Reduz votos comerciais, mas soma +$ 16M ao Caixa.",
+        "vote_delta": -3.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 16.0 },
+        "promise": null
+      }
+    ]
+  },
+  {
+    "id": "deb_conscription_law",
+    "day": 7,
+    "pillar": "defense",
+    "pillar_label": "Defesa & Mobilização",
+    "is_situational": true,
+    "title": "Lei do Serviço Militar em 1938",
+    "tutorial_hint": "Ter divisões livres na reserva permite tanto defender fronteiras quanto enviar reforços a aliados em troca de materiais.",
+    "prompt": "O Estado-Maior propõe reformar a lei de recrutamento diante das incertezas internacionais.",
+    "choices": [
+      {
+        "id": "gen_cl_promise",
+        "stance": "promise",
+        "tag": "heavy_rearm",
+        "label": "Carreira Militar Valorizada e Expansão",
+        "description": "Ganha votos assumindo meta de ≥ 6 Divisões ativas até o Turno 4.",
+        "vote_delta": 10.0,
+        "budget_shift": { "defense": 10, "science": -10 },
+        "start_bonus": { "food": 6.0 },
+        "promise": { "id": "prom_cl_div6", "title": "Sustentar ao menos 6 Divisões ativas até o Turno 4", "metric": "divisions", "operator": ">=", "target": 6.0, "deadline_turn": 4 }
+      },
+      {
+        "id": "gen_cl_balanced",
+        "stance": "balanced",
+        "tag": "defense_logistics",
+        "label": "Reserva Territorial Equilibrada",
+        "description": "Soma +5% votos e +6 Alimentos e +6 Petróleo.",
+        "vote_delta": 5.0,
+        "budget_shift": {},
+        "start_bonus": { "food": 6.0, "oil": 6.0 },
+        "promise": null
+      },
+      {
+        "id": "gen_cl_austere",
+        "stance": "austere",
+        "tag": "pacifist_budget",
+        "label": "Contingente Enxuto e Poupança Pública",
+        "description": "Perde votos nos quartéis, mas soma +$ 16M e -2 Tensão.",
+        "vote_delta": -4.0,
+        "budget_shift": {},
+        "start_bonus": { "treasury": 16.0, "tension_delta": -2.0 },
+        "promise": null
+      }
+    ]
+  }
+]

@@ -1,0 +1,472 @@
+[
+  {
+    "id": "rnd_opp_ore",
+    "family": "opportunity",
+    "title": "Descoberta de Jazida Profunda",
+    "description": "Geólogos federais localizaram uma veia rica de minério de ferro estratégico em prospecção profunda.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "mine_now", "label": "Explorar Imediatamente", "description": "Investe capital estatal para extrair grande lote agora.", "effects": { "ore": 18.0, "treasury": -10.0 } },
+      { "id": "private_concession", "label": "Conceder à Iniciativa Privada", "description": "Arrecada royalties imediatos com lote moderado.", "effects": { "ore": 10.0, "treasury": 14.0 } }
+    ]
+  },
+  {
+    "id": "rnd_opp_oil",
+    "family": "opportunity",
+    "title": "Poço Petrolífero Inédito",
+    "description": "Perfuração pioneira atingiu um bolsão de óleo de alta pureza em bacia sedimentar nacional.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "state_refinery", "label": "Refinaria Estatal de Campanha", "description": "Converte o óleo em reserva tática imediata.", "effects": { "oil": 16.0, "treasury": -12.0 } },
+      { "id": "export_crude", "label": "Exportar Óleo Bruto", "description": "Gera forte caixa cambial com reserva menor.", "effects": { "treasury": 22.0, "oil": 6.0 } }
+    ]
+  },
+  {
+    "id": "rnd_opp_scientist",
+    "family": "opportunity",
+    "title": "Cientista Refugiado com Patente",
+    "description": "Um pesquisador renomado pede asilo trazendo cálculos inéditos de balística e propulsão.",
+    "era_availability": [1, 2],
+    "choices": [
+      { "id": "integrate_workshop", "label": "Integrar à Oficina Nacional", "description": "Financia laboratório dedicado e acelera P&D.", "effects": { "research_points": 24.0, "treasury": -10.0 } },
+      { "id": "share_allies", "label": "Compartilhar com Aliados", "description": "Divide os estudos em troca de boa vontade diplomática.", "effects": { "research_points": 12.0, "ally_relations": 10.0 } }
+    ]
+  },
+  {
+    "id": "rnd_opp_harvest",
+    "family": "opportunity",
+    "title": "Safra Agrícola Recorde",
+    "description": "Condições climáticas excepcionais multiplicaram a colheita de grãos em todas as províncias.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "stockpile_war", "label": "Estocar nos Silos Estratégicos", "description": "Blinda o abastecimento das tropas e cidades.", "effects": { "food": 24.0 } },
+      { "id": "subsidize_market", "label": "Exportar e Baratear Cesta Interna", "description": "Gera receita cambial e entusiasmo popular.", "effects": { "treasury": 16.0, "approval": 5.0 } }
+    ]
+  },
+  {
+    "id": "rnd_opp_export",
+    "family": "opportunity",
+    "title": "Boom de Exportações Industriais",
+    "description": "Encomendas internacionais aqueceram nossas metalúrgicas e linhas de maquinário.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "reinvest_machinery", "label": "Reinvestir em Máquinas Pesadas", "description": "Expande permanentemente a capacidade industrial.", "effects": { "industry": 4.0, "treasury": 12.0 } },
+      { "id": "collect_surplus", "label": "Recolher Superávit ao Tesouro", "description": "Maximiza liquidez imediata no Caixa.", "effects": { "treasury": 28.0 } }
+    ]
+  },
+  {
+    "id": "rnd_opp_workshop",
+    "family": "opportunity",
+    "title": "Inovação Acidental na Oficina",
+    "description": "Engenheiros de bancada descobriram uma liga metálica mais leve e resistente ao testar blindagens.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "apply_research", "label": "Catalogar Patente Científica", "description": "Converte a descoberta em pontos e nível de Pesquisa.", "effects": { "research_points": 20.0, "research": 2.0 } },
+      { "id": "rush_production", "label": "Acelerar Fila de Fábrica", "description": "Adianta em 1 turno os lotes em produção (+10 P&D se fila vazia).", "effects": { "accelerate_queue": 1, "research_points": 6.0 } }
+    ]
+  },
+  {
+    "id": "rnd_opp_volunteers",
+    "family": "opportunity",
+    "title": "Voluntariado Patriótico",
+    "description": "Diante do esforço de guerra, milhares de voluntários se apresentaram nos postos regionais.",
+    "era_availability": [1, 2, 3],
+    "requires_at_war": true,
+    "choices": [
+      { "id": "form_division", "label": "Formar Divisão Expedicionária", "description": "Incorpora +1 Divisão gratuita com apoio popular.", "effects": { "divisions": 1, "approval": 3.0 } },
+      { "id": "civil_defense", "label": "Alocar em Fábricas e Hospitais", "description": "Reforça a retaguarda produtiva e sanitária.", "effects": { "industry": 3.0, "health": 3.0 } }
+    ]
+  },
+  {
+    "id": "rnd_opp_rare_earth",
+    "family": "opportunity",
+    "title": "Veio de Terras Raras",
+    "description": "Sensores geológicos identificaram minerais críticos para semicondutores, radares e drones.",
+    "era_availability": [3],
+    "choices": [
+      { "id": "reserve_defense", "label": "Reservar para P&D e Ciberdefesa", "description": "Impulsiona sistemas autônomos e escudos digitais.", "effects": { "research_points": 30.0, "cyber_defense_level": 10.0 } },
+      { "id": "sell_high", "label": "Leiloar no Mercado Tecnológico", "description": "Arrecada fortuna imediata para o Tesouro.", "effects": { "treasury": 40.0 } }
+    ]
+  },
+  {
+    "id": "rnd_imp_storm",
+    "family": "unexpected",
+    "title": "Tempestade Oceânica Severa",
+    "description": "Ciclones em alto-mar atingiram comboios mercantes e patrulhas costeiras.",
+    "era_availability": [1, 2, 3],
+    "requires_coastal": true,
+    "choices": [
+      { "id": "rescue_escort", "label": "Enviar Escolta de Resgate", "description": "Salva tripulações e cargas com custo operacional.", "effects": { "treasury": -14.0, "approval": 4.0 } },
+      { "id": "absorb_loss", "label": "Absorver Perdas Logísticas", "description": "Poupa o Tesouro, mas perde combustível e provisões.", "effects": { "oil": -10.0, "food": -8.0 } }
+    ]
+  },
+  {
+    "id": "rnd_imp_port_strike",
+    "family": "unexpected",
+    "title": "Greve Relâmpago nas Docas",
+    "description": "Trabalhadores de logística paralisaram terminais exigindo reajuste emergencial.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "grant_raise", "label": "Conceder Reajuste Salarial", "description": "Normaliza o escoamento e fortalece a aprovação.", "effects": { "treasury": -16.0, "approval": 5.0 } },
+      { "id": "police_intervention", "label": "Reabrir Terminais à Força", "description": "Preserva os estoques sem gasto, mas gera revolta.", "effects": { "approval": -6.0 } }
+    ]
+  },
+  {
+    "id": "rnd_imp_factory_fire",
+    "family": "unexpected",
+    "title": "Incêndio em Complexo Siderúrgico",
+    "description": "Um curto-circuito de alta tensão atingiu um alto-forno estratégico.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "modern_rebuild", "label": "Reconstrução Modernizada", "description": "Substitui o forno por maquinário superior.", "effects": { "treasury": -18.0, "industry": 2.0 } },
+      { "id": "slow_repair", "label": "Reparo Lento de Contingência", "description": "Evita despesa, mas reduz indústria e minério.", "effects": { "industry": -3.0, "ore": -8.0 } }
+    ]
+  },
+  {
+    "id": "rnd_imp_blueprint_leak",
+    "family": "unexpected",
+    "title": "Vazamento de Protótipo na Oficina",
+    "description": "Esquemas preliminares de armamento apareceram em despachos estrangeiros.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "counter_sweep", "label": "Varredura de Contraespionagem", "description": "Blinda os arquivos técnicos e eleva a inteligência.", "effects": { "treasury": -14.0, "espionage_level": 8.0 } },
+      { "id": "plant_decoys", "label": "Infiltrar Plantas Falsas", "description": "Sem custo fiscal, mas acirra a tensão externa.", "effects": { "global_tension": 4.0 } }
+    ]
+  },
+  {
+    "id": "rnd_imp_engine_fail",
+    "family": "unexpected",
+    "title": "Falha em Bancada de Propulsão",
+    "description": "Uma explosão durante testes de resistência atrasou o cronograma de motores.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "full_review", "label": "Financiar Revisão Metalúrgica", "description": "Corrige a falha e gera aprendizado técnico.", "effects": { "treasury": -12.0, "research_points": 6.0 } },
+      { "id": "keep_schedule", "label": "Manter Cronograma sob Risco", "description": "Economiza verba com desgaste na Pesquisa.", "effects": { "research": -2.0 } }
+    ]
+  },
+  {
+    "id": "rnd_imp_flu",
+    "family": "unexpected",
+    "title": "Surto Sazonal em Quartéis",
+    "description": "Uma gripe respiratória espalhou-se rapidamente pelos centros de instrução militar.",
+    "era_availability": [1, 2],
+    "choices": [
+      { "id": "medical_brigades", "label": "Brigadas Médicas Imediatas", "description": "Contém o surto e reforça protocolos sanitários.", "effects": { "treasury": -15.0, "health": 3.0 } },
+      { "id": "basic_isolation", "label": "Isolamento Básico nos Quartéis", "description": "Sem gasto extra, mas afeta saúde e moral.", "effects": { "health": -4.0, "approval": -3.0 } }
+    ]
+  },
+  {
+    "id": "rnd_imp_rail",
+    "family": "unexpected",
+    "title": "Sabotagem em Ponte Ferroviária",
+    "description": "Uma explosão misteriosa interrompeu o principal corredor de transporte de minério.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "armed_rebuild", "label": "Reconstruir com Guarda Armada", "description": "Restabelece a linha e fortalece o comando.", "effects": { "treasury": -16.0, "cabinet_loyalty": 3.0 } },
+      { "id": "detour_routes", "label": "Desviar por Estradas Secundárias", "description": "Atrasa entregas de minério e produção.", "effects": { "ore": -10.0, "industry": -2.0 } }
+    ]
+  },
+  {
+    "id": "rnd_imp_cyber_glitch",
+    "family": "unexpected",
+    "title": "Apagão Cibernético Regional",
+    "description": "Um malware polimórfico desestabilizou subestações automatizadas de energia.",
+    "era_availability": [3],
+    "choices": [
+      { "id": "patch_firewall", "label": "Isolar Rede e Atualizar Escudos", "description": "Eleva permanentemente a Ciberdefesa nacional.", "effects": { "treasury": -20.0, "cyber_defense_level": 12.0 } },
+      { "id": "manual_reboot", "label": "Reinício Manual das Usinas", "description": "Sem custo direto, mas paralisa fábricas.", "effects": { "industry": -4.0, "approval": -5.0 } }
+    ]
+  },
+  {
+    "id": "rnd_pol_scandal",
+    "family": "politics",
+    "title": "Escândalo de Contratos na Imprensa",
+    "description": "Jornais matutinos denunciaram irregularidades em compras de fornecedores secundários.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "open_audit", "label": "Abrir Sindicância Rigorosa", "description": "Agrada a opinião pública, mas contraria ministros.", "effects": { "cabinet_loyalty": -4.0, "approval": 6.0 } },
+      { "id": "bury_report", "label": "Arquivar Relatório em Sigilo", "description": "Protege o Gabinete ao preço de desgaste popular.", "effects": { "approval": -7.0, "cabinet_loyalty": 5.0 } }
+    ]
+  },
+  {
+    "id": "rnd_pol_pacifist",
+    "family": "politics",
+    "title": "Marcha Pacifista nas Universidades",
+    "description": "Estudantes e professores ocuparam praças pedindo distensão internacional e bolsas civis.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "dialog_students", "label": "Acolher Pauta de Paz e Bolsas", "description": "Reduz a Tensão Global e eleva a aprovação.", "effects": { "global_tension": -4.0, "approval": 5.0, "treasury": -8.0 } },
+      { "id": "security_speech", "label": "Discurso de Prontidão Nacional", "description": "Fecha questão com os militares.", "effects": { "global_tension": 3.0, "cabinet_loyalty": 4.0 } }
+    ]
+  },
+  {
+    "id": "rnd_pol_generals",
+    "family": "politics",
+    "title": "Rivalidade Doutrinária no Estado-Maior",
+    "description": "Comandantes de infantaria e engenheiros da aviação disputam prioridade nos projetos.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "back_innovators", "label": "Priorizar Inovação na Oficina", "description": "Acelera P&D contrariando a velha guarda.", "effects": { "research_points": 12.0, "cabinet_loyalty": -4.0 } },
+      { "id": "mediate_command", "label": "Mediar Verba Suplementar", "description": "Une o alto comando mediante suplemento.", "effects": { "treasury": -10.0, "cabinet_loyalty": 5.0 } }
+    ]
+  },
+  {
+    "id": "rnd_pol_expo",
+    "family": "politics",
+    "title": "Exposição Industrial Nacional",
+    "description": "Federações propõem uma grande feira exibindo máquinas, locomotivas e engenharia pátria.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "grand_pavilion", "label": "Financiar Pavilhão Monumental", "description": "Atrai investimentos e orgulho cívico.", "effects": { "treasury": -14.0, "approval": 6.0, "industry": 3.0 } },
+      { "id": "modest_fair", "label": "Cerimônia Institucional Enxuta", "description": "Ganho leve de aprovação sem custos.", "effects": { "approval": 2.0 } }
+    ]
+  },
+  {
+    "id": "rnd_pol_cpi",
+    "family": "politics",
+    "title": "Comissão Parlamentar sobre Gastos de Guerra",
+    "description": "Parlamentares exigem acesso detalhado aos custos das frentes militares ativas.",
+    "era_availability": [1, 2, 3],
+    "requires_at_war": true,
+    "choices": [
+      { "id": "publish_ledger", "label": "Publicar Balanço Auditado", "description": "Fortalece a legitimidade democrática.", "effects": { "approval": 6.0, "treasury": -10.0 } },
+      { "id": "state_secret", "label": "Decretar Segredo Militar", "description": "Protege operações secretas com custo político.", "effects": { "approval": -6.0, "espionage_level": 6.0 } }
+    ]
+  },
+  {
+    "id": "rnd_pol_tycoons",
+    "family": "politics",
+    "title": "Oferta de Consórcio Empresarial",
+    "description": "Grandes industriais oferecem aporte voluntário ao Tesouro em troca de isenções.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "accept_consortium", "label": "Aceitar Aporte Financeiro", "description": "Reforça o Caixa com leve crítica sindical.", "effects": { "treasury": 24.0, "approval": -3.0 } },
+      { "id": "decline_favors", "label": "Recusar Privilégios Fiscais", "description": " Reforça imagem de integridade pública.", "effects": { "approval": 5.0 } }
+    ]
+  },
+  {
+    "id": "rnd_pol_cable",
+    "family": "politics",
+    "title": "Telegrama Criptografado Interceptado",
+    "description": "Nossa escuta de rádio capturou comunicações cifradas de uma chancelaria rival.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "decrypt_secretly", "label": "Decifrar em Laboratório Fechado", "description": "Amplia inteligência e dados técnicos.", "effects": { "espionage_level": 10.0, "research_points": 10.0, "treasury": -8.0 } },
+      { "id": "leak_press", "label": "Expor Manobra na Imprensa", "description": "Ganha apoio interno e constrange rivais.", "effects": { "rival_relations": -6.0, "approval": 4.0 } }
+    ]
+  },
+  {
+    "id": "rnd_pol_community",
+    "family": "politics",
+    "title": "Mutirão Nacional de Saneamento",
+    "description": "Médicos e prefeituras organizaram brigadas voluntárias de higiene e vacinação.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "federal_matching", "label": "Dobrar Recursos com Verba Federal", "description": "Salto expressivo em Saúde e Saneamento.", "effects": { "treasury": -10.0, "health": 6.0, "sanitation": 5.0 } },
+      { "id": "official_praise", "label": "Apoio Logístico Simbólico", "description": "Melhora gradual sem impacto fiscal.", "effects": { "health": 2.0, "approval": 2.0 } }
+    ]
+  },
+  {
+    "id": "rnd_era2_space",
+    "family": "era_milestone",
+    "title": "Corrida Espacial: Projeto Orbital",
+    "description": "Cientistas propõem lançar o primeiro satélite nacional em meio à disputa da Guerra Fria.",
+    "era_availability": [2],
+    "choices": [
+      { "id": "launch_satellite", "label": "Financiar Foguete e Satélite", "description": "Prestígio mundial e salto de P&D.", "effects": { "treasury": -26.0, "research_points": 35.0, "approval": 8.0 } },
+      { "id": "ballistic_focus", "label": "Concentrar em Mísseis Táticos", "description": "Acelera a corrida armamentista com menor custo.", "effects": { "arms_race_index": 12.0, "treasury": -10.0, "research_points": 12.0 } }
+    ]
+  },
+  {
+    "id": "rnd_era2_canal",
+    "family": "era_milestone",
+    "title": "Crise no Estreito Marítimo",
+    "description": "Tensões entre os dois polos bloquearam temporariamente uma rota vital de petroleiros.",
+    "era_availability": [2],
+    "choices": [
+      { "id": "diplomatic_convoy", "label": "Liderar Escolta Diplomática", "description": "Fortalece laços com parceiros estratégicos.", "effects": { "treasury": -14.0, "ally_relations": 8.0, "global_tension": -3.0 } },
+      { "id": "emergency_oil_buy", "label": "Comprar Reserva de Petróleo", "description": "Garante estoque nacional imediato.", "effects": { "oil": 14.0, "treasury": -18.0 } }
+    ]
+  },
+  {
+    "id": "rnd_era2_treaty",
+    "family": "era_milestone",
+    "title": "Tratado de Não-Proliferação",
+    "description": "Uma cúpula extraordinária propõe limites verificáveis para ogivas e vetores estratégicos.",
+    "era_availability": [2],
+    "choices": [
+      { "id": "sign_npt", "label": "Assinar Tratado de Contenção", "description": "Derruba a tensão global e agrada a população.", "effects": { "global_tension": -10.0, "approval": 6.0, "arms_race_index": -8.0 } },
+      { "id": "refuse_limits", "label": "Manter Soberania Atômica", "description": "Acelera P&D ao preço de maior tensão.", "effects": { "arms_race_index": 10.0, "research_points": 15.0, "global_tension": 6.0 } }
+    ]
+  },
+  {
+    "id": "rnd_era3_ai",
+    "family": "era_milestone",
+    "title": "Revolução de IA Tática Autônoma",
+    "description": "Redes neurais militares já conseguem coordenar enxames e logística em milissegundos.",
+    "era_availability": [3],
+    "choices": [
+      { "id": "full_ai_grid", "label": "Integrar Comando Autônomo", "description": "Salto massivo em P&D e Ciberdefesa.", "effects": { "treasury": -25.0, "research_points": 28.0, "cyber_defense_level": 12.0 } },
+      { "id": "human_in_loop", "label": "Exigir Supervisão Humana Ética", "description": "Aumenta confiança pública com avanço seguro.", "effects": { "approval": 7.0, "research_points": 12.0 } }
+    ]
+  },
+  {
+    "id": "rnd_era3_orbit",
+    "family": "era_milestone",
+    "title": "Constelação Orbital de Baixa Altitude",
+    "description": "Operadores espaciais oferecem cobertura criptografada global em tempo real.",
+    "era_availability": [3],
+    "choices": [
+      { "id": "encrypted_uplink", "label": "Contratar Malha Militar Orbital", "description": "Blinda Ciberdefesa e Inteligência.", "effects": { "treasury": -22.0, "cyber_defense_level": 14.0, "espionage_level": 10.0 } },
+      { "id": "tax_operators", "label": "Tributar Licenças de Espectro", "description": "Forte arrecadação para o Caixa.", "effects": { "treasury": 28.0 } }
+    ]
+  },
+  {
+    "id": "rnd_era3_energy",
+    "family": "era_milestone",
+    "title": "Cúpula da Transição Energética",
+    "description": "Reatores modulares e matrizes limpas redefinem o peso geopolítico dos combustíveis.",
+    "era_availability": [3],
+    "choices": [
+      { "id": "clean_reactors", "label": "Financiar Matriz Limpa Estatal", "description": "Eleva Indústria e Saúde Pública.", "effects": { "treasury": -24.0, "industry": 6.0, "health": 6.0 } },
+      { "id": "pump_reserves", "label": "Maximizar Extração Fóssil", "description": "Gera caixa e combustível imediato.", "effects": { "treasury": 20.0, "oil": 18.0 } }
+    ]
+  },
+  {
+    "id": "dilem_transit_rights",
+    "family": "diplomatic_dilemma",
+    "title": "Dilema Diplomático: Pedido de Passagem Militar",
+    "description": "Embaixadores de um grande bloco solicitaram acesso logístico aos nossos portos e aeródromos.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "grant_transit", "label": "Conceder Direito de Escala", "description": "Recebe pedágio em ouro (+$ 18M), agrada aliados e irrita rivais.", "effects": { "treasury": 18.0, "ally_relations": 12.0, "rival_relations": -14.0 } },
+      { "id": "deny_transit", "label": "Recusar em Nome da Soberania", "description": "Preserva autonomia e reduz a Tensão Global.", "effects": { "global_tension": -3.0, "approval": 3.0 } }
+    ]
+  },
+  {
+    "id": "dilem_patent_swap",
+    "family": "diplomatic_dilemma",
+    "title": "Dilema Diplomático: Troca de Patentes da Oficina",
+    "description": "Adidos militares amigos propõem transferir os projetos completos de um componente avançado da Oficina.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "buy_patent", "label": "Adquirir Patente Pronta (-$ 20M)", "description": "Desbloqueia imediatamente 1 peça da Era atual na Oficina!", "effects": { "treasury": -20.0, "unlock_random_part": 1, "research_points": 8.0 } },
+      { "id": "decline_patent", "label": "Priorizar Engenharia Local", "description": "Economiza caixa e estimula cientistas locais.", "effects": { "research_points": 10.0 } }
+    ]
+  },
+  {
+    "id": "dilem_bloc_betrayal",
+    "family": "diplomatic_dilemma",
+    "title": "Dilema Secreto: Proposta de Paz Separada",
+    "description": "Emissários clandestinos do bloco adversário oferecem $ 40M e encerramento de hostilidades se rompermos nossa aliança.",
+    "era_availability": [1, 2, 3],
+    "requires_at_war": true,
+    "requires_aligned": true,
+    "choices": [
+      { "id": "betray_bloc", "label": "Aceitar Ouro e Virar Neutro (+$ 40M)", "description": "Encerra frentes defensivas e enche o Caixa, mas enfurece ex-aliados!", "effects": { "treasury": 40.0, "betray_bloc": 1, "approval": -8.0, "ally_relations": -35.0 } },
+      { "id": "honor_alliance", "label": "Rejeitar e Honrar Aliança", "description": "Fortalece moral das tropas e confiança dos aliados.", "effects": { "approval": 6.0, "ally_relations": 14.0 } }
+    ]
+  },
+  {
+    "id": "dilem_dissident_asylum",
+    "family": "diplomatic_dilemma",
+    "title": "Dilema Diplomático: Asilo a Dissidentes",
+    "description": "Oficiais de inteligência desertaram de uma potência rival pedindo proteção na nossa embaixada.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "grant_asylum", "label": "Conceder Asilo e Interrogar", "description": "Ganha segredos valiosos, irritando a potência rival.", "effects": { "espionage_level": 14.0, "research_points": 12.0, "rival_relations": -18.0 } },
+      { "id": "refuse_asylum", "label": "Negar Envolvimento", "description": "Evita atrito diplomático.", "effects": { "global_tension": -2.0 } }
+    ]
+  },
+  {
+    "id": "dilem_casus_belli_ships",
+    "family": "diplomatic_dilemma",
+    "title": "Casus Belli: Navios Mercantes Torpedeados!",
+    "description": "Submarinos de uma potência beligerante afundaram cargueiros com a nossa bandeira em águas internacionais!",
+    "era_availability": [1, 2, 3],
+    "requires_coastal": true,
+    "min_tension": 52.0,
+    "choices": [
+      { "id": "declare_retaliation_war", "label": "Declarar Guerra Imediata!", "description": "Abre frente contra o agressor com forte união patriótica (+10% Aprov.).", "effects": { "open_hostile_war": 1, "approval": 10.0 } },
+      { "id": "arm_convoys", "label": "Armar Escoltas Navais (-$ 18M)", "description": "Protege o comércio sem entrar formalmente na guerra.", "effects": { "treasury": -18.0, "approval": 3.0 } }
+    ]
+  },
+  {
+    "id": "dilem_peace_mediation",
+    "family": "diplomatic_dilemma",
+    "title": "Dilema Diplomático: Mediação de Paz Regional",
+    "description": "Chancelarias em conflito convidam nossa diplomacia para sediar negociações de cessar-fogo.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "host_peace_talks", "label": "Sediar Conferência de Paz", "description": "Reduz a Tensão Global e rende dividendos diplomáticos.", "effects": { "global_tension": -8.0, "treasury": 15.0, "approval": 6.0 } },
+      { "id": "sell_supplies_both", "label": "Manter Venda de Suprimentos", "description": "Lucra com o conflito alheio.", "effects": { "treasury": 24.0, "global_tension": 3.0 } }
+    ]
+  },
+  {
+    "id": "dilem_allied_war_loan",
+    "family": "diplomatic_dilemma",
+    "title": "Dilema Diplomático: Empréstimo de Guerra Aliado",
+    "description": "Uma nação amiga sob pressão solicita crédito de $ 25M, prometendo pagamento com juros e matérias-primas em 4 turnos.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "extend_war_loan", "label": "Conceder Crédito (-$ 25M → Retorno T+4)", "description": "Soma +20 Relação agora e agenda +$ 36M e recursos em 4 turnos!", "effects": { "treasury": -25.0, "ally_relations": 20.0, "schedule_loan_repayment": 1 } },
+      { "id": "keep_reserves", "label": "Preservar Liquidez Doméstica", "description": "Mantém o Caixa intacto.", "effects": { "ally_relations": -4.0 } }
+    ]
+  },
+  {
+    "id": "dilem_coordinated_embargo",
+    "family": "diplomatic_dilemma",
+    "title": "Dilema Diplomático: Embargo Coordenado",
+    "description": "Grandes potências pressionam nosso governo a suspender remessas comerciais para rivais.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "join_embargo", "label": "Aderir ao Embargo", "description": "Ganha prestígio no bloco ao custo de receitas comerciais.", "effects": { "ally_relations": 12.0, "rival_relations": -12.0, "treasury": -10.0 } },
+      { "id": "free_trade", "label": "Defender Livre Comércio", "description": "Preserva ganhos financeiros e estoques.", "effects": { "treasury": 14.0, "ore": 6.0, "ally_relations": -6.0 } }
+    ]
+  },
+  {
+    "id": "dilem_swiss_backchannel",
+    "family": "diplomatic_dilemma",
+    "title": "Dilema Diplomático: Cúpula Sigilosa nos Alpes",
+    "description": "Intermediários neutros oferecem um encontro confidencial para desarmar tensões militares.",
+    "era_availability": [1, 2, 3],
+    "min_tension": 48.0,
+    "choices": [
+      { "id": "send_envoys", "label": "Enviar Plenipotenciários (-$ 10M)", "description": "Reduz fortemente a Tensão Global.", "effects": { "treasury": -10.0, "global_tension": -9.0 } },
+      { "id": "project_strength", "label": "Demonstrar Força Militar", "description": "Eleva moral interna mantendo pressão.", "effects": { "approval": 4.0, "global_tension": 3.0 } }
+    ]
+  },
+  {
+    "id": "dilem_open_border_trade",
+    "family": "diplomatic_dilemma",
+    "title": "Dilema Diplomático: Corredor de Permuta",
+    "description": "Um país amigável propõe permuta direta de excedentes agrícolas por insumos minerais.",
+    "era_availability": [1, 2, 3],
+    "choices": [
+      { "id": "swap_food_for_ore", "label": "Importar Minério (+16 Min, -8 Ali)", "description": "Abastece siderúrgicas e a Oficina.", "effects": { "ore": 16.0, "food": -8.0, "ally_relations": 6.0 } },
+      { "id": "swap_ore_for_oil", "label": "Importar Combustível (+14 Pet, -8 Min)", "description": "Reforça reservas de Petróleo.", "effects": { "oil": 14.0, "ore": -8.0, "ally_relations": 6.0 } }
+    ]
+  },
+  {
+    "id": "dilem_downed_spy_plane",
+    "family": "diplomatic_dilemma",
+    "title": "Incidente Aéreo: Aeronave de Reconhecimento Abatida",
+    "description": "Baterias antiaéreas capturaram os destroços e o piloto de um avião espião de alta altitude.",
+    "era_availability": [2, 3],
+    "choices": [
+      { "id": "return_pilot", "label": "Devolver Piloto por Distensão", "description": "Alivia a tensão entre os polos e soma crédito externo.", "effects": { "global_tension": -6.0, "treasury": 12.0 } },
+      { "id": "reverse_engineer", "label": "Engenharia Reversa nos Sensores", "description": "Extrai segredos valiosos acirrando a crise.", "effects": { "research_points": 22.0, "global_tension": 6.0 } }
+    ]
+  },
+  {
+    "id": "dilem_joint_cyber_pact",
+    "family": "diplomatic_dilemma",
+    "title": "Pacto de Defesa Cibernética Conjunta",
+    "description": "Parceiros estratégicos propõem interligar radares orbitais e centros de resposta a ataques digitais.",
+    "era_availability": [3],
+    "choices": [
+      { "id": "join_cyber_shield", "label": "Integrar Escudo Digital (-$ 12M)", "description": "Forte ganho em Ciberdefesa e relações aliadas.", "effects": { "treasury": -12.0, "cyber_defense_level": 14.0, "ally_relations": 10.0 } },
+      { "id": "airgap_sovereignty", "label": "Manter Rede Isolada Soberana", "description": "Sem custo financeiro, ganho moderado de inteligência.", "effects": { "espionage_level": 6.0 } }
+    ]
+  }
+]

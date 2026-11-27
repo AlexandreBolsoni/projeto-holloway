@@ -1,0 +1,164 @@
+[
+  {
+    "id": "cri_cw_spy_ring",
+    "title": "Rede de Espionagem em Institutos de P&D",
+    "category": "diplomacy",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Sinais de Infiltração de Inteligência",
+    "warning_message": "Agentes de um polo rival tentam extrair plantas da sua Oficina. Reforce contraespionagem em 2 turnos.",
+    "description": "Documentos confidenciais da corrida armamentista vazaram, ameaçando neutralizar sua vantagem tecnológica.",
+    "trigger": { "metric": "global_tension", "operator": ">=", "threshold": 54.0 },
+    "era_availability": [2],
+    "cooldown_turns": 5,
+    "choices": [
+      {
+        "id": "counter_espionage",
+        "label": "Operação de Contraespionagem",
+        "description": "Desmantela a rede inimiga e recupera inteligência técnica.",
+        "effects": { "treasury": -22.0, "research": 4.0, "global_tension": 2.0 }
+      },
+      {
+        "id": "quiet_purge",
+        "label": "Compartimentalização Silenciosa",
+        "description": "Evita escândalo internacional, mas reduz o ritmo científico.",
+        "effects": { "research": -4.0, "global_tension": -3.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_cw_missile_standoff",
+    "title": "Crise de Mísseis Estratégicos",
+    "category": "diplomacy",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Baterias Estratégicas em Alerta Máximo",
+    "warning_message": "A corrida armamentista elevou o risco de confronto indireto para o limite em 2 turnos.",
+    "description": "Os dois polos da Guerra Fria posicionaram mísseis em zonas sensíveis, exigindo postura diplomática firme.",
+    "trigger": { "metric": "global_tension", "operator": ">=", "threshold": 68.0 },
+    "era_availability": [2],
+    "cooldown_turns": 6,
+    "choices": [
+      {
+        "id": "backchannel_treaty",
+        "label": "Canal Secreto de Distensão",
+        "description": "Reduz drasticamente a tensão nuclear mediante concessões.",
+        "effects": { "treasury": -18.0, "global_tension": -10.0, "approval": 4.0 }
+      },
+      {
+        "id": "accelerate_deterrence",
+        "label": "Acelerar Dissuasão Tecnológica",
+        "description": "Impulsiona a pesquisa militar ao preço de maior tensão.",
+        "effects": { "research": 5.0, "global_tension": 6.0, "approval": -2.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_cw_arms_race_budget",
+    "title": "Pressão Orçamentária da Corrida Armamentista",
+    "category": "economy",
+    "severity": "moderate",
+    "warning_lead_turns": 1,
+    "warning_title": "Custo Crescente de P&D Estratégico",
+    "warning_message": "Laboratórios militares exigem suplementação para acompanhar os polos rivais.",
+    "description": "O ritmo de inovação dos polos da Guerra Fria ameaça tornar sua doutrina obsoleta sem investimento extra.",
+    "trigger": { "metric": "arms_race_index", "operator": ">=", "threshold": 45.0 },
+    "era_availability": [2],
+    "cooldown_turns": 5,
+    "choices": [
+      {
+        "id": "fund_labs",
+        "label": "Financiar Consórcios de P&D",
+        "description": "Acelera o salto tecnológico rumo à Era 3.",
+        "effects": { "treasury": -20.0, "research": 6.0 }
+      },
+      {
+        "id": "focus_civilians",
+        "label": "Priorizar Infraestrutura Civil",
+        "description": "Fortalece aprovação e saúde, desacelerando a corrida.",
+        "effects": { "approval": 6.0, "health": 4.0, "research": -2.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_ft_cyber_blackout",
+    "title": "Ataque Cibernético à Rede Industrial",
+    "category": "diplomacy",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Intrusão Detectada na Rede Crítica",
+    "warning_message": "Defesa cibernética baixa expõe fábricas e bancos a apagão coordenado em 2 turnos.",
+    "description": "Um ataque cibernético estatal atingiu subestações e linhas automatizadas de produção.",
+    "trigger": { "metric": "cyber_defense_level", "operator": "<", "threshold": 55.0 },
+    "era_availability": [3],
+    "cooldown_turns": 5,
+    "choices": [
+      {
+        "id": "deploy_cyber_shield",
+        "label": "Ativar Escudo Cibernético Nacional",
+        "description": "Investe em resposta ativa e eleva a ciberdefesa do país.",
+        "effects": { "treasury": -26.0, "cyber_defense_level": 18.0, "industry": 2.0 }
+      },
+      {
+        "id": "manual_fallback",
+        "label": "Operação Manual de Contingência",
+        "description": "Evita custo alto imediato, mas compromete produção e moral.",
+        "effects": { "industry": -5.0, "approval": -6.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_ft_drone_swarm",
+    "title": "Incursão de Enxame de Drones Furtivos",
+    "category": "diplomacy",
+    "severity": "severe",
+    "warning_lead_turns": 2,
+    "warning_title": "Assinaturas Furtivas nas Fronteiras",
+    "warning_message": "Radares detectaram drones autônomos sondando defesas estratégicas (2 turnos).",
+    "description": "Sistemas não-tripulados violaram o espaço aéreo tático testando sua rede de interceptação.",
+    "trigger": { "metric": "global_tension", "operator": ">=", "threshold": 66.0 },
+    "era_availability": [3],
+    "cooldown_turns": 5,
+    "choices": [
+      {
+        "id": "electronic_jamming",
+        "label": "Contra-Ataque Eletrônico e Mísseis",
+        "description": "Neutraliza o enxame e fortalece a dissuasão tecnológica.",
+        "effects": { "treasury": -24.0, "approval": 5.0, "global_tension": 4.0 }
+      },
+      {
+        "id": "diplomatic_protest",
+        "label": "Denúncia Internacional e Contenção",
+        "description": "Reduz a escalada militar imediata, mas gera desgaste interno.",
+        "effects": { "global_tension": -5.0, "approval": -5.0 }
+      }
+    ]
+  },
+  {
+    "id": "cri_ft_orbital_jamming",
+    "title": "Interferência em Satélites de Navegação",
+    "category": "supply",
+    "severity": "moderate",
+    "warning_lead_turns": 1,
+    "warning_title": "Degradação de Telemetria Orbital",
+    "warning_message": "Sinais orbitais sofrem interferência em meio à guerra tecnológica.",
+    "description": "Bloqueios de sinal afetaram a logística integrada e sistemas guiados de precisão.",
+    "trigger": { "metric": "global_tension", "operator": ">=", "threshold": 58.0 },
+    "era_availability": [3],
+    "cooldown_turns": 5,
+    "choices": [
+      {
+        "id": "redundant_mesh",
+        "label": "Implantar Rede Criptografada Redundante",
+        "description": "Estabiliza logística e amplia pesquisa aplicada.",
+        "effects": { "treasury": -18.0, "research": 4.0, "cyber_defense_level": 8.0 }
+      },
+      {
+        "id": "reroute_convoys",
+        "label": "Redirecionar Rotas Convencionais",
+        "description": "Mantém o Tesouro protegido com perda leve de suprimentos.",
+        "effects": { "oil": -4.0, "approval": -2.0 }
+      }
+    ]
+  }
+]
