@@ -2,6 +2,7 @@ class_name UnitMiniatures3D
 extends Node3D
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const ResourceCacheScript = preload("res://core/resource_cache.gd")
 
 # 1 logical pixel on 2048x1024 map = 0.01 units in 3D space (20.48 x 10.24 world)
 const PX_TO_3D: float = 0.01
@@ -44,10 +45,24 @@ var _anchors_ref: Dictionary = {}
 var _last_signature: String = ""
 var _anim_time: float = 0.0
 var animation_speed_scale: float = 1.0
+var _secondary_shadows_enabled: bool = true
+var _anim_fps_cap: int = 60
+var _anim_accum_sec: float = 0.0
 
 
 func set_animation_speed_scale(mult: float) -> void:
 	animation_speed_scale = clampf(mult, 0.0, 12.0)
+
+
+func set_animation_fps_cap(fps_cap: int) -> void:
+	_anim_fps_cap = clampi(fps_cap, 15, 120)
+	_anim_accum_sec = 0.0
+
+
+func set_secondary_shadows_enabled(enabled: bool) -> void:
+	_secondary_shadows_enabled = enabled
+	if shadows_root != null:
+		shadows_root.visible = enabled
 
 
 func _ready() -> void:
@@ -62,8 +77,10 @@ func _ready() -> void:
 
 	camera_3d = Camera3D.new()
 	camera_3d.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera_3d.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera_3d.near = 0.1
 	camera_3d.far = 60.0
+	camera_3d.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	add_child(camera_3d)
 
 	key_light = DirectionalLight3D.new()
@@ -109,9 +126,21 @@ func sync_with_2d_camera(cam_pos_px: Vector2, cam_zoom: float, viewport_size: Ve
 		return
 	var target_3d: Vector3 = _px_to_3d(cam_pos_px, 0.0)
 	var vis_height_px: float = viewport_size.y / maxf(0.1, cam_zoom)
-	camera_3d.size = maxf(1.2, vis_height_px * PX_TO_3D)
-	# Zenith top-down alignment eliminates shoreline parallax drift while keeping crisp ground-shadow offset
-	camera_3d.look_at_from_position(target_3d + Vector3(0.0, 14.0, 0.001), target_3d, Vector3(0.0, 0.0, -1.0))
+	# Exact 1:1 orthographic height match (zero min-clamp distortion and pure -90° zenith eliminates drag drift!)
+	camera_3d.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera_3d.size = maxf(0.05, vis_height_px * PX_TO_3D)
+	camera_3d.position = Vector3(target_3d.x, 14.0, target_3d.z)
+	camera_3d.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+
+
+func sync_with_visible_map_bounds(center_px: Vector2, vis_height_px: float) -> void:
+	if camera_3d == null or vis_height_px <= 1.0:
+		return
+	var target_3d: Vector3 = _px_to_3d(center_px, 0.0)
+	camera_3d.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera_3d.size = maxf(0.05, vis_height_px * PX_TO_3D)
+	camera_3d.position = Vector3(target_3d.x, 14.0, target_3d.z)
+	camera_3d.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 
 
 func _setup_diplomatic_actors() -> void:
@@ -254,6 +283,7 @@ func rebuild_miniatures(state: RefCounted, catalog: RefCounted, anchors: Diction
 			"speed": 0.26
 		})
 
+		var is_offensive: bool = bool(front.get("offensive_launched", false))
 		var p_tank: Node3D = _create_tank_sprite(HollowayThemeScript.ACCENT_HOVER)
 		tanks_root.add_child(p_tank)
 		p_tank.look_at_from_position(front_mid - dir_to_enemy * 0.16, opp_3d, Vector3.UP)
@@ -262,7 +292,33 @@ func rebuild_miniatures(state: RefCounted, catalog: RefCounted, anchors: Diction
 		tanks_root.add_child(e_tank)
 		e_tank.look_at_from_position(front_mid + dir_to_enemy * 0.16, player_ground, Vector3.UP)
 
-		_front_tanks.append({"p": p_tank, "e": e_tank, "base_p": p_tank.position, "base_e": e_tank.position, "dir": dir_to_enemy})
+		_front_tanks.append({
+			"p": p_tank,
+			"e": e_tank,
+			"base_p": p_tank.position,
+			"base_e": e_tank.position,
+			"dir": dir_to_enemy,
+			"offensive": is_offensive,
+			"start_p": player_ground,
+			"end_p": front_mid
+		})
+
+		# Extra assault column marching toward the front when player hits "ENVIAR / LANÇAR OFENSIVA"!
+		if is_offensive:
+			var assault_tank: Node3D = _create_tank_sprite(HollowayThemeScript.STATUS_OK.lightened(0.18))
+			tanks_root.add_child(assault_tank)
+			assault_tank.look_at_from_position(player_ground.lerp(front_mid, 0.35), opp_3d, Vector3.UP)
+			_front_tanks.append({
+				"p": assault_tank,
+				"e": null,
+				"base_p": assault_tank.position,
+				"base_e": Vector3.ZERO,
+				"dir": dir_to_enemy,
+				"offensive": true,
+				"march_column": true,
+				"start_p": player_ground,
+				"end_p": front_mid - dir_to_enemy * 0.12
+			})
 
 	# Autonomous AI-vs-AI War Sorties & Tank Skirmishes (USA x Japan, Germany x UK/USSR, etc.)
 	for aw_var: Variant in state.ai_wars:
@@ -308,6 +364,15 @@ func rebuild_miniatures(state: RefCounted, catalog: RefCounted, anchors: Diction
 
 
 func _process(raw_delta: float) -> void:
+	# Em Ultra-Leve (24 Hz) / Econômico (30 Hz), acumula delta e pula quadros intermediários para economizar CPU/GPU mobile!
+	if raw_delta > 0.0 and _anim_fps_cap < 55 and DisplayServer.get_name() != "headless":
+		_anim_accum_sec += raw_delta
+		var min_step: float = 1.0 / float(_anim_fps_cap)
+		if _anim_accum_sec < min_step:
+			return
+		raw_delta = _anim_accum_sec
+		_anim_accum_sec = 0.0
+
 	var delta: float = raw_delta * animation_speed_scale
 	_anim_time += delta
 
@@ -376,15 +441,23 @@ func _process(raw_delta: float) -> void:
 			var sh_sc: float = clampf(1.0 - alt_arc * 0.35, 0.68, 1.0)
 			shadow.scale = Vector3(sh_sc, 1.0, sh_sc)
 
-	# 4. Subtle armored recoil on active fronts
+	# 4. Subtle armored recoil & advancing offensive columns on active fronts
 	var recoil_wave: float = sin(_anim_time * 4.5) * 0.018
 	for ft_var: Variant in _front_tanks:
 		var ft: Dictionary = ft_var as Dictionary
 		var p_node: Node3D = ft["p"] as Node3D
-		var e_node: Node3D = ft["e"] as Node3D
+		var e_node_var: Variant = ft.get("e", null)
 		var d: Vector3 = ft["dir"] as Vector3
-		p_node.position = (ft["base_p"] as Vector3) + d * recoil_wave
-		e_node.position = (ft["base_e"] as Vector3) - d * recoil_wave
+		if bool(ft.get("march_column", false)):
+			var st_p: Vector3 = ft["start_p"] as Vector3
+			var en_p: Vector3 = ft["end_p"] as Vector3
+			var m_t: float = fmod(_anim_time * 0.32, 1.0)
+			p_node.position = st_p.lerp(en_p, m_t)
+		else:
+			var boost: float = 1.6 if bool(ft.get("offensive", false)) else 1.0
+			p_node.position = (ft["base_p"] as Vector3) + d * (recoil_wave * boost)
+			if e_node_var is Node3D:
+				(e_node_var as Node3D).position = (ft["base_e"] as Vector3) - d * recoil_wave
 
 	# 5. Live Diplomatic Mission Continuous Flight & Summit Icon (Zero Teleport!)
 	_update_diplomatic_mission_visuals()
@@ -486,20 +559,54 @@ func _place_diplomatic_shadow(plane_pos: Vector3, heading_target: Vector3, alt: 
 	_dip_shadow_node.scale = Vector3(sc, 1.0, sc)
 
 
-func _rebuild_diplomatic_arc(start_pt: Vector3, end_pt: Vector3) -> void:
-	var im: ImmediateMesh = ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	var steps: int = 28
+static func _build_ribbon_arc_mesh(start_pt: Vector3, end_pt: Vector3, arch_h: float, half_w: float = 0.016, steps: int = 26) -> ArrayMesh:
+	# Solid flat ribbon (PRIMITIVE_TRIANGLES) instead of 1px PRIMITIVE_LINE_STRIP:
+	# eliminates OpenGL ES line blinking & pixel-snapping flicker while panning on mobile!
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var flat_dir: Vector3 = Vector3(end_pt.x - start_pt.x, 0.0, end_pt.z - start_pt.z)
+	if flat_dir.length_squared() < 0.000001:
+		flat_dir = Vector3.RIGHT
+	flat_dir = flat_dir.normalized()
+	var side_vec: Vector3 = Vector3(-flat_dir.z, 0.0, flat_dir.x) * half_w
+
+	var pts: Array[Vector3] = []
 	for i: int in range(steps + 1):
 		var u: float = float(i) / float(steps)
 		var p: Vector3 = start_pt.lerp(end_pt, u)
-		p.y += sin(u * PI) * 0.34
-		im.surface_add_vertex(p)
-	im.surface_end()
-	_dip_route_arc.mesh = im
+		p.y += sin(u * PI) * arch_h
+		pts.append(p)
+
+	for i: int in range(steps):
+		var p0: Vector3 = pts[i]
+		var p1: Vector3 = pts[i + 1]
+		var a: Vector3 = p0 - side_vec
+		var b: Vector3 = p0 + side_vec
+		var c: Vector3 = p1 + side_vec
+		var d: Vector3 = p1 - side_vec
+		st.set_normal(Vector3.UP)
+		st.add_vertex(a)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(c)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(b)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(a)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(d)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(c)
+	return st.commit()
+
+
+func _rebuild_diplomatic_arc(start_pt: Vector3, end_pt: Vector3) -> void:
+	_dip_route_arc.mesh = _build_ribbon_arc_mesh(start_pt, end_pt, 0.34, 0.017, 28)
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = HollowayThemeScript.ACCENT_PRIMARY
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var acc: Color = HollowayThemeScript.ACCENT_PRIMARY
+	mat.albedo_color = Color(acc.r, acc.g, acc.b, 0.88)
 	_dip_route_arc.material_override = mat
 
 
@@ -529,19 +636,12 @@ static func _position_ship_at_progress(node: Node3D, wps: Array, prog: float) ->
 
 func _add_flight_arc(start_pt: Vector3, end_pt: Vector3, color: Color, arch_h: float) -> void:
 	var mi: MeshInstance3D = MeshInstance3D.new()
-	var im: ImmediateMesh = ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	var steps: int = 24
-	for i: int in range(steps + 1):
-		var t: float = float(i) / float(steps)
-		var p: Vector3 = start_pt.lerp(end_pt, t)
-		p.y += sin(t * PI) * arch_h
-		im.surface_add_vertex(p)
-	im.surface_end()
-	mi.mesh = im
+	mi.mesh = _build_ribbon_arc_mesh(start_pt, end_pt, arch_h, 0.015, 24)
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.86)
 	mi.material_override = mat
 	arcs_root.add_child(mi)
 
@@ -606,11 +706,13 @@ static func _make_flat_sprite(tex_path: String, px_size: float, tint: Color, pri
 	sp.shaded = false
 	sp.transparent = true
 	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# Orthogonal top-down sprites don't benefit from anisotropic filtering; LINEAR_WITH_MIPMAPS saves GPU bandwidth on mobile
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sp.modulate = tint
 	sp.render_priority = priority
-	if ResourceLoader.exists(tex_path):
-		sp.texture = load(tex_path) as Texture2D
+	var tex: Texture2D = ResourceCacheScript.get_texture(tex_path)
+	if tex != null:
+		sp.texture = tex
 	return sp
 
 
@@ -638,7 +740,7 @@ static func _compute_topology_signature(state: RefCounted) -> String:
 	for f_var: Variant in state.fronts:
 		var f: Dictionary = f_var as Dictionary
 		if str(f.get("status", "")) == "active":
-			active_f.append(str(f.get("opponent_country_id", "")))
+			active_f.append("%s:%d" % [str(f.get("opponent_country_id", "")), 1 if bool(f.get("offensive_launched", false)) else 0])
 	var ai_blocs: Array[String] = []
 	for cid: String in state.ai_nations.keys():
 		var ai: Dictionary = state.ai_nations[cid] as Dictionary

@@ -20,6 +20,51 @@ static func get_available_blocs(era: int, state: RefCounted = null) -> Array[Str
 	return blocs
 
 
+## Fonte única da verdade para todos os países integrantes de um bloco/aliança (Jogador + IA).
+static func get_bloc_members(state: RefCounted, catalog: RefCounted, bloc_id: String) -> Array:
+	var members: Array = []
+	if state == null:
+		return members
+	if state.player_bloc == bloc_id:
+		var p_def: Dictionary = catalog.get_country(state.player_country_id) if catalog != null else {}
+		members.append({
+			"id": state.player_country_id,
+			"name": str(p_def.get("name", state.player_country_id.to_upper())),
+			"is_player": true
+		})
+	var ai_keys: Array = state.ai_nations.keys()
+	ai_keys.sort()
+	for cid_var: Variant in ai_keys:
+		var cid: String = str(cid_var)
+		var ai: Dictionary = state.ai_nations[cid] as Dictionary
+		if str(ai.get("bloc", "non_aligned")) == bloc_id:
+			var c_def: Dictionary = catalog.get_country(cid) if catalog != null else {}
+			members.append({
+				"id": cid,
+				"name": str(c_def.get("name", cid.to_upper())),
+				"is_player": false
+			})
+	return members
+
+
+static func get_all_bloc_rosters(state: RefCounted, catalog: RefCounted) -> Dictionary:
+	var rosters: Dictionary = {}
+	if state == null:
+		return rosters
+	var seen_blocs: Array[String] = get_available_blocs(state.era, state)
+	if not seen_blocs.has(state.player_bloc):
+		seen_blocs.append(state.player_bloc)
+	for cid_var: Variant in state.ai_nations.keys():
+		var b: String = str((state.ai_nations[cid_var] as Dictionary).get("bloc", "non_aligned"))
+		if not seen_blocs.has(b):
+			seen_blocs.append(b)
+	for b_id: String in seen_blocs:
+		var m_list: Array = get_bloc_members(state, catalog, b_id)
+		if not m_list.is_empty():
+			rosters[b_id] = m_list
+	return rosters
+
+
 static func support_or_align_bloc(
 	state: RefCounted,
 	target_bloc: String,
@@ -160,6 +205,66 @@ static func adjust_front_divisions(state: RefCounted, front_id: String, delta: i
 	return {"ok": false, "message": "Frente ativa não encontrada."}
 
 
+static func assign_max_divisions_to_front(state: RefCounted, front_id: String) -> Dictionary:
+	var free_divs: int = state.get_free_divisions()
+	if free_divs <= 0:
+		return {"ok": false, "message": "Não há divisões livres na reserva para enviar."}
+	return adjust_front_divisions(state, front_id, free_divs)
+
+
+static func launch_front_offensive(state: RefCounted, catalog: RefCounted, front_id: String) -> Dictionary:
+	for i: int in range(state.fronts.size()):
+		var front: Dictionary = (state.fronts[i] as Dictionary).duplicate(true)
+		if str(front.get("id", "")) != front_id or str(front.get("status", "")) != "active":
+			continue
+
+		var assigned: int = int(front.get("player_divisions_assigned", 0))
+		if assigned <= 0:
+			var free_d: int = state.get_free_divisions()
+			if free_d > 0:
+				assigned = maxi(1, ceili(float(free_d) * 0.5))
+				front["player_divisions_assigned"] = assigned
+			else:
+				return {"ok": false, "message": "Aloque ao menos 1 divisão nesta frente antes de lançar a ofensiva."}
+
+		if bool(front.get("offensive_launched", false)):
+			return {"ok": false, "message": "Ofensiva já está em marcha nesta frente! Acione o relógio (1x/5x/10x) ou avance o turno."}
+
+		var stock: Dictionary = state.nation.get("stockpile", {}) as Dictionary
+		var cur_oil: float = float(stock.get("oil", 0.0))
+		var fueled: bool = (cur_oil >= 3.0)
+		if fueled:
+			stock["oil"] = roundf((cur_oil - 3.0) * 10.0) / 10.0
+			state.nation["stockpile"] = stock
+
+		front["offensive_launched"] = true
+		front["offensive_fueled"] = fueled
+		var enemy_str: float = maxf(25.0, float(front.get("enemy_strength", 70.0)))
+		var player_str: float = float(assigned) * 15.5 + float(state.get_total_units_in_service()) * 6.0
+		var fuel_mult: float = 1.0 if fueled else 0.55
+		var opening_push: float = clampf(((player_str * fuel_mult) / maxf(20.0, player_str + enemy_str)) * 12.0, 2.5, 9.5)
+		var new_prog: float = clampf(float(front.get("progress", 0.0)) + opening_push, -100.0, 100.0)
+		front["progress"] = roundf(new_prog * 10.0) / 10.0
+		state.fronts[i] = front
+
+		var opp_id: String = str(front.get("opponent_country_id", ""))
+		var opp_name: String = str(catalog.get_country(opp_id).get("name", opp_id.to_upper())) if catalog != null else opp_id.to_upper()
+		var fuel_note: String = "(-3 Petróleo · +15% poder de assalto)" if fueled else "(Sem Petróleo: eficiência reduzida! Compre no Mercado Global ou expanda Refinarias)"
+		return {
+			"ok": true,
+			"fueled": fueled,
+			"opening_push": roundf(opening_push * 10.0) / 10.0,
+			"progress": float(front["progress"]),
+			"message": "OFENSIVA LANÇADA contra %s com %d DIV! Avanço inicial %+.1f%% %s." % [
+				opp_name,
+				assigned,
+				opening_push,
+				fuel_note
+			]
+		}
+	return {"ok": false, "message": "Frente ativa não encontrada para lançar ofensiva."}
+
+
 static func open_front(
 	state: RefCounted,
 	catalog: RefCounted,
@@ -189,6 +294,8 @@ static func open_front(
 		"progress": 0.0,
 		"enemy_strength": roundf(enemy_strength * 10.0) / 10.0,
 		"player_divisions_assigned": initial_assigned,
+		"offensive_launched": false,
+		"offensive_fueled": true,
 		"status": "active",
 		"opened_on_turn": state.turn
 	}
@@ -420,7 +527,7 @@ static func process_ai_wars_step(
 			state.ai_nations[loser_id] = lose_ai
 			var win_name: String = str(w.get("attacker_name", "")) if winner_id == att_id else str(w.get("defender_name", ""))
 			var lose_name: String = str(w.get("defender_name", "")) if winner_id == att_id else str(w.get("attacker_name", ""))
-			events.append("⚔ Desfecho Internacional: %s impôs vitória militar sobre %s!" % [win_name, lose_name])
+			events.append("Desfecho Internacional: %s impôs vitória militar sobre %s!" % [win_name, lose_name])
 		else:
 			def_ai["under_attack"] = (new_prog > -10.0)
 			att_ai["under_attack"] = (new_prog < -15.0)
@@ -485,7 +592,7 @@ static func process_ai_wars_step(
 
 		if not picked_pair.is_empty() and (active_wars.is_empty() or rng.next_float() < 0.65):
 			var opened_w: Dictionary = open_ai_war(state, catalog, str(picked_pair[0]), str(picked_pair[1]))
-			events.append("🌍 GUERRA MUNDIAL EM CURSO: %s entrou em confronto armado contra %s!" % [
+			events.append("GUERRA MUNDIAL EM CURSO: %s entrou em confronto armado contra %s!" % [
 				str(opened_w.get("attacker_name", "")),
 				str(opened_w.get("defender_name", ""))
 			])

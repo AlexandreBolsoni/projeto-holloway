@@ -4,6 +4,7 @@ extends ColorRect
 signal closed()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
 var _margin: MarginContainer
@@ -63,9 +64,10 @@ func _ready() -> void:
 	scroll.add_child(_body_lbl)
 
 	_ok_btn = Button.new()
-	_ok_btn.text = "CONFIRMAR RELATÓRIO  ✓"
+	_ok_btn.text = "CONFIRMAR RELATÓRIO"
 	_ok_btn.custom_minimum_size = Vector2(0, 128)
 	_ok_btn.add_theme_font_size_override("font_size", 30)
+	IconRegistryScript.apply_button_icon(_ok_btn, "check", Color("#0D1014"))
 	_ok_btn.pressed.connect(func() -> void:
 		visible = false
 		closed.emit()
@@ -87,7 +89,8 @@ func _apply_era_theme(era: int) -> void:
 
 	var pal: Dictionary = HollowayThemeScript.get_era_palette(era)
 	var disp_f: Font = HollowayThemeScript.get_font_display(era)
-	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.96, pal["accent"] as Color))
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.90, pal["accent"] as Color))
+	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
 	_title_lbl.add_theme_color_override("font_color", pal["accent"] as Color)
 	_body_lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
 	if disp_f != null:
@@ -178,23 +181,23 @@ func show_report(report: Dictionary, state: RefCounted) -> void:
 
 	var def_warns: Array = report.get("defeat_warnings", []) as Array
 	if not def_warns.is_empty():
-		lines.append("\n⚠ ALERTAS DE ESTABILIDADE DO ESTADO")
+		lines.append("\nALERTAS DE ESTABILIDADE DO ESTADO")
 		for dw_var: Variant in def_warns:
 			lines.append("• %s" % str(dw_var))
 
 	if bool(report.get("era_transition_ready", false)) and typeof(state.era_legacy) == TYPE_DICTIONARY:
 		var leg: Dictionary = state.era_legacy as Dictionary
 		if bool(report.get("victory_completed", false)):
-			lines.append("\n★ CAMPANHA DAS 3 ERAS CONCLUÍDA (60 TURNOS)!")
+			lines.append("\nCAMPANHA DAS 3 ERAS CONCLUÍDA (60 TURNOS)!")
 		else:
-			lines.append("\n★ ERA %d CONCLUÍDA — PRONTO PARA TRANSIÇÃO DE ERA" % state.era)
+			lines.append("\nERA %d CONCLUÍDA — PRONTO PARA TRANSIÇÃO DE ERA" % state.era)
 		lines.append("• Pontuação Nacional: %.1f | Doutrina: %s | Projetos Preservados: %d" % [
 			float(leg.get("final_score", 0.0)),
 			str(leg.get("dominant_doctrine", "")),
 			(leg.get("preserved_blueprint_ids", []) as Array).size()
 		])
 
-	lines.append("\n✓ Autosave local gravado em user://saves/autosave.json.")
+	lines.append("\nAutosave local gravado em user://saves/autosave.json.")
 	_body_lbl.text = "\n".join(PackedStringArray(lines))
 	visible = true
 
@@ -216,6 +219,6 @@ func show_era_transition(transition_record: Dictionary, new_era: int) -> void:
 		lines.append("\nSALTO PARA MALHA & ÓRBITA:")
 		lines.append("• Módulos de vanguarda liberados pelo legado de P&D: %d" % mods.size())
 		lines.append("• Defesa Cibernética inicial: %.0f/100" % float(transition_record.get("starting_cyber_defense", 30.0)))
-	lines.append("\n✓ Campanha salva localmente em user://saves/autosave.json.")
+	lines.append("\nCampanha salva localmente em user://saves/autosave.json.")
 	_body_lbl.text = "\n".join(PackedStringArray(lines))
 	visible = true

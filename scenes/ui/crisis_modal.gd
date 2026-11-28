@@ -6,12 +6,27 @@ extends ColorRect
 signal choice_selected(crisis_id: String, choice_id: String)
 signal random_event_choice_selected(event_id: String, choice_id: String)
 signal occupation_choice_selected(country_id: String, doctrine: String)
+signal diplomatic_secret_pact_requested(country_id: String)
 signal bulletin_acknowledged()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
+const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const RandomEventSystemScript = preload("res://core/random_event_system.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
+
+const FLAG_PATHS: Dictionary = {
+	"bra": "res://assets/flags/bra.svg",
+	"deu": "res://assets/flags/deu.svg",
+	"ussr": "res://assets/flags/ussr.svg",
+	"usa": "res://assets/flags/usa.svg",
+	"gbr": "res://assets/flags/gbr.svg",
+	"che": "res://assets/flags/che.svg",
+	"bol": "res://assets/flags/bol.svg",
+	"irn": "res://assets/flags/irn.svg",
+	"jpn": "res://assets/flags/jpn.svg"
+}
 
 const CATEGORY_LABELS: Dictionary = {
 	"health": "SAÚDE & SANEAMENTO",
@@ -149,11 +164,12 @@ func show_crisis(crisis: Dictionary, queue_index: int = 1, queue_total: int = 1,
 	var severity: String = str(crisis.get("severity", "severe"))
 	var is_severe: bool = (severity == "severe")
 	var sev_col: Color = (pal["danger"] if is_severe else pal["warn"]) as Color
-	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.96, sev_col))
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.90, sev_col))
+	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
 
 	var cat: String = str(crisis.get("category", "diplomacy"))
 	var sev_txt: String = "CRISE SEVERA" if is_severe else "EVENTO DE ESTADO"
-	_badge_lbl.text = "⚠ %s · %s" % [sev_txt, str(CATEGORY_LABELS.get(cat, cat.to_upper()))]
+	_badge_lbl.text = "%s · %s" % [sev_txt, str(CATEGORY_LABELS.get(cat, cat.to_upper()))]
 	_badge_lbl.add_theme_color_override("font_color", sev_col)
 	if disp_f != null:
 		_badge_lbl.add_theme_font_override("font", disp_f)
@@ -201,7 +217,8 @@ func show_random_event(ev: Dictionary, era: int = 1) -> void:
 	elif fam == "diplomatic_dilemma":
 		tint = pal["accent_secondary"] as Color
 
-	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.96, tint))
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.90, tint))
+	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
 	_badge_lbl.text = RandomEventSystemScript.get_family_badge_pt(fam)
 	_badge_lbl.add_theme_color_override("font_color", tint)
 	if disp_f != null:
@@ -244,7 +261,7 @@ func show_occupation_choice(occ: Dictionary, catalog: RefCounted, era: int = 1) 
 	var c_name: String = str(catalog.get_country(cid).get("name", cid.to_upper())) if catalog != null else cid.to_upper()
 
 	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.96, pal["accent"] as Color))
-	_badge_lbl.text = "🏛 VITÓRIA DE INVASÃO · GOVERNADOR DE OCUPAÇÃO"
+	_badge_lbl.text = "VITÓRIA DE INVASÃO · GOVERNADOR DE OCUPAÇÃO"
 	_badge_lbl.add_theme_color_override("font_color", pal["accent"] as Color)
 	if disp_f != null:
 		_badge_lbl.add_theme_font_override("font", disp_f)
@@ -297,7 +314,7 @@ func show_alt_history_bulletins(bulletins: Array, era: int = 1) -> void:
 	var sec_col: Color = pal["accent_secondary"] as Color
 
 	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.96, sec_col))
-	_badge_lbl.text = "⚡ LINHA DIVERGENTE · IMPRENSA MUNDIAL 1938"
+	_badge_lbl.text = "LINHA DIVERGENTE · IMPRENSA MUNDIAL 1938"
 	_badge_lbl.add_theme_color_override("font_color", sec_col)
 	if disp_f != null:
 		_badge_lbl.add_theme_font_override("font", disp_f)
@@ -344,6 +361,208 @@ func show_alt_history_bulletins(bulletins: Array, era: int = 1) -> void:
 	if _audio_mgr != null:
 		_audio_mgr.call("play_sfx", "turn_advance")
 	visible = true
+
+
+func show_diplomatic_outcome(outcome: Dictionary, era: int = 1) -> void:
+	if outcome.is_empty():
+		return
+	_modal_mode = "diplomatic_outcome"
+	var tid: String = str(outcome.get("target_country_id", ""))
+	var t_name: String = str(outcome.get("target_name", tid.to_upper()))
+	var o_type: String = str(outcome.get("outcome_type", "treaty_signed"))
+	var rounds: int = int(outcome.get("rounds_completed", 2))
+	_current_id = tid
+	_apply_safe_insets()
+
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(era)
+	var disp_f: Font = HollowayThemeScript.get_font_display(era)
+	var mono_f: Font = HollowayThemeScript.get_font_mono()
+	var ok_col: Color = pal["ok"] as Color
+	var warn_col: Color = pal["warn"] as Color
+	var acc_col: Color = pal["accent"] as Color
+	var sec_col: Color = pal["accent_secondary"] as Color
+
+	var tint: Color = ok_col
+	var title_txt: String = "Tratado Bilateral Assinado com %s" % t_name
+	var badge_txt: String = "MISSÃO DIPLOMÁTICA CONCLUÍDA · TRATADO"
+	if o_type == "counterproposal":
+		tint = sec_col
+		title_txt = "Contraproposta Comercial Aceita com %s" % t_name
+		badge_txt = "MISSÃO DIPLOMÁTICA CONCLUÍDA · COMÉRCIO"
+	elif o_type == "refused_open_alliance":
+		tint = warn_col
+		title_txt = "%s Recusou Aliança Pública" % t_name
+		badge_txt = "MISSÃO DIPLOMÁTICA · CANAL SECRETO ABERTO"
+
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.94, tint))
+	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
+
+	_badge_lbl.text = badge_txt
+	_badge_lbl.add_theme_color_override("font_color", tint)
+	if disp_f != null:
+		_badge_lbl.add_theme_font_override("font", disp_f)
+		_title_lbl.add_theme_font_override("font", disp_f)
+
+	_queue_lbl.text = "%d RODADA(S)" % rounds
+	_queue_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+	if mono_f != null:
+		_queue_lbl.add_theme_font_override("font", mono_f)
+
+	_title_lbl.text = title_txt
+	_title_lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
+	_desc_lbl.text = str(outcome.get("message", ""))
+	_desc_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+
+	_lead_note_lbl.visible = true
+	_lead_note_lbl.text = "Resumo oficial dos resultados obtidos pela comitiva diplomática:"
+	_lead_note_lbl.add_theme_color_override("font_color", tint)
+
+	_clear_choices()
+
+	# Country header + Structured KPI result card
+	var res_panel: PanelContainer = PanelContainer.new()
+	res_panel.name = "DiplomaticOutcomeSummaryCard"
+	res_panel.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 16, tint, 16))
+	_choices_box.add_child(res_panel)
+
+	var rv: VBoxContainer = VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 10)
+	res_panel.add_child(rv)
+
+	var flag_row: HBoxContainer = HBoxContainer.new()
+	flag_row.add_theme_constant_override("separation", 12)
+	rv.add_child(flag_row)
+
+	var ftex: Texture2D = ResourceCacheScript.get_texture(str(FLAG_PATHS.get(tid, "")))
+	if ftex != null:
+		var fr: TextureRect = TextureRect.new()
+		fr.texture = ftex
+		fr.custom_minimum_size = Vector2(54, 36)
+		fr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		fr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		flag_row.add_child(fr)
+
+	var stance_pt: String = _stance_label_pt(str(outcome.get("new_stance", "neutral")))
+	var rel_delta: float = float(outcome.get("relation_delta", 0.0))
+	var new_rel: float = float(outcome.get("new_relation", 0.0))
+	var country_stat: Label = Label.new()
+	country_stat.text = "%s  ·  Relação Atual: %+.0f (%s)" % [t_name.to_upper(), new_rel, stance_pt]
+	country_stat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	country_stat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	country_stat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	country_stat.add_theme_font_size_override("font_size", 25)
+	country_stat.add_theme_color_override("font_color", pal["text_primary"] as Color)
+	if mono_f != null:
+		country_stat.add_theme_font_override("font", mono_f)
+	flag_row.add_child(country_stat)
+
+	if rel_delta != 0.0:
+		rv.add_child(IconRegistryScript.make_icon_label_row(
+			"handshake",
+			"Relação Bilateral: %+.0f pontos (%s)" % [rel_delta, stance_pt],
+			ok_col if rel_delta > 0.0 else warn_col,
+			pal["text_primary"] as Color,
+			25,
+			22
+		))
+
+	var tr_delta: float = float(outcome.get("treasury_delta", 0.0))
+	if tr_delta != 0.0:
+		rv.add_child(IconRegistryScript.make_icon_label_row(
+			"treasury",
+			"Dividendos Comerciais no Tesouro: +%s" % CurrencyFormatterScript.fmt(tr_delta),
+			acc_col,
+			pal["text_primary"] as Color,
+			25,
+			22
+		))
+
+	var res_amt: float = float(outcome.get("resource_amount", 0.0))
+	var res_lbl: String = str(outcome.get("resource_label", ""))
+	if res_amt > 0.0 and not res_lbl.is_empty():
+		var res_icon: String = str(outcome.get("resource_key", "ore"))
+		rv.add_child(IconRegistryScript.make_icon_label_row(
+			res_icon,
+			"Lote Estratégico Recebido: +%.0f %s" % [res_amt, res_lbl],
+			ok_col,
+			pal["text_primary"] as Color,
+			25,
+			22
+		))
+
+	var tens_delta: float = float(outcome.get("tension_delta", 0.0))
+	if tens_delta != 0.0:
+		rv.add_child(IconRegistryScript.make_icon_label_row(
+			"globe",
+			"Impacto na Tensão Global: %+.1f pontos" % tens_delta,
+			ok_col if tens_delta < 0.0 else warn_col,
+			pal["text_primary"] as Color,
+			25,
+			22
+		))
+
+	if bool(outcome.get("secret_pact_suggested", false)):
+		rv.add_child(IconRegistryScript.make_icon_label_row(
+			"spy",
+			"Canal confidencial aberto: Acordo Comercial Secreto disponível ($ 14M).",
+			warn_col,
+			warn_col,
+			24,
+			22
+		))
+
+		var secret_btn: Button = Button.new()
+		secret_btn.name = "DiplomaticOutcomeSecretPactBtn"
+		secret_btn.text = "FIRMAR ACORDO SECRETO COM %s ($ 14M)" % t_name.to_upper()
+		secret_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		secret_btn.custom_minimum_size = Vector2(0, 108)
+		secret_btn.add_theme_font_size_override("font_size", 25)
+		if disp_f != null:
+			secret_btn.add_theme_font_override("font", disp_f)
+		UIFxScript.style_secondary(secret_btn, era, warn_col)
+		IconRegistryScript.apply_button_icon(secret_btn, "spy", warn_col)
+		secret_btn.pressed.connect(func() -> void:
+			visible = false
+			diplomatic_secret_pact_requested.emit(tid)
+		)
+		UIFxScript.bind_button(secret_btn, _audio_mgr, "click")
+		_choices_box.add_child(secret_btn)
+
+	var ok_btn: Button = Button.new()
+	ok_btn.name = "AcknowledgeDiplomaticOutcomeBtn"
+	ok_btn.text = "CONFIRMAR RESULTADO DA MISSÃO"
+	ok_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ok_btn.custom_minimum_size = Vector2(0, 116)
+	ok_btn.add_theme_font_size_override("font_size", 27)
+	if disp_f != null:
+		ok_btn.add_theme_font_override("font", disp_f)
+	UIFxScript.style_primary(ok_btn, era, tint, true, 20, 14, 16)
+	IconRegistryScript.apply_button_icon(ok_btn, "check", Color("#0D1014"))
+	ok_btn.pressed.connect(func() -> void:
+		visible = false
+		bulletin_acknowledged.emit()
+	)
+	UIFxScript.bind_button(ok_btn, _audio_mgr, "click")
+	_choices_box.add_child(ok_btn)
+
+	if _audio_mgr != null:
+		_audio_mgr.call("play_sfx", "turn_advance")
+	visible = true
+
+
+static func _stance_label_pt(stance: String) -> String:
+	match stance:
+		"allied":
+			return "Aliado"
+		"friendly":
+			return "Amigável"
+		"tense":
+			return "Tenso"
+		"hostile":
+			return "Hostil"
+		_:
+			return "Neutro"
 
 
 func _build_decision_plate(choice: Dictionary, era: int, pal: Dictionary, disp_f: Font, mono_f: Font) -> PanelContainer:

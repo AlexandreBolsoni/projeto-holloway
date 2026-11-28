@@ -137,3 +137,174 @@ static func appoint_minister(
 		"ok": true,
 		"message": "%s assumiu a pasta (%s)." % [str(minister.get("name", "")), str(minister.get("doctrine_label", ""))]
 	}
+
+
+## Nomeação inicial gratuita do Gabinete logo após a posse eleitoral (montagem do zero nas 4 pastas).
+static func appoint_initial_cabinet(
+	state: RefCounted,
+	catalog: RefCounted,
+	selections: Dictionary
+) -> Dictionary:
+	if state == null or catalog == null:
+		return {"ok": false, "message": "Estado ou catálogo indisponível."}
+	var required: Array[String] = ["defense", "economy", "health", "science"]
+	for m_key: String in required:
+		var mid: String = str(selections.get(m_key, ""))
+		if mid.is_empty():
+			return {"ok": false, "message": "Selecione um candidato para cada uma das 4 pastas ministeriais."}
+		var m_def: Dictionary = catalog.get_minister_for_era(mid, state.era)
+		if m_def.is_empty() or str(m_def.get("ministry", "")) != m_key:
+			return {"ok": false, "message": "Candidato inválido para a pasta '%s'." % m_key}
+
+	for m_key: String in required:
+		var mid2: String = str(selections[m_key])
+		var m_def2: Dictionary = catalog.get_minister_for_era(mid2, state.era)
+		state.cabinet[m_key] = {
+			"minister_id": mid2,
+			"current_loyalty": float(m_def2.get("loyalty", 72.0)),
+			"appointed_on_turn": 0
+		}
+	return {"ok": true, "message": "Gabinete de Estado empossado com sucesso nas 4 pastas."}
+
+
+## Análise do Âmbito Geral (pressão política externa, tensão mundial, guerras, saúde, caixa e corrida científica).
+static func analyze_global_context(state: RefCounted, _catalog: RefCounted = null) -> Dictionary:
+	if state == null:
+		return {
+			"primary_tag": "peacetime_growth",
+			"active_tags": ["peacetime_growth"],
+			"hostile_count": 0,
+			"active_wars": 0,
+			"global_tension": 35.0,
+			"summary_pt": "Ambiente internacional estável — momento favorável para industrialização e reformas estruturais."
+		}
+
+	var tension: float = float(state.global_tension)
+	var player_fronts: int = state.get_active_fronts_count()
+	var world_wars: int = 0
+	for w_v: Variant in state.ai_wars:
+		if str((w_v as Dictionary).get("status", "")) == "active":
+			world_wars += 1
+	var hostile_cnt: int = 0
+	var tense_cnt: int = 0
+	for cid_v: Variant in state.ai_nations.keys():
+		var ai: Dictionary = state.ai_nations[cid_v] as Dictionary
+		var rel: float = float(ai.get("relation_with_player", 0.0))
+		if rel <= -30.0:
+			hostile_cnt += 1
+		elif rel < 0.0:
+			tense_cnt += 1
+
+	var treasury: float = float(state.nation.get("treasury", 100.0))
+	var approval: float = float(state.nation.get("approval", 60.0))
+	var health_avg: float = (float(state.nation.get("health", 55.0)) + float(state.nation.get("sanitation", 50.0))) * 0.5
+
+	var tags: Array[String] = []
+	if player_fronts > 0:
+		tags.append("active_war")
+	if tension >= 58.0 or hostile_cnt >= 2 or world_wars >= 2:
+		tags.append("high_tension")
+	if treasury < 60.0:
+		tags.append("fiscal_crisis")
+	if health_avg < 52.0:
+		tags.append("health_emergency")
+	if state.era >= 2 or float(state.nation.get("research", 35.0)) < 42.0:
+		tags.append("tech_race")
+	if approval < 52.0:
+		tags.append("political_pressure")
+	if tags.is_empty():
+		tags.append("peacetime_growth")
+
+	var primary_tag: String = tags[0]
+	var pressure_label: String = "BAIXA"
+	if player_fronts > 0 or tension >= 70.0 or hostile_cnt >= 3:
+		pressure_label = "CRÍTICA"
+	elif tension >= 50.0 or hostile_cnt >= 1 or world_wars >= 1:
+		pressure_label = "ELEVADA"
+	elif tense_cnt >= 2:
+		pressure_label = "MODERADA"
+
+	var summary_parts: Array[String] = []
+	summary_parts.append("Tensão Global %.0f/100 (Pressão Externa: %s)" % [tension, pressure_label])
+	if player_fronts > 0:
+		summary_parts.append("%d frente(s) de guerra ativa(s)" % player_fronts)
+	elif world_wars > 0:
+		summary_parts.append("%d guerra(s) em curso entre potências" % world_wars)
+	if hostile_cnt > 0:
+		summary_parts.append("%d potência(s) hostis" % hostile_cnt)
+	if health_avg < 52.0:
+		summary_parts.append("infraestrutura sanitária vulnerável")
+	if treasury < 60.0:
+		summary_parts.append("tesouro apertado")
+	if state.era >= 2:
+		summary_parts.append("corrida científica da Era %d" % state.era)
+
+	return {
+		"primary_tag": primary_tag,
+		"active_tags": tags,
+		"pressure_label": pressure_label,
+		"hostile_count": hostile_cnt,
+		"world_wars": world_wars,
+		"player_fronts": player_fronts,
+		"global_tension": tension,
+		"summary_pt": " · ".join(PackedStringArray(summary_parts)) + "."
+	}
+
+
+## Avalia o encaixe estratégico de um candidato a ministro para a conjuntura atual (e quando trocar se o cenário mudar).
+static func evaluate_candidate_fit(state: RefCounted, catalog: RefCounted, minister: Dictionary) -> Dictionary:
+	var ctx: Dictionary = analyze_global_context(state, catalog)
+	var active_tags: Array = ctx.get("active_tags", []) as Array
+	var ideal_contexts: Array = minister.get("ideal_contexts", []) as Array
+
+	var matches: int = 0
+	for it_v: Variant in ideal_contexts:
+		if active_tags.has(str(it_v)):
+			matches += 1
+
+	var comp: float = float(minister.get("competence", 70.0))
+	var eng: float = float(minister.get("popular_engagement", 55.0))
+	var loy: float = float(minister.get("loyalty", 70.0))
+	var sal: float = float(minister.get("salary", 7.0))
+
+	var score: float = 52.0 + float(matches) * 18.0 + (comp - 70.0) * 0.45 + (loy - 65.0) * 0.22
+	if active_tags.has("political_pressure") and eng >= 68.0:
+		score += 12.0
+	if active_tags.has("political_pressure") and eng < 48.0:
+		score -= 10.0
+	if active_tags.has("fiscal_crisis") and sal >= 9.0:
+		score -= 12.0
+	if active_tags.has("fiscal_crisis") and sal <= 6.5:
+		score += 8.0
+	if loy < 60.0 and active_tags.has("high_tension"):
+		score -= 8.0
+
+	var fit_int: int = clampi(roundi(score), 18, 98)
+	var verdict_id: String = "balanced"
+	var verdict_label: String = "EQUILIBRADO"
+	if fit_int >= 74:
+		verdict_id = "ideal"
+		verdict_label = "IDEAL PARA O MOMENTO"
+	elif fit_int < 54:
+		verdict_id = "risky"
+		verdict_label = "ARRISCADO AGORA"
+
+	var reason_pt: String = ""
+	if verdict_id == "ideal":
+		reason_pt = "Forte sinergia com a conjuntura atual (%s): maximiza rendimento imediato da pasta." % str(ctx.get("pressure_label", "MODERADA"))
+	elif verdict_id == "risky":
+		reason_pt = "Perfil pouco favorecido pelo momento atual — custo, baixa lealdade ou baixo apelo popular aumentam risco político."
+	else:
+		reason_pt = "Escolha sólida e estável para o cenário atual, mantendo margem para ajustes futuros."
+
+	return {
+		"fit_score": fit_int,
+		"verdict_id": verdict_id,
+		"verdict_label": verdict_label,
+		"reason_pt": reason_pt,
+		"switch_when_pt": str(minister.get("switch_advice", "Reavalie esta pasta na aba Gabinete se o país entrar em guerra ou crise fiscal.")),
+		"education": str(minister.get("education", "Formação Superior de Estado-Maior")),
+		"pros": (minister.get("pros", []) as Array).duplicate(true),
+		"cons": (minister.get("cons", []) as Array).duplicate(true),
+		"context": ctx
+	}

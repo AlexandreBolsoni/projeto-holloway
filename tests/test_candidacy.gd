@@ -150,11 +150,11 @@ static func run(t: RefCounted) -> void:
 	t.assert_eq(loaded_gs.campaign_promises.size(), 5, "As 5 promessas de campanha devem persistir intactas no save offline")
 	SaveManagerScript.delete_save(TEST_SAVE_PATH)
 
-	# 7. Cartographic Map PNGs (4K base & borders 4096x2048 + lossless Color-ID 2048x1024)
-	for tex_4k_path: String in ["res://assets/map/world_base.png", "res://assets/map/world_borders.png"]:
-		t.assert_true(ResourceLoader.exists(tex_4k_path), "Textura cartográfica 4K deve existir: %s" % tex_4k_path)
-		var tex4k: Texture2D = load(tex_4k_path) as Texture2D
-		t.assert_true(tex4k != null and tex4k.get_width() == 4096 and tex4k.get_height() == 2048, "Textura %s deve ser 4096x2048 (4K)" % tex_4k_path)
+	# 7. Cartographic Map PNGs (2K VRAM-capped ETC2/ASTC 2048x1024 for 2-4 GB mobile + Color-ID 2048x1024)
+	for tex_map_path: String in ["res://assets/map/world_base.png", "res://assets/map/world_borders.png"]:
+		t.assert_true(ResourceLoader.exists(tex_map_path), "Textura cartográfica deve existir: %s" % tex_map_path)
+		var texm: Texture2D = load(tex_map_path) as Texture2D
+		t.assert_true(texm != null and texm.get_width() >= 2048 and texm.get_width() <= 4096 and texm.get_height() >= 1024, "Textura %s deve manter resolução 2:1 otimizada para VRAM mobile (2048x1024..4096x2048)" % tex_map_path)
 
 	var id_tex_test: Texture2D = load("res://assets/map/world_id_map.png") as Texture2D
 	t.assert_true(id_tex_test != null and id_tex_test.get_width() == 2048 and id_tex_test.get_height() == 1024, "world_id_map.png deve ser 2048x1024 lossless")

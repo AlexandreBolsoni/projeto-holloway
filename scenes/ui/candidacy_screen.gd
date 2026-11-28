@@ -10,6 +10,7 @@ signal back_requested()
 signal help_requested(title: String, items: Array)
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const CandidacySystemScript = preload("res://core/candidacy_system.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
@@ -178,7 +179,7 @@ func _build_shell_once() -> void:
 			var s_def: Dictionary = _catalog.get_alt_scenario(str(sid_var))
 			if not s_def.is_empty():
 				scen_titles.append(str(s_def.get("title", "")))
-		sub_lbl.text = "⚡ Linha Divergente 1938: %s · 5 debates adaptativos." % " + ".join(PackedStringArray(scen_titles))
+		sub_lbl.text = "Linha Divergente 1938: %s · 5 debates adaptativos." % " + ".join(PackedStringArray(scen_titles))
 	else:
 		sub_lbl.text = "14 dias e 5 debates que calibram sua aprovação e metas do Turno 1."
 	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -280,7 +281,7 @@ func _refresh_view(animate_poll: bool) -> void:
 
 	var proms_cnt: int = (_session.get("promises", []) as Array).size()
 	_poll_status_lbl.text = "%s (meta 50%%)  ·  Promessas assumidas: %d" % [
-		"✓ Maioria projetada nas urnas" if majority else "⚠ Abaixo de 50% (governo de coalizão)",
+		"Maioria projetada nas urnas" if majority else "Abaixo de 50% (governo de coalizão)",
 		proms_cnt
 	]
 	_poll_status_lbl.add_theme_color_override("font_color", bar_col)
@@ -358,14 +359,17 @@ func _build_active_debate(pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
 		rep_vbox.add_theme_constant_override("separation", 6)
 		rep_panel.add_child(rep_vbox)
 
-		var rep_hdr: Label = Label.new()
-		rep_hdr.text = "⚡ REPERCUSSÃO DA SUA FALA ANTERIOR · IMPACTO %.1f× NAS URNAS" % vote_mult
-		rep_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		rep_hdr.add_theme_font_size_override("font_size", 26)
-		rep_hdr.add_theme_color_override("font_color", pal["warn"] as Color)
-		if disp_f != null:
-			rep_hdr.add_theme_font_override("font", disp_f)
-		rep_vbox.add_child(rep_hdr)
+		rep_vbox.add_child(IconRegistryScript.make_icon_label_row(
+			"bolt",
+			"REPERCUSSÃO DA SUA FALA ANTERIOR · IMPACTO %.1f× NAS URNAS" % vote_mult,
+			pal["warn"] as Color,
+			pal["warn"] as Color,
+			26,
+			22,
+			disp_f,
+			8,
+			true
+		))
 
 		var rep_body: Label = Label.new()
 		rep_body.text = str(debate.get("repercussion_reason", ""))
@@ -395,12 +399,17 @@ func _build_active_debate(pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
 	hair.color = Color(1.0, 1.0, 1.0, 0.08)
 	sv.add_child(hair)
 
-	var hint_lbl: Label = Label.new()
-	hint_lbl.text = "💡 NO GOVERNO: " + str(debate.get("tutorial_hint", ""))
-	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_lbl.add_theme_font_size_override("font_size", 25)
-	hint_lbl.add_theme_color_override("font_color", pal["accent_secondary"] as Color)
-	sv.add_child(hint_lbl)
+	sv.add_child(IconRegistryScript.make_icon_label_row(
+		"lightbulb",
+		"NO GOVERNO: " + str(debate.get("tutorial_hint", "")),
+		pal["accent_secondary"] as Color,
+		pal["accent_secondary"] as Color,
+		25,
+		22,
+		null,
+		8,
+		true
+	))
 
 	_body_box.add_child(TacticalDividerScript.new().setup("TOQUE EM UMA DIRETRIZ PARA DEFENDER", 1, pal["text_secondary"] as Color))
 
@@ -489,13 +498,17 @@ func _build_decree_button(
 
 	if typeof(prom_var) == TYPE_DICTIONARY:
 		var prom: Dictionary = prom_var as Dictionary
-		var p_lbl: Label = Label.new()
-		p_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		p_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p_lbl.text = "📜 COMPROMISSO ATÉ T4: %s" % str(prom.get("title", ""))
-		p_lbl.add_theme_font_size_override("font_size", 24)
-		p_lbl.add_theme_color_override("font_color", pal["warn"] as Color)
-		left_col.add_child(p_lbl)
+		left_col.add_child(IconRegistryScript.make_icon_label_row(
+			"scroll",
+			"COMPROMISSO ATÉ T4: %s" % str(prom.get("title", "")),
+			pal["warn"] as Color,
+			pal["warn"] as Color,
+			24,
+			20,
+			null,
+			8,
+			true
+		))
 	elif not s_bonus.is_empty():
 		var tags: Array[String] = []
 		if float(s_bonus.get("treasury", 0.0)) != 0.0:
@@ -511,13 +524,17 @@ func _build_decree_button(
 		if float(s_bonus.get("tension_delta", 0.0)) != 0.0:
 			tags.append("%+.0f Tensão" % float(s_bonus["tension_delta"]))
 		if not tags.is_empty():
-			var b_lbl: Label = Label.new()
-			b_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			b_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			b_lbl.text = "✦ POSSE IMEDIATA: " + " · ".join(PackedStringArray(tags))
-			b_lbl.add_theme_font_size_override("font_size", 24)
-			b_lbl.add_theme_color_override("font_color", pal["accent_secondary"] as Color)
-			left_col.add_child(b_lbl)
+			left_col.add_child(IconRegistryScript.make_icon_label_row(
+				"star",
+				"POSSE IMEDIATA: " + " · ".join(PackedStringArray(tags)),
+				pal["accent_secondary"] as Color,
+				pal["accent_secondary"] as Color,
+				24,
+				20,
+				null,
+				8,
+				true
+			))
 
 	var right_col: VBoxContainer = VBoxContainer.new()
 	right_col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -590,7 +607,7 @@ func _build_inauguration_popup_modal(pal: Dictionary, disp_f: Font, mono_f: Font
 	sv.add_child(kicker)
 
 	var res_title: Label = Label.new()
-	res_title.text = "★ ELEITO COM MANDATO FORTE (%.1f%%)" % polling if majority else "MANDATO DE COALIZÃO FORMADO (%.1f%%)" % polling
+	res_title.text = "ELEITO COM MANDATO FORTE (%.1f%%)" % polling if majority else "MANDATO DE COALIZÃO FORMADO (%.1f%%)" % polling
 	res_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	res_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	res_title.add_theme_font_size_override("font_size", 40)
@@ -656,12 +673,13 @@ func _build_inauguration_popup_modal(pal: Dictionary, disp_f: Font, mono_f: Font
 
 	var start_btn: Button = Button.new()
 	start_btn.name = "StartMandateButton"
-	start_btn.text = "ASSUMIR GOVERNO · INICIAR TURNO 1 (1938 T1)  ▶"
+	start_btn.text = "ASSUMIR GOVERNO · FORMAR GABINETE (1938 T1)"
 	start_btn.custom_minimum_size = Vector2(0, 128)
-	start_btn.add_theme_font_size_override("font_size", 30)
+	start_btn.add_theme_font_size_override("font_size", 28)
 	if disp_f != null:
 		start_btn.add_theme_font_override("font", disp_f)
 	UIFxScript.style_primary(start_btn, 1, Color(0, 0, 0, 0), true, 24, 18, 16)
+	IconRegistryScript.apply_button_icon(start_btn, "nav_cabinet", Color("#0D1014"))
 	start_btn.pressed.connect(func() -> void:
 		if _audio_mgr != null:
 			_audio_mgr.call("play_sfx", "turn_advance")

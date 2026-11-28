@@ -5,6 +5,7 @@ const SeededRngScript = preload("res://core/seeded_rng.gd")
 const CabinetSystemScript = preload("res://core/cabinet_system.gd")
 const EconomySystemScript = preload("res://core/economy_system.gd")
 const WeaponDesignerScript = preload("res://core/weapon_designer.gd")
+const ProductionPlannerScript = preload("res://core/production_planner.gd")
 const BlocAIScript = preload("res://core/bloc_ai.gd")
 const CombatResolverScript = preload("res://core/combat_resolver.gd")
 const CrisisDirectorScript = preload("res://core/crisis_director.gd")
@@ -79,8 +80,13 @@ static func advance_turn(
 	# STAGE 2: Cabinet multipliers, engagement approval and loyalty updates
 	var cabinet_report: Dictionary = CabinetSystemScript.apply_turn_effects(state, catalog)
 
-	# STAGE 3: Consolidate player actions (advance weapon production queue)
+	# STAGE 3: Consolidate player actions (advance weapon production queue + safe automation)
 	var completed_units: Array[String] = WeaponDesignerScript.advance_production(state)
+	var automation_events: Array[String] = []
+	for ap_ev: String in ProductionPlannerScript.process_auto_production(state, catalog, "quarterly"):
+		automation_events.append(ap_ev)
+	for ar_ev: String in ProductionPlannerScript.process_auto_recruit(state, catalog):
+		automation_events.append(ar_ev)
 
 	# STAGE 4: Bloc AI reactions, global tension (0-100) and front openings
 	var bloc_report: Dictionary = BlocAIScript.process_turn(state, catalog, rng)
@@ -140,6 +146,7 @@ static func advance_turn(
 		"economy": economy_report,
 		"cabinet": cabinet_report,
 		"completed_tanks": completed_units,
+		"automation_events": automation_events,
 		"bloc_ai": bloc_report,
 		"combat_reports": combat_reports,
 		"crises": crisis_report,

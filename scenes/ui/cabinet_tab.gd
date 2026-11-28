@@ -8,6 +8,8 @@ signal minister_appointed(ministry: String, minister_id: String)
 signal help_requested(title: String, items: Array)
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
+const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const CabinetSystemScript = preload("res://core/cabinet_system.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
@@ -41,21 +43,22 @@ var _audio_mgr: RefCounted
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bg_rect = ColorRect.new()
-	_bg_rect.color = Color(HollowayThemeScript.BG_OCEAN.r, HollowayThemeScript.BG_OCEAN.g, HollowayThemeScript.BG_OCEAN.b, 0.96)
+	_bg_rect.color = Color(HollowayThemeScript.BG_OCEAN.r, HollowayThemeScript.BG_OCEAN.g, HollowayThemeScript.BG_OCEAN.b, 0.86)
 	_bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	HollowayThemeScript.apply_liquid_glass(_bg_rect, 1, "backdrop")
 	add_child(_bg_rect)
 	add_child(HollowayThemeScript.create_subtle_grain_overlay())
 
 	_scroll = ScrollContainer.new()
 	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIFxScript.configure_mobile_scroll(_scroll, 12)
 	add_child(_scroll)
 
 	_root_margin = MarginContainer.new()
 	_root_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_root_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_root_margin.add_theme_constant_override("margin_left", 22)
-	_root_margin.add_theme_constant_override("margin_right", 22)
+	_root_margin.add_theme_constant_override("margin_left", 24)
+	_root_margin.add_theme_constant_override("margin_right", 24)
 	_root_margin.add_theme_constant_override("margin_top", 20)
 	_root_margin.add_theme_constant_override("margin_bottom", 24)
 	_scroll.add_child(_root_margin)
@@ -107,7 +110,8 @@ func refresh(state: RefCounted, catalog: RefCounted, audio_mgr: RefCounted = nul
 	var mono_f: Font = HollowayThemeScript.get_font_mono()
 	if _bg_rect != null:
 		var base_c: Color = pal["base"] as Color
-		_bg_rect.color = Color(base_c.r, base_c.g, base_c.b, 0.96)
+		_bg_rect.color = Color(base_c.r, base_c.g, base_c.b, 0.86)
+		HollowayThemeScript.apply_liquid_glass(_bg_rect, era, "backdrop")
 
 	for child: Node in _list_box.get_children():
 		if child != _feedback_lbl and child != _cards_box:
@@ -167,13 +171,42 @@ func refresh(state: RefCounted, catalog: RefCounted, audio_mgr: RefCounted = nul
 	UIFxScript.bind_button(help_btn, _audio_mgr, "click")
 	hdr_row.add_child(help_btn)
 
-	_list_box.move_child(_feedback_lbl, 1)
-	_list_box.move_child(_cards_box, 2)
+	var ctx: Dictionary = CabinetSystemScript.analyze_global_context(state, catalog)
+	var ctx_panel: PanelContainer = PanelContainer.new()
+	ctx_panel.name = "CabinetContextBanner"
+	var ctx_accent: Color = (pal["danger"] as Color) if int(ctx.get("player_fronts", 0)) > 0 else ((pal["warn"] as Color) if float(ctx.get("global_tension", 0.0)) >= 60.0 else (pal["accent_secondary"] as Color))
+	ctx_panel.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 14, ctx_accent, 12))
+	_list_box.add_child(ctx_panel)
+
+	var ctx_v: VBoxContainer = VBoxContainer.new()
+	ctx_v.add_theme_constant_override("separation", 4)
+	ctx_panel.add_child(ctx_v)
+
+	ctx_v.add_child(IconRegistryScript.make_icon_label_row(
+		"globe",
+		"CENÁRIO GEOPOLÍTICO · PRESSÃO %s" % str(ctx.get("pressure_label", "MODERADA")),
+		ctx_accent,
+		ctx_accent,
+		24,
+		22
+	))
+
+	var ctx_sum: Label = Label.new()
+	ctx_sum.text = str(ctx.get("summary_pt", ""))
+	ctx_sum.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ctx_sum.add_theme_font_size_override("font_size", 22)
+	ctx_sum.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+	ctx_v.add_child(ctx_sum)
+
+	_list_box.move_child(ctx_panel, 1)
+	_list_box.move_child(_feedback_lbl, 2)
+	_list_box.move_child(_cards_box, 3)
 
 	for m_var: Variant in MINISTRY_META:
 		var meta: Dictionary = m_var as Dictionary
 		_cards_box.add_child(_build_minister_card(meta, state, catalog, mults, pal, disp_f, mono_f))
 
+	UIFxScript.enable_touch_scroll_passthrough(_root_margin)
 	_update_fill_height()
 
 
@@ -244,8 +277,8 @@ func _build_minister_card(
 
 	var name_lbl: Label = Label.new()
 	name_lbl.text = str(active_min.get("name", "Vago"))
-	name_lbl.clip_text = true
-	name_lbl.add_theme_font_size_override("font_size", 34)
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lbl.add_theme_font_size_override("font_size", 36)
 	name_lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
 	var bold_f: Font = HollowayThemeScript.get_font_bold()
 	if bold_f != null:
@@ -254,8 +287,8 @@ func _build_minister_card(
 
 	var doc_lbl: Label = Label.new()
 	doc_lbl.text = "%s · %s" % [str(active_min.get("doctrine_label", "")), CurrencyFormatterScript.fmt_rate(float(active_min.get("salary", 0.0)), false)]
-	doc_lbl.clip_text = true
-	doc_lbl.add_theme_font_size_override("font_size", 25)
+	doc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	doc_lbl.add_theme_font_size_override("font_size", 26)
 	doc_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
 	name_col.add_child(doc_lbl)
 
@@ -309,10 +342,11 @@ func _build_minister_card(
 	attrs_row.add_child(_build_clean_attr_col(
 		ICON_LOYALTY,
 		loy_val,
-		"⚠ LEALDADE" if low_loyalty else "LEALDADE",
+		"LEALDADE (!)" if low_loyalty else "LEALDADE",
 		(pal["danger"] if low_loyalty else pal["accent"]) as Color,
 		"coral" if low_loyalty else "indigo",
-		mono_f
+		mono_f,
+		low_loyalty
 	))
 
 	if is_open:
@@ -337,7 +371,7 @@ func _build_minister_card(
 	return card
 
 
-func _build_clean_attr_col(icon_path: String, value: int, short_label: String, tint_color: Color, grad_preset: String, mono_f: Font) -> VBoxContainer:
+func _build_clean_attr_col(icon_path: String, value: int, short_label: String, tint_color: Color, grad_preset: String, mono_f: Font, is_alert: bool = false) -> VBoxContainer:
 	var tv: VBoxContainer = VBoxContainer.new()
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.add_theme_constant_override("separation", 8)
@@ -350,7 +384,7 @@ func _build_clean_attr_col(icon_path: String, value: int, short_label: String, t
 	if tex != null:
 		var ir: TextureRect = TextureRect.new()
 		ir.texture = tex
-		ir.custom_minimum_size = Vector2(22, 22)
+		ir.custom_minimum_size = Vector2(26, 26)
 		ir.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -360,14 +394,13 @@ func _build_clean_attr_col(icon_path: String, value: int, short_label: String, t
 	var cap_lbl: Label = Label.new()
 	cap_lbl.text = short_label
 	cap_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cap_lbl.clip_text = true
-	cap_lbl.add_theme_font_size_override("font_size", 23)
-	cap_lbl.add_theme_color_override("font_color", tint_color if short_label.begins_with("⚠") else HollowayThemeScript.TEXT_MUTED)
+	cap_lbl.add_theme_font_size_override("font_size", 25)
+	cap_lbl.add_theme_color_override("font_color", tint_color if is_alert else HollowayThemeScript.TEXT_MUTED)
 	top.add_child(cap_lbl)
 
 	var num_lbl: Label = Label.new()
 	num_lbl.text = "%d" % value
-	num_lbl.add_theme_font_size_override("font_size", 30)
+	num_lbl.add_theme_font_size_override("font_size", 32)
 	num_lbl.add_theme_color_override("font_color", HollowayThemeScript.TEXT_PRIMARY)
 	if mono_f != null:
 		num_lbl.add_theme_font_override("font", mono_f)
@@ -385,35 +418,70 @@ func _build_candidate_row(
 	effect_noun: String,
 	era: int,
 	pal: Dictionary
-) -> Button:
+) -> PanelContainer:
 	var cid: String = str(cand.get("id", ""))
 	var comp: float = float(cand.get("competence", 60.0))
 	var doc_b: float = float(cand.get("doctrine_bonus", 0.08))
 	var est_mult: float = clampf(0.75 + 0.005 * comp + doc_b, 0.70, 1.40)
 	var est_pct: int = roundi((est_mult - 1.0) * 100.0)
+	var fit: Dictionary = CabinetSystemScript.evaluate_candidate_fit(_state_ref, _catalog_ref, cand)
+	var v_id: String = str(fit.get("verdict_id", "balanced"))
+	var v_col: Color = (pal["ok"] if v_id == "ideal" else (pal["danger"] if v_id == "risky" else pal["accent"])) as Color
 
-	var btn: Button = Button.new()
-	btn.custom_minimum_size = Vector2(0, 124)
-	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn.text = "%s · %s  (%+d%% %s)  ▸ NOMEAR\nComp %d · Engaj %d · Lealdade %d · Salário %s" % [
+	var wrap: PanelContainer = PanelContainer.new()
+	wrap.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, true, 16, v_col, 14, 0.88))
+
+	var wv: VBoxContainer = VBoxContainer.new()
+	wv.add_theme_constant_override("separation", 6)
+	wrap.add_child(wv)
+
+	var top_lbl: Label = Label.new()
+	top_lbl.text = "%s · %s (%+d%% %s) · [%s %d%%]" % [
 		str(cand.get("name", "")),
 		str(cand.get("doctrine_label", "")),
 		est_pct,
 		effect_noun,
+		str(fit.get("verdict_label", "")),
+		int(fit.get("fit_score", 60))
+	]
+	top_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	top_lbl.add_theme_font_size_override("font_size", 26)
+	top_lbl.add_theme_color_override("font_color", v_col)
+	wv.add_child(top_lbl)
+
+	var meta_lbl: Label = Label.new()
+	meta_lbl.text = "Formação: %s\nComp %d · Engaj %d · Lealdade %d · Salário %s" % [
+		str(fit.get("education", "")),
 		int(cand.get("competence", 0)),
 		int(cand.get("popular_engagement", 0)),
 		int(cand.get("loyalty", 0)),
 		CurrencyFormatterScript.fmt_rate(float(cand.get("salary", 0.0)), false)
 	]
-	btn.add_theme_font_size_override("font_size", 25)
-	UIFxScript.style_secondary(btn, era, pal["accent"] as Color)
+	meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	meta_lbl.add_theme_font_size_override("font_size", 24)
+	meta_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+	wv.add_child(meta_lbl)
+
+	var pros_arr: Array = fit.get("pros", []) as Array
+	var cons_arr: Array = fit.get("cons", []) as Array
+	if not pros_arr.is_empty():
+		wv.add_child(IconRegistryScript.make_icon_label_row("check", str(pros_arr[0]), pal["ok"] as Color, pal["text_primary"] as Color, 23, 18))
+	if not cons_arr.is_empty():
+		wv.add_child(IconRegistryScript.make_icon_label_row("warning", str(cons_arr[0]), pal["warn"] as Color, pal["text_secondary"] as Color, 23, 18))
+
+	var btn: Button = Button.new()
+	btn.custom_minimum_size = Vector2(0, 92)
+	btn.text = "NOMEAR PARA A PASTA ($ 15M · -5% APROV.)"
+	btn.add_theme_font_size_override("font_size", 24)
+	UIFxScript.style_secondary(btn, era, v_col)
+	IconRegistryScript.apply_button_icon(btn, "crown", v_col)
 	btn.pressed.connect(func() -> void:
 		_expanded_ministry = ""
 		minister_appointed.emit(ministry_id, cid)
 	)
 	UIFxScript.bind_button(btn, _audio_mgr, "click")
-	return btn
+	wv.add_child(btn)
+	return wrap
 
 
 func _open_cabinet_help() -> void:
@@ -427,6 +495,4 @@ func _open_cabinet_help() -> void:
 
 
 static func _load_icon(path: String) -> Texture2D:
-	if ResourceLoader.exists(path):
-		return load(path) as Texture2D
-	return null
+	return ResourceCacheScript.get_texture(path)

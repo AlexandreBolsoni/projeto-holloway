@@ -12,6 +12,10 @@ const TestDiplomacyRealpolitikAndUnitsScript = preload("res://tests/test_diploma
 const TestLayoutResponsiveScript = preload("res://tests/test_layout_responsive.gd")
 const TestOnboardingAndSettingsScript = preload("res://tests/test_onboarding_and_settings.gd")
 const TestNarrativeExpansionScript = preload("res://tests/test_narrative_expansion.gd")
+const TestOptimizationSecurityAndUXScript = preload("res://tests/test_optimization_security_and_ux.gd")
+const TestV07FeaturesScript = preload("res://tests/test_v07_features.gd")
+const ResourceCacheScript = preload("res://core/resource_cache.gd")
+const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 
 
 func _initialize() -> void:
@@ -67,6 +71,28 @@ func _run_all() -> void:
 	for err: String in t_onb.failures:
 		print("  -> " + err)
 
+	# 12. Liquid Glass, Mobile Low-RAM Optimization, Offline Security, Oil Industry & Offensive Controls
+	var t_opt: RefCounted = TestAssertScript.new()
+	await TestOptimizationSecurityAndUXScript.run(t_opt, self)
+	total_passed += t_opt.passed
+	total_failed += t_opt.failed
+	var opt_status: String = "PASS" if t_opt.failed == 0 else "FAIL"
+	print("[%s] 12. Liquid Glass + Otimização Baixa RAM + Segurança Offline + Indústria Petrolífera + Ofensiva (%d ok, %d falhas)" % [opt_status, t_opt.passed, t_opt.failed])
+	for err: String in t_opt.failures:
+		print("  -> " + err)
+
+	# 13. v0.7 Features: Unified Bloc Colors, Cabinet Formation, 144-Part Workshop & Automation
+	var t_v07: RefCounted = TestAssertScript.new()
+	await TestV07FeaturesScript.run(t_v07, self)
+	total_passed += t_v07.passed
+	total_failed += t_v07.failed
+	var v07_status: String = "PASS" if t_v07.failed == 0 else "FAIL"
+	print("[%s] 13. v0.7: Cores Unificadas, Formação de Gabinete, Oficina 144 Peças & Automação (%d ok, %d falhas)" % [v07_status, t_v07.passed, t_v07.failed])
+	for err: String in t_v07.failures:
+		print("  -> " + err)
+
 	print("--------------------------------------------------")
 	print("TOTAL: %d asserções aprovadas, %d falhas." % [total_passed, total_failed])
+	HollowayThemeScript.clear_caches()
+	ResourceCacheScript.clear_all()
 	quit(0 if total_failed == 0 else 1)

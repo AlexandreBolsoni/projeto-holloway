@@ -1,6 +1,8 @@
 class_name WeaponDesigner
 extends RefCounted
 
+const GameStateScript = preload("res://core/game_state.gd")
+
 const BASE_PRODUCTION_TURNS: int = 2
 const DOUBLED_PRODUCTION_TURNS: int = 4
 const MIN_AIRCRAFT_RANGE_KM: int = 300
@@ -408,7 +410,7 @@ static func create_vehicle_blueprint(
 			"evaluation": eval_result
 		}
 
-	var clean_name: String = blueprint_name.strip_edges()
+	var clean_name: String = GameStateScript.sanitize_display_name(blueprint_name, 32)
 	if clean_name.is_empty():
 		var prefix: String = "Blindado" if vehicle_type == "tank" else ("Aeronave" if vehicle_type == "aircraft" else "Navio")
 		clean_name = "%s Modelo %d" % [prefix, state.next_blueprint_seq]
@@ -428,7 +430,8 @@ static func create_vehicle_blueprint(
 		"armament_id": str(slot_parts.get("armament", "")),
 		"created_turn": state.turn,
 		"stats": (eval_result.get("stats", {}) as Dictionary).duplicate(true),
-		"units_in_service": 0
+		"units_in_service": 0,
+		"archived": false
 	}
 	state.blueprints.append(blueprint)
 	return {
@@ -436,6 +439,22 @@ static func create_vehicle_blueprint(
 		"message": "Protótipo '%s' registrado na Oficina (Era %d)." % [clean_name, state.era],
 		"blueprint": blueprint,
 		"evaluation": eval_result
+	}
+
+
+static func get_production_cost_breakdown(stats: Dictionary) -> Dictionary:
+	var prod_turns: int = maxi(1, int(stats.get("production_turns", BASE_PRODUCTION_TURNS)))
+	var parts_cost: float = float(stats.get("parts_cost", 30.0))
+	var cost_per_turn: float = roundf((parts_cost * 0.35) * 10.0) / 10.0
+	var total_treasury: float = roundf((cost_per_turn * float(prod_turns)) * 10.0) / 10.0
+	var ore_per_turn: float = 4.0
+	var total_ore: float = ore_per_turn * float(prod_turns)
+	return {
+		"production_turns": prod_turns,
+		"cost_per_turn": cost_per_turn,
+		"total_treasury_cost": total_treasury,
+		"ore_per_turn": ore_per_turn,
+		"total_ore_cost": total_ore
 	}
 
 
@@ -448,11 +467,13 @@ static func start_production(state: RefCounted, blueprint_id: String) -> Diction
 			break
 	if target_bp.is_empty():
 		return {"ok": false, "message": "Projeto de armamento não encontrado."}
+	if bool(target_bp.get("archived", false)):
+		return {"ok": false, "message": "Projeto arquivado. Desarquive antes de abrir nova linha de produção."}
 
 	var stats: Dictionary = target_bp.get("stats", {}) as Dictionary
-	var prod_turns: int = int(stats.get("production_turns", BASE_PRODUCTION_TURNS))
-	var parts_cost: float = float(stats.get("parts_cost", 30.0))
-	var cost_per_turn: float = roundf((parts_cost * 0.35) * 10.0) / 10.0
+	var breakdown: Dictionary = get_production_cost_breakdown(stats)
+	var prod_turns: int = int(breakdown["production_turns"])
+	var cost_per_turn: float = float(breakdown["cost_per_turn"])
 
 	var order_id: String = "ord_%d" % state.next_order_seq
 	state.next_order_seq += 1
@@ -460,16 +481,191 @@ static func start_production(state: RefCounted, blueprint_id: String) -> Diction
 		"id": order_id,
 		"blueprint_id": blueprint_id,
 		"blueprint_name": str(target_bp.get("name", "Armamento")),
+		"vehicle_type": str(target_bp.get("vehicle_type", "tank")),
 		"turns_remaining": prod_turns,
 		"total_turns": prod_turns,
-		"cost_per_turn": cost_per_turn
+		"cost_per_turn": cost_per_turn,
+		"paused": false
 	}
 	state.production_queue.append(order)
 	return {
 		"ok": true,
-		"message": "Linha de produção iniciada para '%s' (%d turnos, %.1f/turno)." % [str(target_bp.get("name", "")), prod_turns, cost_per_turn],
+		"message": "Linha de produção iniciada para '%s' (%d turnos · $ %.1fM/turno · Total $ %.1fM)." % [
+			str(target_bp.get("name", "")),
+			prod_turns,
+			cost_per_turn,
+			float(breakdown["total_treasury_cost"])
+		],
 		"order": order
 	}
+
+
+static func toggle_pause_production(state: RefCounted, order_id: String) -> Dictionary:
+	for i: int in range(state.production_queue.size()):
+		var order: Dictionary = state.production_queue[i] as Dictionary
+		if str(order.get("id", "")) == order_id:
+			var now_paused: bool = not bool(order.get("paused", false))
+			order["paused"] = now_paused
+			state.production_queue[i] = order
+			var nm: String = str(order.get("blueprint_name", "Projeto"))
+			return {
+				"ok": true,
+				"paused": now_paused,
+				"message": ("Produção de '%s' PAUSADA (alivia despesas imediatamente)." % nm) if now_paused else ("Produção de '%s' RETOMADA." % nm)
+			}
+	return {"ok": false, "message": "Ordem de produção não encontrada."}
+
+
+static func cancel_production_order(state: RefCounted, order_id: String) -> Dictionary:
+	for i: int in range(state.production_queue.size()):
+		var order: Dictionary = state.production_queue[i] as Dictionary
+		if str(order.get("id", "")) == order_id:
+			var nm: String = str(order.get("blueprint_name", "Projeto"))
+			var cpt: float = float(order.get("cost_per_turn", 0.0))
+			var total_t: int = maxi(1, int(order.get("total_turns", 2)))
+			var rem_t: int = clampi(int(order.get("turns_remaining", 1)), 1, total_t)
+			var elapsed_t: int = maxi(1, total_t - rem_t + 1)
+			var refund_treasury: float = roundf(cpt * float(elapsed_t) * 0.60 * 10.0) / 10.0
+			var refund_ore: float = roundf(2.5 * float(elapsed_t) * 10.0) / 10.0
+			state.production_queue.remove_at(i)
+			state.nation["treasury"] = roundf((float(state.nation.get("treasury", 0.0)) + refund_treasury) * 10.0) / 10.0
+			var stock: Dictionary = state.nation.get("stockpile", {}) as Dictionary
+			stock["ore"] = roundf((float(stock.get("ore", 0.0)) + refund_ore) * 10.0) / 10.0
+			state.nation["stockpile"] = stock
+			return {
+				"ok": true,
+				"refund_treasury": refund_treasury,
+				"refund_ore": refund_ore,
+				"message": "Produção de '%s' cancelada. Reembolso de materiais: +$ %.1fM e +%.1f MIN." % [nm, refund_treasury, refund_ore]
+			}
+	return {"ok": false, "message": "Ordem de produção não encontrada."}
+
+
+static func archive_blueprint(state: RefCounted, blueprint_id: String, archived: bool) -> Dictionary:
+	for i: int in range(state.blueprints.size()):
+		var bp: Dictionary = state.blueprints[i] as Dictionary
+		if str(bp.get("id", "")) == blueprint_id:
+			bp["archived"] = archived
+			state.blueprints[i] = bp
+			if archived:
+				for j: int in range(state.auto_production_rules.size()):
+					var r: Dictionary = state.auto_production_rules[j] as Dictionary
+					if str(r.get("blueprint_id", "")) == blueprint_id:
+						r["enabled"] = false
+						state.auto_production_rules[j] = r
+			var nm: String = str(bp.get("name", "Projeto"))
+			return {
+				"ok": true,
+				"archived": archived,
+				"message": ("Protótipo '%s' arquivado." % nm) if archived else ("Protótipo '%s' restaurado para a lista ativa." % nm)
+			}
+	return {"ok": false, "message": "Protótipo não encontrado."}
+
+
+static func retire_obsolete_units(state: RefCounted, blueprint_id: String, quantity: int = 1) -> Dictionary:
+	var req_qty: int = maxi(1, quantity)
+	for i: int in range(state.blueprints.size()):
+		var bp: Dictionary = state.blueprints[i] as Dictionary
+		if str(bp.get("id", "")) == blueprint_id:
+			var cur_units: int = int(bp.get("units_in_service", 0))
+			if cur_units <= 0:
+				return {"ok": false, "message": "Não há unidades em serviço deste modelo para aposentar."}
+			var actual: int = mini(cur_units, req_qty)
+			bp["units_in_service"] = cur_units - actual
+			state.blueprints[i] = bp
+			var stats: Dictionary = bp.get("stats", {}) as Dictionary
+			var parts_cost: float = float(stats.get("parts_cost", 30.0))
+			var ore_back: float = maxf(4.0 * float(actual), roundf(parts_cost * 0.22 * float(actual) * 10.0) / 10.0)
+			var stock: Dictionary = state.nation.get("stockpile", {}) as Dictionary
+			stock["ore"] = roundf((float(stock.get("ore", 0.0)) + ore_back) * 10.0) / 10.0
+			state.nation["stockpile"] = stock
+			return {
+				"ok": true,
+				"retired_count": actual,
+				"ore_recovered": ore_back,
+				"message": "%d unidade(s) de '%s' aposentada(s): manutenção/petróleo reduzidos e +%.1f MIN reciclado." % [
+					actual, str(bp.get("name", "")), ore_back
+				]
+			}
+	return {"ok": false, "message": "Projeto não encontrado."}
+
+
+static func export_obsolete_units(
+	state: RefCounted,
+	catalog: RefCounted,
+	blueprint_id: String,
+	quantity: int = 1,
+	buyer_country_id: String = ""
+) -> Dictionary:
+	var req_qty: int = maxi(1, quantity)
+	for i: int in range(state.blueprints.size()):
+		var bp: Dictionary = state.blueprints[i] as Dictionary
+		if str(bp.get("id", "")) == blueprint_id:
+			var cur_units: int = int(bp.get("units_in_service", 0))
+			if cur_units <= 0:
+				return {"ok": false, "message": "Não há unidades em serviço deste modelo para exportar."}
+			var chosen_buyer: String = buyer_country_id
+			if chosen_buyer.is_empty():
+				chosen_buyer = _pick_export_buyer(state, catalog)
+			if chosen_buyer.is_empty():
+				return {"ok": false, "message": "Nenhuma nação compradora disponível (todas em hostilidade aberta)."}
+
+			var actual: int = mini(cur_units, req_qty)
+			bp["units_in_service"] = cur_units - actual
+			state.blueprints[i] = bp
+
+			var stats: Dictionary = bp.get("stats", {}) as Dictionary
+			var parts_cost: float = float(stats.get("parts_cost", 30.0))
+			var dep: float = state.get_era_deprecation_factor(int(bp.get("era_designed", 1)))
+			var sale_mult: float = 0.85 if dep >= 1.0 else (0.72 if dep >= 0.70 else 0.58)
+			var revenue: float = maxf(8.0 * float(actual), roundf(parts_cost * 0.52 * sale_mult * float(actual) * 10.0) / 10.0)
+			state.nation["treasury"] = roundf((float(state.nation.get("treasury", 0.0)) + revenue) * 10.0) / 10.0
+
+			var buyer_name: String = chosen_buyer.to_upper()
+			if catalog != null:
+				var c_def: Dictionary = catalog.get_country(chosen_buyer)
+				if not c_def.is_empty():
+					buyer_name = str(c_def.get("name", buyer_name))
+			if state.ai_nations.has(chosen_buyer):
+				var ai: Dictionary = (state.ai_nations[chosen_buyer] as Dictionary).duplicate(true)
+				var new_rel: float = clampf(float(ai.get("relation_with_player", 0.0)) + 4.0 * float(actual), -100.0, 100.0)
+				ai["relation_with_player"] = new_rel
+				ai["stance"] = GameStateScript.relation_to_stance(new_rel)
+				ai["military_power"] = float(ai.get("military_power", 80.0)) + 3.0 * float(actual)
+				state.ai_nations[chosen_buyer] = ai
+
+			return {
+				"ok": true,
+				"exported_count": actual,
+				"buyer_id": chosen_buyer,
+				"buyer_name": buyer_name,
+				"revenue": revenue,
+				"message": "%d unidade(s) de '%s' vendida(s) para %s: +$ %.1fM no Tesouro e +%d relação diplomática!" % [
+					actual, str(bp.get("name", "")), buyer_name, revenue, 4 * actual
+				]
+			}
+	return {"ok": false, "message": "Projeto não encontrado."}
+
+
+static func _pick_export_buyer(state: RefCounted, catalog: RefCounted) -> String:
+	var best_id: String = ""
+	var best_score: float = -99999.0
+	for cid: String in state.ai_nations.keys():
+		var ai: Dictionary = state.ai_nations[cid] as Dictionary
+		var rel: float = float(ai.get("relation_with_player", 0.0))
+		if rel <= -45.0:
+			continue
+		var ind: float = 50.0
+		if catalog != null:
+			var c_def: Dictionary = catalog.get_country(cid)
+			var st_d: Dictionary = c_def.get("starting_stats", {}) as Dictionary
+			ind = float(st_d.get("industry", 50.0))
+		# Prefer less-industrialized non-hostile nations willing to buy surplus hardware
+		var sc: float = (100.0 - ind) + rel * 0.45
+		if sc > best_score:
+			best_score = sc
+			best_id = cid
+	return best_id
 
 
 static func advance_production(state: RefCounted) -> Array[String]:
@@ -478,6 +674,9 @@ static func advance_production(state: RefCounted) -> Array[String]:
 
 	for order_var: Variant in state.production_queue:
 		var order: Dictionary = order_var as Dictionary
+		if bool(order.get("paused", false)):
+			remaining.append(order)
+			continue
 		var turns_left: int = int(order.get("turns_remaining", 1)) - 1
 		if turns_left <= 0:
 			var bp_id: String = str(order.get("blueprint_id", ""))

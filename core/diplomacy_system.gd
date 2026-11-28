@@ -37,13 +37,13 @@ static func has_active_front_against(state: RefCounted, country_id: String) -> b
 static func get_phase_label_pt(phase: String) -> String:
 	match phase:
 		PHASE_FLYING_OUTBOUND:
-			return "✈ Voo de Ida"
+			return "Voo de Ida"
 		PHASE_MEETING_AT_TARGET:
-			return "🤝 Em Reunião no Destino"
+			return "Em Reunião no Destino"
 		PHASE_FLYING_RETURN:
-			return "↩ Voo de Volta"
+			return "Voo de Volta"
 		PHASE_BRIEFING_AT_HOME:
-			return "📋 Relatório na Capital"
+			return "Relatório na Capital"
 		_:
 			return "Concluída"
 
@@ -97,7 +97,7 @@ static func start_diplomatic_mission(
 	return {
 		"ok": true,
 		"mission": mission.duplicate(true),
-		"message": "✈ Missão Diplomática enviada a %s (Rodada 1/%d · Voo de Ida)." % [c_name, total_rounds]
+		"message": "Missão Diplomática enviada a %s (Rodada 1/%d · Voo de Ida)." % [c_name, total_rounds]
 	}
 
 
@@ -217,38 +217,60 @@ static func _resolve_summit_outcome(
 
 	var outcome_type: String = "treaty_signed"
 	var msg: String = ""
+	var rel_delta: float = 0.0
+	var tr_delta: float = 0.0
+	var tension_delta: float = 0.0
+	var res_key: String = ""
+	var res_amt: float = 0.0
 
 	# Neutral nation fearful of entering open war when tension is elevated or relation is cautious
 	if ai_bloc == "non_aligned" and (state.global_tension >= 44.0 or rel < 15.0) and roll < 0.52:
 		outcome_type = "refused_open_alliance"
-		rel = clampf(rel + 4.0, -100.0, 100.0)
+		rel_delta = 4.0
+		rel = clampf(rel + rel_delta, -100.0, 100.0)
 		ai["refused_open_alliance"] = true
 		msg = "Cúpula concluída (%d rodadas): temendo ser arrastado para a guerra, %s recusou tratado público — mas abriu canal para um Acordo Comercial Secreto por baixo dos panos!" % [tot_rounds, t_name]
 	elif rel >= 8.0 or roll < 0.65:
 		outcome_type = "treaty_signed"
-		rel = clampf(rel + 14.0, -100.0, 100.0)
-		state.global_tension = clampf(state.global_tension - 2.5, 0.0, 100.0)
+		rel_delta = 14.0
+		tr_delta = 10.0
+		tension_delta = -2.5
+		rel = clampf(rel + rel_delta, -100.0, 100.0)
+		state.global_tension = clampf(state.global_tension + tension_delta, 0.0, 100.0)
 		state.pending_diplomatic_cooling += 2.0
-		state.nation["treasury"] = roundf((float(state.nation.get("treasury", 0.0)) + 10.0) * 10.0) / 10.0
-		msg = "✓ Tratado Bilateral Assinado com %s após %d rodadas! (+14 Relação, +%s dividendos comerciais, -2.5 Tensão Global)." % [t_name, tot_rounds, CurrencyFormatterScript.fmt(10.0)]
+		state.nation["treasury"] = roundf((float(state.nation.get("treasury", 0.0)) + tr_delta) * 10.0) / 10.0
+		msg = "Tratado Bilateral Assinado com %s após %d rodadas! (+14 Relação, +%s dividendos comerciais, -2.5 Tensão Global)." % [t_name, tot_rounds, CurrencyFormatterScript.fmt(tr_delta)]
 	else:
 		outcome_type = "counterproposal"
-		rel = clampf(rel + 8.0, -100.0, 100.0)
-		state.global_tension = clampf(state.global_tension - 1.0, 0.0, 100.0)
+		rel_delta = 8.0
+		tension_delta = -1.0
+		res_key = best_res
+		res_amt = 6.0
+		rel = clampf(rel + rel_delta, -100.0, 100.0)
+		state.global_tension = clampf(state.global_tension + tension_delta, 0.0, 100.0)
 		var stock: Dictionary = state.nation.get("stockpile", {}) as Dictionary
-		stock[best_res] = roundf((float(stock.get(best_res, 0.0)) + 6.0) * 10.0) / 10.0
+		stock[best_res] = roundf((float(stock.get(best_res, 0.0)) + res_amt) * 10.0) / 10.0
 		state.nation["stockpile"] = stock
-		msg = "✓ Contraproposta Comercial aceita com %s (%d rodadas): +8 Relação e lote imediato de +6 %s." % [t_name, tot_rounds, _res_label_pt(best_res)]
+		msg = "Contraproposta Comercial aceita com %s (%d rodadas): +8 Relação e lote imediato de +6 %s." % [t_name, tot_rounds, _res_label_pt(best_res)]
 
 	ai["relation_with_player"] = rel
 	ai["stance"] = GameStateScript.relation_to_stance(rel)
 	state.ai_nations[tid] = ai
 
 	return {
+		"outcome_id": "dip_%s_e%d_t%d_w%d_%d" % [tid, state.era, state.turn, state.current_week, tot_rounds],
 		"target_country_id": tid,
 		"target_name": t_name,
 		"rounds_completed": tot_rounds,
 		"outcome_type": outcome_type,
+		"relation_delta": rel_delta,
+		"new_relation": roundf(rel * 10.0) / 10.0,
+		"new_stance": str(ai["stance"]),
+		"treasury_delta": tr_delta,
+		"tension_delta": tension_delta,
+		"resource_key": res_key,
+		"resource_label": _res_label_pt(res_key) if not res_key.is_empty() else "",
+		"resource_amount": res_amt,
 		"message": msg,
 		"secret_pact_suggested": (outcome_type == "refused_open_alliance")
 	}
@@ -378,11 +400,11 @@ static func declare_war_on_country(
 	var msg: String = ""
 	var lore_note: String = " · Eixo aprovou (+14 Rel.), Democracias condenaram (-22 Rel.)."
 	if is_neutral and rival_intervened:
-		msg = "⚔ Invasão de %s iniciada (-6%% Aprov., +10 Tensão)%s · ⚠ INTERVENÇÃO RIVAL: %s entrou no conflito!" % [t_name, lore_note, intervening_name]
+		msg = "Invasão de %s iniciada (-6%% Aprov., +10 Tensão)%s · INTERVENÇÃO RIVAL: %s entrou no conflito!" % [t_name, lore_note, intervening_name]
 	elif is_neutral:
-		msg = "⚔ Invasão do neutro %s iniciada (-6%% Aprov., +10 Tensão)%s" % [t_name, lore_note]
+		msg = "Invasão do neutro %s iniciada (-6%% Aprov., +10 Tensão)%s" % [t_name, lore_note]
 	else:
-		msg = "⚔ Guerra declarada contra %s! Frente de invasão aberta (+14 Tensão Global)." % t_name
+		msg = "Guerra declarada contra %s! Frente de invasão aberta (+14 Tensão Global)." % t_name
 
 	return {
 		"ok": true,
@@ -444,7 +466,7 @@ static func propose_secret_pact(
 	return {
 		"ok": true,
 		"pact": pact.duplicate(true),
-		"message": "🕵 Acordo Secreto firmado com %s! Recebeu +6 %s agora e receberá +%.0f %s/turno com desconto (%s/T), sob risco de espionagem rival." % [
+		"message": "Acordo Secreto firmado com %s! Recebeu +6 %s agora e receberá +%.0f %s/turno com desconto (%s/T), sob risco de espionagem rival." % [
 			c_name,
 			_res_label_pt(best_res),
 			SECRET_PACT_SHIPMENT,
@@ -499,7 +521,7 @@ static func evaluate_secret_pacts_turn(
 				"country_id": cid,
 				"country_name": c_name,
 				"resource": res_key,
-				"message": "⚠ ESCÂNDALO DIPLOMÁTICO: Espionagem estrangeira revelou seu Acordo Secreto de %s com %s! Acordo cancelado (-6%% Aprov., +5 Tensão, -18 Relação com blocos rivais)." % [
+				"message": "ESCÂNDALO DIPLOMÁTICO: Espionagem estrangeira revelou seu Acordo Secreto de %s com %s! Acordo cancelado (-6%% Aprov., +5 Tensão, -18 Relação com blocos rivais)." % [
 					_res_label_pt(res_key),
 					c_name
 				]
@@ -584,7 +606,7 @@ static func send_allied_reinforcements(
 		"ok": true,
 		"gained_resources": gained,
 		"treasury_gain": 15.0,
-		"message": "🛡 1 Divisão enviada a %s! Retorno aliado: +%.0f Minério, +%.0f Petróleo, +%.0f Alimentos, +%s e +8 P&D%s." % [
+		"message": "1 Divisão enviada a %s! Retorno aliado: +%.0f Minério, +%.0f Petróleo, +%.0f Alimentos, +%s e +8 P&D%s." % [
 			c_name,
 			float(gained["ore"]),
 			float(gained["oil"]),
@@ -668,7 +690,7 @@ static func request_allied_defense_aid(
 	var ally_name: String = str(catalog.get_country(ally_country_id).get("name", ally_country_id.to_upper()))
 	return {
 		"ok": true,
-		"message": "🛡 Defesa Mútua: %s enviou escolta aérea e suprimentos para %s (+10%% avanço, -12 força inimiga, +6 Petróleo, +6 Alimentos)!" % [ally_name, helped_front]
+		"message": "Defesa Mútua: %s enviou escolta aérea e suprimentos para %s (+10%% avanço, -12 força inimiga, +6 Petróleo, +6 Alimentos)!" % [ally_name, helped_front]
 	}
 
 
@@ -719,7 +741,7 @@ static func set_occupation_doctrine(
 		"ok": true,
 		"country_id": country_id,
 		"doctrine": doctrine,
-		"message": "🏛 Ocupação em %s definida como %s." % [c_name, doc_title]
+		"message": "Ocupação em %s definida como %s." % [c_name, doc_title]
 	}
 
 

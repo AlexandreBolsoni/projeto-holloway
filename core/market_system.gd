@@ -159,7 +159,7 @@ static func buy_resource_lot(
 		"lot_amount": LOT_AMOUNT,
 		"resource_key": resource_key,
 		"seller_id": seller_id,
-		"message": "📦 Importado +%.0f %s de %s por %s (+3 Relação comercial)." % [
+		"message": "Importado +%.0f %s de %s por %s (+3 Relação comercial)." % [
 			LOT_AMOUNT,
 			get_resource_label_pt(resource_key),
 			seller_name,

@@ -11,8 +11,12 @@ signal new_career_requested()
 signal settings_requested()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
+
+const APP_VERSION_LABEL: String = "v0.7.0"
+const DEVELOPER_CREDITS: String = "Desenvolvido por Alexandre Hackbart Bolsoni"
 
 const EMBLEM_PATH: String = "res://assets/icon.png"
 const HALO_PATH: String = "res://assets/ui/emblem_halo.png"
@@ -246,7 +250,7 @@ func _ready() -> void:
 
 	_new_career_btn = Button.new()
 	_new_career_btn.name = "NewCareerButton"
-	_new_career_btn.text = "★ NOVA CARREIRA · 1938  ▸"
+	_new_career_btn.text = "NOVA CARREIRA · 1938"
 	_new_career_btn.custom_minimum_size = Vector2(0, 128)
 	_new_career_btn.add_theme_font_size_override("font_size", 32)
 	if disp_f != null:
@@ -271,22 +275,33 @@ func _ready() -> void:
 	_settings_btn.add_theme_font_size_override("font_size", 28)
 	if disp_f != null:
 		_settings_btn.add_theme_font_override("font", disp_f)
-	if ResourceLoader.exists(ICON_SETTINGS):
-		_settings_btn.icon = load(ICON_SETTINGS) as Texture2D
-		_settings_btn.expand_icon = true
-		_settings_btn.add_theme_color_override("icon_normal_color", pal1["accent"] as Color)
 	UIFxScript.style_secondary(_settings_btn, 1, HollowayThemeScript.BORDER_TECH, pal1["text_primary"] as Color, 24, 16, 16)
+	IconRegistryScript.apply_button_icon(_settings_btn, "settings", pal1["accent"] as Color)
 	_settings_btn.pressed.connect(func() -> void: settings_requested.emit())
 	btn_box.add_child(_settings_btn)
 
-	var footer_lbl: Label = Label.new()
-	footer_lbl.text = "SIMULAÇÃO DETERMINÍSTICA · 100% OFFLINE · MOBILE VERTICAL"
-	footer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	footer_lbl.add_theme_font_size_override("font_size", 23)
-	footer_lbl.add_theme_color_override("font_color", HollowayThemeScript.TEXT_MUTED)
+	var footer_vbox: VBoxContainer = VBoxContainer.new()
+	footer_vbox.name = "TitleCreditsFooter"
+	footer_vbox.add_theme_constant_override("separation", 4)
+	root_vbox.add_child(footer_vbox)
+
+	var version_lbl: Label = Label.new()
+	version_lbl.name = "VersionLabel"
+	version_lbl.text = "VERSÃO %s" % APP_VERSION_LABEL
+	version_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	version_lbl.add_theme_font_size_override("font_size", 23)
+	version_lbl.add_theme_color_override("font_color", pal1["accent"] as Color)
 	if mono_f != null:
-		footer_lbl.add_theme_font_override("font", mono_f)
-	root_vbox.add_child(footer_lbl)
+		version_lbl.add_theme_font_override("font", mono_f)
+	footer_vbox.add_child(version_lbl)
+
+	var credits_lbl: Label = Label.new()
+	credits_lbl.name = "DeveloperCreditsLabel"
+	credits_lbl.text = DEVELOPER_CREDITS
+	credits_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	credits_lbl.add_theme_font_size_override("font_size", 24)
+	credits_lbl.add_theme_color_override("font_color", pal1["text_secondary"] as Color)
+	footer_vbox.add_child(credits_lbl)
 
 	_apply_safe_area()
 	resized.connect(_apply_safe_area)
@@ -335,6 +350,7 @@ func refresh_save_state(save_summary: Dictionary, audio_mgr: RefCounted = null) 
 	_save_badge_panel.visible = has_save
 
 	UIFxScript.style_primary(_new_career_btn, 1, Color(0, 0, 0, 0), true, 24, 18, 16)
+	IconRegistryScript.apply_button_icon(_new_career_btn, "star", Color("#0D1014"))
 
 	if has_save:
 		var cid: String = str(save_summary.get("country_id", "bra"))
@@ -354,8 +370,10 @@ func refresh_save_state(save_summary: Dictionary, audio_mgr: RefCounted = null) 
 			int(save_summary.get("max_turns", 20)),
 			str(save_summary.get("date_label", "1938 T1"))
 		]
-		_continue_btn.text = "▶ CONTINUAR CARREIRA SALVA"
+		_continue_btn.text = "CONTINUAR CARREIRA SALVA"
 		UIFxScript.style_secondary(_continue_btn, 1, era_pal["accent"] as Color, HollowayThemeScript.TEXT_PRIMARY, 24, 18, 16)
+		IconRegistryScript.apply_button_icon(_continue_btn, "play", era_pal["accent"] as Color)
 	else:
 		_continue_btn.text = "CONTINUAR CARREIRA (SEM SAVE)"
+		_continue_btn.icon = null
 		UIFxScript.style_secondary(_continue_btn, 1, HollowayThemeScript.BORDER_DIM, HollowayThemeScript.TEXT_DISABLED, 24, 18, 16)

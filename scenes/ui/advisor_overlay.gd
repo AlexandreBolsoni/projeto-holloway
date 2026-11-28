@@ -5,8 +5,10 @@ extends Control
 
 signal advisor_finished(screen_id: String)
 signal tutorial_skipped()
+signal glossary_requested(screen_id: String)
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const AudioManagerScript = preload("res://core/audio_manager.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
@@ -66,6 +68,7 @@ var _name_lbl: Label
 var _step_lbl: Label
 var _speech_lbl: Label
 var _skip_btn: Button
+var _glossary_btn: Button
 var _details_btn: Button
 var _next_btn: Button
 var _voice_player: AudioStreamPlayer
@@ -187,16 +190,29 @@ func _ready() -> void:
 	_skip_btn = Button.new()
 	_skip_btn.name = "SkipTutorialButton"
 	_skip_btn.text = "PULAR"
-	_skip_btn.custom_minimum_size = Vector2(180, 120)
-	_skip_btn.add_theme_font_size_override("font_size", 25)
+	_skip_btn.custom_minimum_size = Vector2(150, 120)
+	_skip_btn.add_theme_font_size_override("font_size", 26)
 	_skip_btn.pressed.connect(_on_skip_pressed)
 	UIFxScript.bind_button(_skip_btn, null, "click", false)
 	btn_row.add_child(_skip_btn)
 
+	_glossary_btn = Button.new()
+	_glossary_btn.name = "OpenGlossaryButton"
+	_glossary_btn.text = "GUIA & SIGLAS"
+	_glossary_btn.custom_minimum_size = Vector2(220, 120)
+	_glossary_btn.add_theme_font_size_override("font_size", 25)
+	_glossary_btn.pressed.connect(func() -> void:
+		var sid_cur: String = _current_screen_id
+		_close_overlay()
+		glossary_requested.emit(sid_cur)
+	)
+	UIFxScript.bind_button(_glossary_btn, null, "click", false)
+	btn_row.add_child(_glossary_btn)
+
 	_details_btn = Button.new()
 	_details_btn.name = "MoreDetailsButton"
 	_details_btn.text = "MAIS DETALHES"
-	_details_btn.custom_minimum_size = Vector2(268, 120)
+	_details_btn.custom_minimum_size = Vector2(244, 120)
 	_details_btn.add_theme_font_size_override("font_size", 25)
 	_details_btn.pressed.connect(request_more_details)
 	UIFxScript.bind_button(_details_btn, null, "click", false)
@@ -204,7 +220,7 @@ func _ready() -> void:
 
 	_next_btn = Button.new()
 	_next_btn.name = "AdvisorNextButton"
-	_next_btn.text = "ENTENDI ✓"
+	_next_btn.text = "ENTENDI"
 	_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_next_btn.custom_minimum_size = Vector2(0, 120)
 	_next_btn.add_theme_font_size_override("font_size", 28)
@@ -235,12 +251,14 @@ func set_era_style(era: int) -> void:
 	var disp_f: Font = HollowayThemeScript.get_font_display(_era_style)
 	var mono_f: Font = HollowayThemeScript.get_font_mono()
 
-	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(_era_style, 22, 24, 22, 0.95, accent))
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(_era_style, 22, 24, 22, 0.90, accent))
+	HollowayThemeScript.apply_liquid_glass(_card, _era_style, "modal")
 	_portrait_frame.add_theme_stylebox_override("panel", HollowayThemeScript.make_era_insignia_frame(_era_style, accent, 8))
 	_name_lbl.add_theme_color_override("font_color", accent)
 	if disp_f != null:
 		_name_lbl.add_theme_font_override("font", disp_f)
 		_skip_btn.add_theme_font_override("font", disp_f)
+		_glossary_btn.add_theme_font_override("font", disp_f)
 		_details_btn.add_theme_font_override("font", disp_f)
 		_next_btn.add_theme_font_override("font", disp_f)
 	_step_lbl.add_theme_color_override("font_color", sec_acc)
@@ -248,9 +266,10 @@ func set_era_style(era: int) -> void:
 		_step_lbl.add_theme_font_override("font", mono_f)
 	_speech_lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
 
-	UIFxScript.style_tertiary(_skip_btn, pal["text_secondary"] as Color, 14, 10, 14)
-	UIFxScript.style_secondary(_details_btn, _era_style, sec_acc, sec_acc, 16, 12, 14)
-	UIFxScript.style_primary(_next_btn, _era_style, accent, true, 20, 14, 16)
+	UIFxScript.style_tertiary(_skip_btn, pal["text_secondary"] as Color, 12, 10, 14)
+	UIFxScript.style_secondary(_glossary_btn, _era_style, accent, accent, 14, 12, 14)
+	UIFxScript.style_secondary(_details_btn, _era_style, sec_acc, sec_acc, 14, 12, 14)
+	UIFxScript.style_primary(_next_btn, _era_style, accent, true, 18, 14, 16)
 
 
 func _load_advisor_lines() -> void:
@@ -390,6 +409,7 @@ func _present_screen_lines(screen_id: String, lines_list: Array) -> void:
 func _bind_buttons_audio() -> void:
 	UIFxScript.bind_button(_next_btn, _audio_mgr, "click", false)
 	UIFxScript.bind_button(_skip_btn, _audio_mgr, "click", false)
+	UIFxScript.bind_button(_glossary_btn, _audio_mgr, "click", false)
 	UIFxScript.bind_button(_details_btn, _audio_mgr, "click", false)
 
 
@@ -465,11 +485,14 @@ func is_showing_details() -> bool:
 
 func _update_button_label() -> void:
 	if _line_index + 1 < _lines.size():
-		_next_btn.text = "PRÓXIMA  ▸"
+		_next_btn.text = "PRÓXIMA"
+		IconRegistryScript.apply_button_icon(_next_btn, "chevron_right", Color("#0D1014"))
 	elif _opened_via_help:
-		_next_btn.text = "FECHAR  ✓"
+		_next_btn.text = "FECHAR"
+		IconRegistryScript.apply_button_icon(_next_btn, "check", Color("#0D1014"))
 	else:
-		_next_btn.text = "ENTENDI  ✓"
+		_next_btn.text = "ENTENDI"
+		IconRegistryScript.apply_button_icon(_next_btn, "check", Color("#0D1014"))
 
 
 func advance_or_close(force_step: bool = false) -> void:

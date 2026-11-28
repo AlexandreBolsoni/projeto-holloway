@@ -1,16 +1,25 @@
 class_name WorkshopTab
 extends Control
-## Oficina Modular de Armamentos — GradientProgressBar Contínuas + Escala 1080w:
-## - Telemetria em tempo real (ComparativeBarsCard) migrada 100% para GradientProgressBar contínua com marcador de limite.
-## - Hangar 3D sincronizado com a superfície escura da Era ativa e botões amplos (>= 124 px para ação principal).
+## Oficina Modular de Armamentos v0.7 — 144 Peças (Eras I/II/III), Paginação 4 em 4,
+## Nomenclatura Cultural, Custos Explícitos, Painel Global de Produção, Ciclo de Vida e Automação.
 
 signal part_unlock_requested(part_id: String)
 signal vehicle_blueprint_create_requested(vehicle_type: String, bp_name: String, slot_parts: Dictionary)
 signal production_start_requested(blueprint_id: String)
+signal production_pause_toggled(order_id: String)
+signal production_cancel_requested(order_id: String)
+signal blueprint_archive_toggled(blueprint_id: String, archived: bool)
+signal units_retire_requested(blueprint_id: String, quantity: int)
+signal units_export_requested(blueprint_id: String, quantity: int)
+signal auto_production_changed(blueprint_id: String, enabled: bool, cadence: String, quantity: int)
 signal help_requested(title: String, items: Array)
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
+const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const WeaponDesignerScript = preload("res://core/weapon_designer.gd")
+const VehicleNamerScript = preload("res://core/vehicle_namer.gd")
+const ProductionPlannerScript = preload("res://core/production_planner.gd")
 const CabinetSystemScript = preload("res://core/cabinet_system.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const VehicleHangar3DScript = preload("res://scenes/workshop/vehicle_hangar_3d.gd")
@@ -19,6 +28,7 @@ const TacticalDividerScript = preload("res://scenes/ui/components/tactical_divid
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
 const ICON_HELP: String = "res://assets/icons/help.svg"
+const PARTS_PER_PAGE: int = 4
 
 const VEHICLE_META: Array = [
 	{"id": "tank", "label": "TANQUES", "icon": "res://assets/icons/tank.svg"},
@@ -48,16 +58,26 @@ const VEHICLE_SLOTS: Dictionary = {
 }
 
 var _bg_rect: ColorRect
+var _scroll: ScrollContainer
 var _root_margin: MarginContainer
 var _content: VBoxContainer
 var _hangar_card: PanelContainer
+var _hangar_vpc: SubViewportContainer
 var _hangar_vp: SubViewport
 var _hangar_3d: Node3D
+var _hangar_touch_origin: Vector2 = Vector2.ZERO
+var _hangar_gesture_axis: int = 0 # 0 = indeciso, 1 = giro horizontal 3D, 2 = rolagem vertical da página
 var _name_input: LineEdit
+var _reroll_name_btn: Button
 var _feedback_lbl: Label
 
 var _active_vehicle: String = "tank"
 var _active_slot: String = "chassis"
+var _slot_pages: Dictionary = {}
+var _show_archived: bool = false
+var _user_edited_name: bool = false
+var _name_variant_offset: int = 0
+var _last_named_country: String = ""
 
 var _selected_by_vehicle: Dictionary = {
 	"tank": {
@@ -88,24 +108,27 @@ var _audio_mgr: RefCounted
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bg_rect = ColorRect.new()
-	_bg_rect.color = Color(HollowayThemeScript.BG_OCEAN.r, HollowayThemeScript.BG_OCEAN.g, HollowayThemeScript.BG_OCEAN.b, 0.96)
+	_bg_rect.color = Color(HollowayThemeScript.BG_OCEAN.r, HollowayThemeScript.BG_OCEAN.g, HollowayThemeScript.BG_OCEAN.b, 0.86)
 	_bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	HollowayThemeScript.apply_liquid_glass(_bg_rect, 1, "backdrop")
 	add_child(_bg_rect)
 	add_child(HollowayThemeScript.create_subtle_grain_overlay())
 
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "WorkshopScrollContainer"
+	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UIFxScript.configure_mobile_scroll(_scroll, 12)
+	add_child(_scroll)
 
 	_root_margin = MarginContainer.new()
 	_root_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_root_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_root_margin.add_theme_constant_override("margin_left", 22)
-	_root_margin.add_theme_constant_override("margin_right", 22)
+	_root_margin.mouse_filter = Control.MOUSE_FILTER_PASS
+	_root_margin.add_theme_constant_override("margin_left", 24)
+	_root_margin.add_theme_constant_override("margin_right", 24)
 	_root_margin.add_theme_constant_override("margin_top", 20)
 	_root_margin.add_theme_constant_override("margin_bottom", 28)
-	scroll.add_child(_root_margin)
+	_scroll.add_child(_root_margin)
 
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -126,11 +149,37 @@ func _ready() -> void:
 	resized.connect(_update_fill_height)
 
 
-func apply_graphics_specs(scale_val: float, msaa_val: int) -> void:
+func apply_graphics_specs(scale_val: float, msaa_val: int, hangar_segments: int = 32) -> void:
+	if _hangar_3d != null:
+		_hangar_3d.call("set_quality_segments", hangar_segments)
 	if _hangar_vp == null or DisplayServer.get_name() == "headless":
 		return
 	_hangar_vp.scaling_3d_scale = scale_val
 	_hangar_vp.msaa_3d = msaa_val as Viewport.MSAA
+
+
+func set_hangar_active(active: bool) -> void:
+	if _hangar_vp != null:
+		_hangar_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
+	if _hangar_3d != null:
+		_hangar_3d.set_process(active)
+
+
+func is_hangar_active() -> bool:
+	return _hangar_vp != null and _hangar_vp.render_target_update_mode != SubViewport.UPDATE_DISABLED
+
+
+func get_active_slot_page() -> int:
+	return int(_slot_pages.get(_page_key(), 0))
+
+
+func set_active_slot_page(page_idx: int) -> void:
+	_slot_pages[_page_key()] = maxi(0, page_idx)
+	_rebuild_ui()
+
+
+func _page_key() -> String:
+	return "%s:%s" % [_active_vehicle, _active_slot]
 
 
 func _build_persistent_hangar_card() -> void:
@@ -143,45 +192,114 @@ func _build_persistent_hangar_card() -> void:
 	_hangar_card.add_child(hv)
 
 	var vp_stack: Control = Control.new()
-	vp_stack.custom_minimum_size = Vector2(0, 310)
+	vp_stack.custom_minimum_size = Vector2(0, 300)
 	vp_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hv.add_child(vp_stack)
 
-	var vpc: SubViewportContainer = SubViewportContainer.new()
-	vpc.name = "HangarViewportContainer"
-	vpc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	vpc.stretch = true
-	vpc.mouse_filter = Control.MOUSE_FILTER_STOP
-	vpc.gui_input.connect(func(ev: InputEvent) -> void:
-		if _hangar_3d != null:
-			_hangar_3d.call("handle_drag_input", ev)
-	)
-	vp_stack.add_child(vpc)
+	_hangar_vpc = SubViewportContainer.new()
+	_hangar_vpc.name = "HangarViewportContainer"
+	_hangar_vpc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hangar_vpc.stretch = true
+	# MOUSE_FILTER_PASS permite que arrastos VERTICAIS rolem a página da Oficina suavemente no celular,
+	# enquanto arrastos HORIZONTAIS giram o veículo 3D em 360°!
+	_hangar_vpc.mouse_filter = Control.MOUSE_FILTER_PASS
+	_hangar_vpc.gui_input.connect(_on_hangar_gui_input)
+	vp_stack.add_child(_hangar_vpc)
 
 	_hangar_vp = SubViewport.new()
 	_hangar_vp.own_world_3d = true
 	_hangar_vp.handle_input_locally = false
 	_hangar_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vpc.add_child(_hangar_vp)
+	_hangar_vpc.add_child(_hangar_vp)
 
 	_hangar_3d = VehicleHangar3DScript.new()
 	_hangar_3d.name = "VehicleHangar3D"
 	_hangar_vp.add_child(_hangar_3d)
 
 	var hint_lbl: Label = Label.new()
-	hint_lbl.text = "⟳ ARRASTE 360°"
+	hint_lbl.text = "GIRE 360°"
 	hint_lbl.position = Vector2(16, 14)
 	hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_lbl.add_theme_font_size_override("font_size", 23)
-	hint_lbl.add_theme_color_override("font_color", Color(0.92, 0.94, 0.96, 0.82))
+	hint_lbl.add_theme_font_size_override("font_size", 24)
+	hint_lbl.add_theme_color_override("font_color", Color(0.92, 0.94, 0.96, 0.86))
 	vp_stack.add_child(hint_lbl)
 
+	var name_row: HBoxContainer = HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 10)
+	hv.add_child(name_row)
+
 	_name_input = LineEdit.new()
-	_name_input.placeholder_text = "Designação do projeto (ex.: Tupã Mk.I)"
-	_name_input.text = "Blindado Mk.I"
-	_name_input.custom_minimum_size = Vector2(0, 96)
+	_name_input.name = "BlueprintNameInput"
+	_name_input.placeholder_text = "Designação do projeto (ex.: EE-9 Cascavel)"
+	_name_input.text = "EE-9 Cascavel"
+	_name_input.max_length = 32
+	_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_input.custom_minimum_size = Vector2(0, 92)
 	_name_input.add_theme_font_size_override("font_size", 28)
-	hv.add_child(_name_input)
+	_name_input.text_changed.connect(func(_new_t: String) -> void: _user_edited_name = true)
+	name_row.add_child(_name_input)
+
+	_reroll_name_btn = Button.new()
+	_reroll_name_btn.name = "RegenerateNameButton"
+	_reroll_name_btn.text = "NOME"
+	_reroll_name_btn.custom_minimum_size = Vector2(158, 92)
+	_reroll_name_btn.add_theme_font_size_override("font_size", 24)
+	UIFxScript.style_secondary(_reroll_name_btn, 1, HollowayThemeScript.ACCENT_PRIMARY)
+	IconRegistryScript.apply_button_icon(_reroll_name_btn, "refresh", HollowayThemeScript.ACCENT_PRIMARY)
+	_reroll_name_btn.pressed.connect(_on_reroll_name_pressed)
+	UIFxScript.bind_button(_reroll_name_btn, _audio_mgr, "click")
+	name_row.add_child(_reroll_name_btn)
+
+
+func _on_hangar_gui_input(ev: InputEvent) -> void:
+	if _hangar_3d == null:
+		return
+	if ev is InputEventScreenTouch:
+		var st: InputEventScreenTouch = ev as InputEventScreenTouch
+		if st.pressed:
+			_hangar_touch_origin = st.position
+			_hangar_gesture_axis = 0
+		else:
+			_hangar_gesture_axis = 0
+		_hangar_3d.call("handle_drag_input", ev)
+	elif ev is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = ev as InputEventScreenDrag
+		if _hangar_gesture_axis == 0:
+			var total: Vector2 = sd.position - _hangar_touch_origin
+			if total.length() >= 10.0:
+				_hangar_gesture_axis = 1 if absf(total.x) >= absf(total.y) * 0.90 else 2
+		if _hangar_gesture_axis == 1:
+			_hangar_3d.call("handle_drag_input", ev)
+			if _hangar_vpc != null:
+				_hangar_vpc.accept_event()
+		# Quando _hangar_gesture_axis == 2 (vertical), NÃO consome o evento -> ScrollContainer rola a Oficina!
+	elif ev is InputEventMouseButton or ev is InputEventMouseMotion:
+		_hangar_3d.call("handle_drag_input", ev)
+
+
+func _on_reroll_name_pressed() -> void:
+	_user_edited_name = false
+	_name_variant_offset += 1
+	_apply_auto_cultural_name(true)
+
+
+func _apply_auto_cultural_name(force: bool = false) -> void:
+	if _state_ref == null or _catalog_ref == null or _name_input == null:
+		return
+	if _user_edited_name and not force:
+		return
+	var selected_slots: Dictionary = _selected_by_vehicle[_active_vehicle] as Dictionary
+	var suggested: String = VehicleNamerScript.suggest_name(
+		_state_ref.player_country_id,
+		_active_vehicle,
+		_state_ref.era,
+		selected_slots,
+		_catalog_ref,
+		_state_ref.blueprints,
+		_name_variant_offset
+	)
+	_name_input.text = suggested
+	_last_named_country = _state_ref.player_country_id
 
 
 func _update_fill_height() -> void:
@@ -200,6 +318,9 @@ func refresh(state: RefCounted, catalog: RefCounted, audio_mgr: RefCounted = nul
 	_catalog_ref = catalog
 	if audio_mgr != null:
 		_audio_mgr = audio_mgr
+	if _state_ref != null and _last_named_country != _state_ref.player_country_id:
+		_user_edited_name = false
+		_apply_auto_cultural_name(true)
 	_rebuild_ui()
 
 
@@ -207,13 +328,8 @@ func _select_vehicle(vtype: String) -> void:
 	_active_vehicle = vtype
 	var slots: Array = VEHICLE_SLOTS[vtype] as Array
 	_active_slot = str((slots[0] as Dictionary)["id"])
-	if _state_ref != null:
-		if vtype == "tank":
-			_name_input.text = "Blindado Era %d" % _state_ref.era
-		elif vtype == "aircraft":
-			_name_input.text = "Caça Era %d" % _state_ref.era
-		else:
-			_name_input.text = "Navio Era %d" % _state_ref.era
+	_user_edited_name = false
+	_apply_auto_cultural_name(true)
 	_rebuild_ui()
 
 
@@ -230,12 +346,19 @@ func _rebuild_ui() -> void:
 	var pal: Dictionary = HollowayThemeScript.get_era_palette(era)
 	var era_accent: Color = pal["accent"] as Color
 	var sec_accent: Color = pal["accent_secondary"] as Color
+	var ok_col: Color = pal["ok"] as Color
+	var warn_col: Color = pal["warn"] as Color
+	var dng_col: Color = pal["danger"] as Color
 	var disp_f: Font = HollowayThemeScript.get_font_display(era)
 	var mono_f: Font = HollowayThemeScript.get_font_mono()
 	if _bg_rect != null:
 		var base_c: Color = pal["base"] as Color
-		_bg_rect.color = Color(base_c.r, base_c.g, base_c.b, 0.96)
+		_bg_rect.color = Color(base_c.r, base_c.g, base_c.b, 0.86)
+		HollowayThemeScript.apply_liquid_glass(_bg_rect, era, "backdrop")
 	_hangar_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 18, Color(0, 0, 0, 0), 18))
+	if _reroll_name_btn != null:
+		UIFxScript.style_secondary(_reroll_name_btn, era, era_accent)
+		IconRegistryScript.apply_button_icon(_reroll_name_btn, "refresh", era_accent)
 
 	var country: Dictionary = _catalog_ref.get_country(_state_ref.player_country_id)
 	var is_coastal: bool = bool(country.get("is_coastal", true))
@@ -286,11 +409,12 @@ func _rebuild_ui() -> void:
 	var can_build: bool = bool(eval_res.get("can_build", false))
 	var warnings: Array = eval_res.get("warning_codes", []) as Array
 	var stats: Dictionary = eval_res.get("stats", {}) as Dictionary
+	var prod_cost_info: Dictionary = WeaponDesignerScript.get_production_cost_breakdown(stats)
 
 	if _hangar_3d != null:
-		_hangar_3d.call("update_vehicle", _active_vehicle, selected_slots, _catalog_ref, era, can_build, not warnings.is_empty())
+		_hangar_3d.call("update_vehicle", _active_vehicle, selected_slots, _catalog_ref, era, can_build, not warnings.is_empty(), _state_ref.player_country_id)
 
-	# 1. Clean Editorial Header (ZERO square box on '?')
+	# 1. Clean Editorial Header
 	var hdr_row: HBoxContainer = HBoxContainer.new()
 	hdr_row.add_theme_constant_override("separation", 14)
 	_content.add_child(hdr_row)
@@ -323,18 +447,12 @@ func _rebuild_ui() -> void:
 	help_btn.custom_minimum_size = Vector2(100, 100)
 	help_btn.add_theme_font_size_override("font_size", 34)
 	UIFxScript.style_tertiary(help_btn, era_accent, 14, 12, 18)
-	var help_tex: Texture2D = _load_icon(ICON_HELP)
-	if help_tex != null:
-		help_btn.text = ""
-		help_btn.icon = help_tex
-		help_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		help_btn.expand_icon = true
-		help_btn.add_theme_color_override("icon_normal_color", era_accent)
+	IconRegistryScript.apply_button_icon(help_btn, "help", era_accent, true, 38)
 	help_btn.pressed.connect(_open_workshop_help)
 	UIFxScript.bind_button(help_btn, _audio_mgr, "click")
 	hdr_row.add_child(help_btn)
 
-	# 2. Vehicle Selector Housing (116px buttons)
+	# 2. Vehicle Selector Housing
 	var v_housing: PanelContainer = _make_selector_housing(pal)
 	_content.add_child(v_housing)
 	_content.move_child(v_housing, 1)
@@ -348,22 +466,19 @@ func _rebuild_ui() -> void:
 		var vid: String = str(vm["id"])
 		var is_act_v: bool = (vid == _active_vehicle)
 		var vbtn: Button = Button.new()
+		vbtn.name = "VehicleTab_%s" % vid
 		vbtn.text = ("NAVIOS (SEM MAR)" if (vid == "ship" and not is_coastal) else str(vm["label"]))
 		vbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		vbtn.custom_minimum_size = Vector2(0, 114)
 		vbtn.add_theme_font_size_override("font_size", 26)
 		if disp_f != null:
 			vbtn.add_theme_font_override("font", disp_f)
-		var vtex: Texture2D = _load_icon(str(vm["icon"]))
-		if vtex != null:
-			vbtn.icon = vtex
-			vbtn.expand_icon = true
 		if is_act_v:
 			UIFxScript.style_primary(vbtn, era, era_accent, true, 14, 10, 14)
-			vbtn.add_theme_color_override("icon_normal_color", pal["base"] as Color)
+			IconRegistryScript.apply_button_icon(vbtn, vid, pal["base"] as Color, false, 30)
 		else:
 			UIFxScript.style_tertiary(vbtn, pal["text_secondary"] as Color, 10, 10, 14)
-			vbtn.add_theme_color_override("icon_normal_color", pal["text_secondary"] as Color)
+			IconRegistryScript.apply_button_icon(vbtn, vid, pal["text_secondary"] as Color, false, 30)
 		vbtn.pressed.connect(func() -> void: _select_vehicle(vid))
 		UIFxScript.bind_button(vbtn, _audio_mgr, "click")
 		v_row.add_child(vbtn)
@@ -372,7 +487,7 @@ func _rebuild_ui() -> void:
 	_content.move_child(_hangar_card, 2)
 	_content.move_child(_feedback_lbl, 3)
 
-	# 4. Real-Time Comparative Telemetry Card (100% Continuous GradientProgressBar + Limit Markers)
+	# 4. Real-Time Comparative Telemetry Card
 	var bars_card: PanelContainer = PanelContainer.new()
 	bars_card.name = "ComparativeBarsCard"
 	bars_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 22, Color(0, 0, 0, 0), 18))
@@ -440,7 +555,7 @@ func _rebuild_ui() -> void:
 	var fail_r: int = int(stats.get("failure_risk", 0))
 	_add_comparative_bar(bv, "Complexidade × Pesquisa", float(comp), maxf(1.0, float(res_i)), "%d/%d" % [comp, res_i], "FALHA %d%%" % fail_r if fail_r > 0 else "0%% FALHA", false, pal, mono_f)
 
-	# 5. Slot Selector Switch + Active Slot Parts Card
+	# 5. Slot Selector Switch + Paginated Active Slot Parts Card (4 per page!)
 	var slot_housing: PanelContainer = _make_selector_housing(pal)
 	_content.add_child(slot_housing)
 
@@ -472,6 +587,7 @@ func _rebuild_ui() -> void:
 		slot_tabs_row.add_child(sbtn)
 
 	var slot_card: PanelContainer = PanelContainer.new()
+	slot_card.name = "SlotPartsCard"
 	slot_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 20, Color(0, 0, 0, 0), 18))
 	_content.add_child(slot_card)
 
@@ -480,27 +596,81 @@ func _rebuild_ui() -> void:
 	slot_card.add_child(sv)
 
 	var active_parts: Array = _catalog_ref.get_parts_by_slot_for_era(_active_slot, _active_vehicle, era)
-	for p_var: Variant in active_parts:
-		var part: Dictionary = p_var as Dictionary
+	var total_parts: int = active_parts.size()
+	var total_pages: int = maxi(1, ceili(float(total_parts) / float(PARTS_PER_PAGE)))
+	var cur_page: int = clampi(int(_slot_pages.get(_page_key(), 0)), 0, total_pages - 1)
+	_slot_pages[_page_key()] = cur_page
+
+	# Pagination bar (always clear & crisp when > 1 page, and compact status when 1 page)
+	var pg_row: HBoxContainer = HBoxContainer.new()
+	pg_row.name = "SlotPaginationRow"
+	pg_row.add_theme_constant_override("separation", 10)
+	sv.add_child(pg_row)
+
+	var prev_btn: Button = Button.new()
+	prev_btn.name = "SlotPagePrevButton"
+	prev_btn.text = "ANT."
+	prev_btn.disabled = (cur_page <= 0)
+	prev_btn.custom_minimum_size = Vector2(150, 74)
+	prev_btn.add_theme_font_size_override("font_size", 23)
+	UIFxScript.style_secondary(prev_btn, era, era_accent if not prev_btn.disabled else HollowayThemeScript.BORDER_DIM)
+	IconRegistryScript.apply_button_icon(prev_btn, "chevron_left", era_accent if not prev_btn.disabled else HollowayThemeScript.TEXT_DISABLED)
+	prev_btn.pressed.connect(func() -> void: set_active_slot_page(cur_page - 1))
+	UIFxScript.bind_button(prev_btn, _audio_mgr, "click")
+	pg_row.add_child(prev_btn)
+
+	var pg_lbl: Label = Label.new()
+	pg_lbl.name = "SlotPageLabel"
+	pg_lbl.text = "Pág %d/%d  ·  %d opções (Era 1–%d)" % [cur_page + 1, total_pages, total_parts, era]
+	pg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pg_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pg_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pg_lbl.add_theme_font_size_override("font_size", 23)
+	pg_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+	if mono_f != null:
+		pg_lbl.add_theme_font_override("font", mono_f)
+	pg_row.add_child(pg_lbl)
+
+	var next_btn: Button = Button.new()
+	next_btn.name = "SlotPageNextButton"
+	next_btn.text = "PRÓX."
+	next_btn.disabled = (cur_page >= total_pages - 1)
+	next_btn.custom_minimum_size = Vector2(150, 74)
+	next_btn.add_theme_font_size_override("font_size", 23)
+	UIFxScript.style_secondary(next_btn, era, era_accent if not next_btn.disabled else HollowayThemeScript.BORDER_DIM)
+	IconRegistryScript.apply_button_icon(next_btn, "chevron_right", era_accent if not next_btn.disabled else HollowayThemeScript.TEXT_DISABLED)
+	next_btn.pressed.connect(func() -> void: set_active_slot_page(cur_page + 1))
+	UIFxScript.bind_button(next_btn, _audio_mgr, "click")
+	pg_row.add_child(next_btn)
+
+	var start_idx: int = cur_page * PARTS_PER_PAGE
+	var end_idx: int = mini(total_parts, start_idx + PARTS_PER_PAGE)
+	for p_idx: int in range(start_idx, end_idx):
+		var part: Dictionary = active_parts[p_idx] as Dictionary
 		var pid: String = str(part.get("id", ""))
+		var p_era: int = int(part.get("era_unlocked", 1))
 		var unlocked: bool = _state_ref.unlocked_part_ids.has(pid)
 		var is_selected: bool = (str(selected_slots.get(_active_slot, "")) == pid)
+		var new_era_tag: String = (" [NOVO ERA %d]" % p_era) if (p_era == era and era >= 2) else ""
 
 		var prow: HBoxContainer = HBoxContainer.new()
+		prow.name = "PartRow_%s" % pid
 		prow.add_theme_constant_override("separation", 12)
 		sv.add_child(prow)
 
 		var pbtn: Button = Button.new()
 		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pbtn.custom_minimum_size = Vector2(0, 120)
+		pbtn.custom_minimum_size = Vector2(0, 118)
 		pbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		pbtn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		pbtn.add_theme_font_size_override("font_size", 26)
+		pbtn.add_theme_font_size_override("font_size", 25)
 		pbtn.text = "%s%s\n%s" % [
-			"✓ " if is_selected else "",
 			str(part.get("name", "")),
+			new_era_tag,
 			_part_brief(part)
 		]
+		if is_selected:
+			IconRegistryScript.apply_button_icon(pbtn, "check", era_accent)
 		if not unlocked:
 			pbtn.disabled = true
 			UIFxScript.style_secondary(pbtn, era, HollowayThemeScript.BORDER_DIM, HollowayThemeScript.TEXT_DISABLED)
@@ -519,6 +689,7 @@ func _rebuild_ui() -> void:
 		pbtn.pressed.connect(func() -> void:
 			selected_slots[_active_slot] = pid
 			_selected_by_vehicle[_active_vehicle] = selected_slots
+			_apply_auto_cultural_name(false)
 			_rebuild_ui()
 		)
 		UIFxScript.bind_button(pbtn, _audio_mgr, "part_swap")
@@ -527,9 +698,10 @@ func _rebuild_ui() -> void:
 		if not unlocked:
 			var rcost: int = int(part.get("research_cost", 30))
 			var ubtn: Button = Button.new()
+			ubtn.name = "UnlockPartBtn_%s" % pid
 			ubtn.text = "PESQUISAR\n%d P&D" % rcost
-			ubtn.custom_minimum_size = Vector2(204, 120)
-			ubtn.add_theme_font_size_override("font_size", 25)
+			ubtn.custom_minimum_size = Vector2(204, 118)
+			ubtn.add_theme_font_size_override("font_size", 24)
 			if disp_f != null:
 				ubtn.add_theme_font_override("font", disp_f)
 			UIFxScript.style_secondary(ubtn, era, sec_accent, sec_accent)
@@ -537,12 +709,12 @@ func _rebuild_ui() -> void:
 			UIFxScript.bind_button(ubtn, _audio_mgr, "part_swap")
 			prow.add_child(ubtn)
 
-	# 6. Official Engineering Opinion Card + 128px Primary Register Button
-	var report_col: Color = pal["ok"] as Color
+	# 6. Official Engineering Opinion Card + Explicit-Cost Register Prototype Button
+	var report_col: Color = ok_col
 	if not can_build:
-		report_col = pal["danger"] as Color
+		report_col = dng_col
 	elif not warnings.is_empty():
-		report_col = pal["warn"] as Color
+		report_col = warn_col
 
 	var rep_card: PanelContainer = PanelContainer.new()
 	rep_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 22, report_col, 18))
@@ -559,99 +731,385 @@ func _rebuild_ui() -> void:
 		var ol: Label = Label.new()
 		ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ol.text = "• " + str(op_var)
-		ol.add_theme_font_size_override("font_size", 27)
+		ol.add_theme_font_size_override("font_size", 26)
 		ol.add_theme_color_override("font_color", pal["text_primary"] as Color)
 		rv.add_child(ol)
 
+	var unit_total_tr: float = float(prod_cost_info.get("total_treasury_cost", 0.0))
+	var unit_cpt: float = float(prod_cost_info.get("cost_per_turn", 0.0))
+	var unit_turns: int = int(prod_cost_info.get("production_turns", 2))
+	var unit_ore: float = float(prod_cost_info.get("total_ore_cost", 8.0))
+
+	var cost_preview_lbl: Label = Label.new()
+	cost_preview_lbl.name = "PrototypeCostPreviewLabel"
+	cost_preview_lbl.text = "Custo unitário em série: %s (%s × %dT) + %.0f MIN  ·  Registro na Oficina: Gratuito" % [
+		CurrencyFormatterScript.fmt(unit_total_tr),
+		CurrencyFormatterScript.fmt_rate(unit_cpt, false),
+		unit_turns,
+		unit_ore
+	]
+	cost_preview_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cost_preview_lbl.add_theme_font_size_override("font_size", 23)
+	cost_preview_lbl.add_theme_color_override("font_color", era_accent)
+	if mono_f != null:
+		cost_preview_lbl.add_theme_font_override("font", mono_f)
+	rv.add_child(cost_preview_lbl)
+
 	var build_btn: Button = Button.new()
-	build_btn.text = "✓ REGISTRAR PROTÓTIPO NA OFICINA" if can_build else "✕ PROJETO BLOQUEADO PELA ENGENHARIA"
+	build_btn.name = "RegisterPrototypeButton"
+	build_btn.text = ("REGISTRAR PROTÓTIPO · %s/UNID. (%dT)" % [CurrencyFormatterScript.fmt(unit_total_tr), unit_turns]) if can_build else "PROJETO BLOQUEADO PELA ENGENHARIA"
 	build_btn.disabled = not can_build
-	build_btn.custom_minimum_size = Vector2(0, 128)
-	build_btn.add_theme_font_size_override("font_size", 29)
+	build_btn.custom_minimum_size = Vector2(0, 124)
+	build_btn.add_theme_font_size_override("font_size", 27)
 	if disp_f != null:
 		build_btn.add_theme_font_override("font", disp_f)
 	UIFxScript.style_primary(build_btn, era, era_accent, true, 24, 18, 16)
+	IconRegistryScript.apply_button_icon(build_btn, "check" if can_build else "close", Color("#0D1014") if can_build else dng_col)
 	build_btn.pressed.connect(func() -> void:
-		vehicle_blueprint_create_requested.emit(_active_vehicle, _name_input.text, selected_slots.duplicate(true))
+		var chosen_name: String = _name_input.text
+		vehicle_blueprint_create_requested.emit(_active_vehicle, chosen_name, selected_slots.duplicate(true))
+		_user_edited_name = false
+		_name_variant_offset += 1
 	)
 	UIFxScript.bind_button(build_btn, _audio_mgr, "part_swap")
 	rv.add_child(build_btn)
 
-	# 7. Registered Blueprints & Factory Queue
-	if not _state_ref.blueprints.is_empty():
-		_content.add_child(TacticalDividerScript.new().setup("PROJETOS REGISTRADOS & PRODUÇÃO", era, era_accent))
+	# 7. Consolidated Global Production Panel (All Vehicles Together)
+	var gsum: Dictionary = ProductionPlannerScript.compute_global_summary(_state_ref)
+	var srv_t: Dictionary = gsum.get("service_by_type", {}) as Dictionary
+	var q_t: Dictionary = gsum.get("queued_by_type", {}) as Dictionary
+	if int(srv_t.get("total", 0)) > 0 or int(q_t.get("total", 0)) > 0 or not _state_ref.blueprints.is_empty():
+		var glob_card: PanelContainer = PanelContainer.new()
+		glob_card.name = "GlobalProductionPanel"
+		glob_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 18, sec_accent, 14))
+		_content.add_child(glob_card)
 
-		for bp_var: Variant in _state_ref.blueprints:
-			var bp: Dictionary = bp_var as Dictionary
-			var bp_id: String = str(bp.get("id", ""))
-			var bp_stats: Dictionary = bp.get("stats", {}) as Dictionary
-			var bp_era: int = int(bp.get("era_designed", 1))
-			var dep: float = _state_ref.get_era_deprecation_factor(bp_era)
-			var dep_tag: String = "" if dep >= 1.0 else " · ⚠ Defasado (%.0f%%)" % (dep * 100.0)
+		var gv: VBoxContainer = VBoxContainer.new()
+		gv.add_theme_constant_override("separation", 8)
+		glob_card.add_child(gv)
 
-			var bp_card: PanelContainer = PanelContainer.new()
-			bp_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 18, (pal["warn"] as Color) if dep < 1.0 else Color(0, 0, 0, 0), 16))
-			_content.add_child(bp_card)
+		gv.add_child(IconRegistryScript.make_icon_label_row(
+			"auto_cycle",
+			"PAINEL GLOBAL DE PRODUÇÃO & FROTA",
+			sec_accent,
+			sec_accent,
+			25,
+			22
+		))
 
-			var b_row: HBoxContainer = HBoxContainer.new()
-			b_row.add_theme_constant_override("separation", 14)
-			bp_card.add_child(b_row)
+		var g_line1: Label = Label.new()
+		g_line1.text = "Em Serviço: %d Tanques · %d Aviões · %d Navios  |  Em Produção: %d (%d ativas, %d pausadas)" % [
+			int(srv_t.get("tank", 0)),
+			int(srv_t.get("aircraft", 0)),
+			int(srv_t.get("ship", 0)),
+			int(q_t.get("total", 0)),
+			int(gsum.get("active_orders", 0)),
+			int(gsum.get("paused_orders", 0))
+		]
+		g_line1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		g_line1.add_theme_font_size_override("font_size", 23)
+		g_line1.add_theme_color_override("font_color", pal["text_primary"] as Color)
+		gv.add_child(g_line1)
 
-			var bl: Label = Label.new()
-			bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			bl.text = "[%s · E%d] %s\nScore %.1f · Em Serviço: %d%s" % [
-				_vehicle_tag(str(bp.get("vehicle_type", "tank"))),
-				bp_era,
-				str(bp.get("name", "")),
-				float(bp_stats.get("combat_score", 0.0)),
-				int(bp.get("units_in_service", 0)),
-				dep_tag
-			]
-			bl.add_theme_font_size_override("font_size", 26)
-			b_row.add_child(bl)
+		var g_line2: Label = Label.new()
+		g_line2.text = "Custo Fila Ativa: %s + %.0f MIN/T (Total restante: %s)  ·  Auto-Produção: %d/%d projetos" % [
+			CurrencyFormatterScript.fmt_rate(float(gsum.get("cost_per_turn", 0.0)), false),
+			float(gsum.get("ore_per_turn", 0.0)),
+			CurrencyFormatterScript.fmt(float(gsum.get("remaining_treasury_total", 0.0))),
+			int(gsum.get("auto_rules_enabled", 0)),
+			ProductionPlannerScript.MAX_AUTO_PROJECTS
+		]
+		g_line2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		g_line2.add_theme_font_size_override("font_size", 22)
+		g_line2.add_theme_color_override("font_color", era_accent)
+		if mono_f != null:
+			g_line2.add_theme_font_override("font", mono_f)
+		gv.add_child(g_line2)
 
-			var prod_btn: Button = Button.new()
-			prod_btn.text = "PRODUZIR ▸"
-			prod_btn.custom_minimum_size = Vector2(204, 116)
-			prod_btn.add_theme_font_size_override("font_size", 26)
-			if disp_f != null:
-				prod_btn.add_theme_font_override("font", disp_f)
-			UIFxScript.style_secondary(prod_btn, era, era_accent)
-			prod_btn.pressed.connect(func() -> void: production_start_requested.emit(bp_id))
-			UIFxScript.bind_button(prod_btn, _audio_mgr, "part_swap")
-			b_row.add_child(prod_btn)
-
+	# 8. Stylized Production Queue Cards (with Pause / Resume & Cancel +60% Refund!)
 	if not _state_ref.production_queue.is_empty():
-		var q_card: PanelContainer = PanelContainer.new()
-		q_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 18, pal["ok"] as Color, 16))
-		_content.add_child(q_card)
+		_content.add_child(TacticalDividerScript.new().setup("LINHA DE PRODUÇÃO EM ANDAMENTO (%d)" % _state_ref.production_queue.size(), era, ok_col))
 
-		var q_lbl: Label = Label.new()
-		var lines: Array[String] = ["FILA DE FÁBRICA ATIVA:"]
 		for ord_var: Variant in _state_ref.production_queue:
 			var order: Dictionary = ord_var as Dictionary
-			lines.append("• %s — falta(m) %d/%d turno(s) (%s)" % [
-				str(order.get("blueprint_name", "Armamento")),
-				int(order.get("turns_remaining", 1)),
-				int(order.get("total_turns", 2)),
-				CurrencyFormatterScript.fmt_rate(float(order.get("cost_per_turn", 0.0)), false)
-			])
-		q_lbl.text = "\n".join(PackedStringArray(lines))
-		q_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		q_lbl.add_theme_font_size_override("font_size", 26)
-		q_lbl.add_theme_color_override("font_color", pal["ok"] as Color)
-		q_card.add_child(q_lbl)
+			var ord_id: String = str(order.get("id", ""))
+			var ord_vtype: String = str(order.get("vehicle_type", "tank"))
+			var is_paused: bool = bool(order.get("paused", false))
+			var tot_t: int = maxi(1, int(order.get("total_turns", 2)))
+			var rem_t: int = clampi(int(order.get("turns_remaining", 1)), 1, tot_t)
+			var done_t: int = maxi(0, tot_t - rem_t)
+			var cpt: float = float(order.get("cost_per_turn", 0.0))
 
+			var q_card: PanelContainer = PanelContainer.new()
+			q_card.name = "ProductionOrderCard_%s" % ord_id
+			q_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 16, warn_col if is_paused else ok_col, 14))
+			_content.add_child(q_card)
+
+			var qv: VBoxContainer = VBoxContainer.new()
+			qv.add_theme_constant_override("separation", 10)
+			q_card.add_child(qv)
+
+			var q_top: HBoxContainer = HBoxContainer.new()
+			q_top.add_theme_constant_override("separation", 10)
+			qv.add_child(q_top)
+
+			var v_ic: TextureRect = IconRegistryScript.make_icon_rect(ord_vtype, 28, warn_col if is_paused else ok_col)
+			q_top.add_child(v_ic)
+
+			var q_name: Label = Label.new()
+			q_name.text = "%s%s" % [str(order.get("blueprint_name", "Armamento")), " [PAUSADA]" if is_paused else ""]
+			q_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			q_name.add_theme_font_size_override("font_size", 26)
+			q_name.add_theme_color_override("font_color", warn_col if is_paused else pal["text_primary"] as Color)
+			if disp_f != null:
+				q_name.add_theme_font_override("font", disp_f)
+			q_top.add_child(q_name)
+
+			var q_meta: Label = Label.new()
+			q_meta.text = "Falta %d/%dT · %s" % [rem_t, tot_t, CurrencyFormatterScript.fmt_rate(cpt, false)]
+			q_meta.add_theme_font_size_override("font_size", 23)
+			q_meta.add_theme_color_override("font_color", warn_col if is_paused else ok_col)
+			if mono_f != null:
+				q_meta.add_theme_font_override("font", mono_f)
+			q_top.add_child(q_meta)
+
+			var prog_bar: Control = GradientProgressBarScript.new().setup(float(done_t) + 0.35, float(tot_t), "amber" if is_paused else "emerald", -1.0, 14.0)
+			qv.add_child(prog_bar)
+
+			var q_btns: HBoxContainer = HBoxContainer.new()
+			q_btns.add_theme_constant_override("separation", 10)
+			qv.add_child(q_btns)
+
+			var pause_btn: Button = Button.new()
+			pause_btn.name = "PauseOrderBtn_%s" % ord_id
+			pause_btn.text = "RETOMAR" if is_paused else "PAUSAR"
+			pause_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pause_btn.custom_minimum_size = Vector2(0, 78)
+			pause_btn.add_theme_font_size_override("font_size", 23)
+			UIFxScript.style_secondary(pause_btn, era, ok_col if is_paused else warn_col)
+			IconRegistryScript.apply_button_icon(pause_btn, "play" if is_paused else "pause", ok_col if is_paused else warn_col)
+			pause_btn.pressed.connect(func() -> void: production_pause_toggled.emit(ord_id))
+			UIFxScript.bind_button(pause_btn, _audio_mgr, "click")
+			q_btns.add_child(pause_btn)
+
+			var cancel_btn: Button = Button.new()
+			cancel_btn.name = "CancelOrderBtn_%s" % ord_id
+			cancel_btn.text = "CANCELAR (+60%)"
+			cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cancel_btn.custom_minimum_size = Vector2(0, 78)
+			cancel_btn.add_theme_font_size_override("font_size", 23)
+			UIFxScript.style_secondary(cancel_btn, era, dng_col)
+			IconRegistryScript.apply_button_icon(cancel_btn, "trash", dng_col)
+			cancel_btn.pressed.connect(func() -> void: production_cancel_requested.emit(ord_id))
+			UIFxScript.bind_button(cancel_btn, _audio_mgr, "click")
+			q_btns.add_child(cancel_btn)
+
+	# 9. Active & Archived Blueprints (with Auto-Production, Archive, Retire & Export!)
+	var active_bps: Array = []
+	var archived_bps: Array = []
+	for bp_v: Variant in _state_ref.blueprints:
+		var bpd: Dictionary = bp_v as Dictionary
+		if bool(bpd.get("archived", false)):
+			archived_bps.append(bpd)
+		else:
+			active_bps.append(bpd)
+
+	if not active_bps.is_empty():
+		_content.add_child(TacticalDividerScript.new().setup("PROJETOS ATIVOS (%d)" % active_bps.size(), era, era_accent))
+		for bp_v: Variant in active_bps:
+			_content.add_child(_build_blueprint_card(bp_v as Dictionary, false, era, pal, disp_f, mono_f))
+
+	if not archived_bps.is_empty():
+		var arch_toggle: Button = Button.new()
+		arch_toggle.name = "ToggleArchivedBlueprintsButton"
+		arch_toggle.text = "%s PROJETOS ARQUIVADOS (%d)" % ["OCULTAR" if _show_archived else "MOSTRAR", archived_bps.size()]
+		arch_toggle.custom_minimum_size = Vector2(0, 84)
+		arch_toggle.add_theme_font_size_override("font_size", 24)
+		UIFxScript.style_secondary(arch_toggle, era, pal["text_secondary"] as Color)
+		IconRegistryScript.apply_button_icon(arch_toggle, "archive", pal["text_secondary"] as Color)
+		arch_toggle.pressed.connect(func() -> void:
+			_show_archived = not _show_archived
+			_rebuild_ui()
+		)
+		UIFxScript.bind_button(arch_toggle, _audio_mgr, "click")
+		_content.add_child(arch_toggle)
+
+		if _show_archived:
+			for abp_v: Variant in archived_bps:
+				_content.add_child(_build_blueprint_card(abp_v as Dictionary, true, era, pal, disp_f, mono_f))
+
+	UIFxScript.enable_touch_scroll_passthrough(_root_margin)
 	_update_fill_height()
+
+
+func _build_blueprint_card(bp: Dictionary, is_archived: bool, era: int, pal: Dictionary, disp_f: Font, mono_f: Font) -> PanelContainer:
+	var bp_id: String = str(bp.get("id", ""))
+	var vtype: String = str(bp.get("vehicle_type", "tank"))
+	var bp_stats: Dictionary = bp.get("stats", {}) as Dictionary
+	var bp_era: int = int(bp.get("era_designed", 1))
+	var in_service: int = int(bp.get("units_in_service", 0))
+	var dep: float = _state_ref.get_era_deprecation_factor(bp_era)
+	var is_obsolete: bool = (dep < 1.0)
+	var dep_tag: String = "" if not is_obsolete else " · Defasado (%.0f%%)" % (dep * 100.0)
+	var cost_d: Dictionary = WeaponDesignerScript.get_production_cost_breakdown(bp_stats)
+	var unit_total: float = float(cost_d.get("total_treasury_cost", 0.0))
+	var unit_turns: int = int(cost_d.get("production_turns", 2))
+
+	var era_accent: Color = pal["accent"] as Color
+	var sec_accent: Color = pal["accent_secondary"] as Color
+	var ok_col: Color = pal["ok"] as Color
+	var warn_col: Color = pal["warn"] as Color
+
+	var bp_card: PanelContainer = PanelContainer.new()
+	bp_card.name = "BlueprintCard_%s" % bp_id
+	bp_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 18, warn_col if is_obsolete else Color(0, 0, 0, 0), 16))
+
+	var cv: VBoxContainer = VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 10)
+	bp_card.add_child(cv)
+
+	var top_row: HBoxContainer = HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 12)
+	cv.add_child(top_row)
+
+	var v_ic: TextureRect = IconRegistryScript.make_icon_rect(vtype, 32, warn_col if is_obsolete else era_accent)
+	top_row.add_child(v_ic)
+
+	var bl: Label = Label.new()
+	bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bl.text = "[%s · E%d] %s\nPoder %.1f · Em Serviço: %d%s" % [
+		_vehicle_tag(vtype),
+		bp_era,
+		str(bp.get("name", "")),
+		float(bp_stats.get("combat_score", 0.0)),
+		in_service,
+		dep_tag
+	]
+	bl.add_theme_font_size_override("font_size", 25)
+	bl.add_theme_color_override("font_color", pal["text_primary"] as Color)
+	top_row.add_child(bl)
+
+	if not is_archived:
+		var prod_btn: Button = Button.new()
+		prod_btn.name = "ProduceBtn_%s" % bp_id
+		prod_btn.text = "PRODUZIR\n%s (%dT)" % [CurrencyFormatterScript.fmt(unit_total), unit_turns]
+		prod_btn.custom_minimum_size = Vector2(226, 108)
+		prod_btn.add_theme_font_size_override("font_size", 23)
+		if disp_f != null:
+			prod_btn.add_theme_font_override("font", disp_f)
+		UIFxScript.style_secondary(prod_btn, era, era_accent)
+		IconRegistryScript.apply_button_icon(prod_btn, "play", era_accent)
+		prod_btn.pressed.connect(func() -> void: production_start_requested.emit(bp_id))
+		UIFxScript.bind_button(prod_btn, _audio_mgr, "part_swap")
+		top_row.add_child(prod_btn)
+
+	# Action bar: Auto-Production, Archive/Restore, Retire, Export
+	var act_row: HBoxContainer = HBoxContainer.new()
+	act_row.add_theme_constant_override("separation", 8)
+	cv.add_child(act_row)
+
+	if not is_archived:
+		var cur_rule: Dictionary = ProductionPlannerScript.get_auto_rule(_state_ref, bp_id)
+		var auto_on: bool = bool(cur_rule.get("enabled", false))
+		var auto_cad: String = str(cur_rule.get("cadence", "quarterly"))
+		var auto_qty: int = clampi(int(cur_rule.get("quantity", 1)), 1, 4)
+
+		var auto_btn: Button = Button.new()
+		auto_btn.name = "AutoProdToggleBtn_%s" % bp_id
+		auto_btn.text = ("AUTO ON (%dx/%s)" % [auto_qty, "SEM" if auto_cad == "weekly" else "TURNO"]) if auto_on else "AUTO OFF"
+		auto_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		auto_btn.custom_minimum_size = Vector2(0, 76)
+		auto_btn.add_theme_font_size_override("font_size", 22)
+		if auto_on:
+			UIFxScript.style_primary(auto_btn, era, ok_col, true, 12, 8, 12)
+			IconRegistryScript.apply_button_icon(auto_btn, "auto_cycle", Color("#0D1014"))
+		else:
+			UIFxScript.style_secondary(auto_btn, era, sec_accent)
+			IconRegistryScript.apply_button_icon(auto_btn, "auto_cycle", sec_accent)
+		auto_btn.pressed.connect(func() -> void:
+			auto_production_changed.emit(bp_id, not auto_on, auto_cad, auto_qty)
+		)
+		UIFxScript.bind_button(auto_btn, _audio_mgr, "click")
+		act_row.add_child(auto_btn)
+
+		if auto_on:
+			var cad_btn: Button = Button.new()
+			cad_btn.name = "AutoProdCadenceBtn_%s" % bp_id
+			cad_btn.text = "RITMO: %s" % ("SEMANAL" if auto_cad == "weekly" else "TURNO")
+			cad_btn.custom_minimum_size = Vector2(180, 76)
+			cad_btn.add_theme_font_size_override("font_size", 22)
+			UIFxScript.style_secondary(cad_btn, era, sec_accent)
+			cad_btn.pressed.connect(func() -> void:
+				var next_cad: String = "quarterly" if auto_cad == "weekly" else "weekly"
+				auto_production_changed.emit(bp_id, true, next_cad, auto_qty)
+			)
+			UIFxScript.bind_button(cad_btn, _audio_mgr, "click")
+			act_row.add_child(cad_btn)
+
+			var qty_btn: Button = Button.new()
+			qty_btn.name = "AutoProdQtyBtn_%s" % bp_id
+			qty_btn.text = "QTD ×%d" % auto_qty
+			qty_btn.custom_minimum_size = Vector2(126, 76)
+			qty_btn.add_theme_font_size_override("font_size", 22)
+			if mono_f != null:
+				qty_btn.add_theme_font_override("font", mono_f)
+			UIFxScript.style_secondary(qty_btn, era, era_accent)
+			qty_btn.pressed.connect(func() -> void:
+				var next_qty: int = (auto_qty % 4) + 1
+				auto_production_changed.emit(bp_id, true, auto_cad, next_qty)
+			)
+			UIFxScript.bind_button(qty_btn, _audio_mgr, "click")
+			act_row.add_child(qty_btn)
+
+	var arch_btn: Button = Button.new()
+	arch_btn.name = "ArchiveBlueprintBtn_%s" % bp_id
+	arch_btn.text = "RESTAURAR" if is_archived else "ARQUIVAR"
+	arch_btn.custom_minimum_size = Vector2(174, 76)
+	arch_btn.add_theme_font_size_override("font_size", 22)
+	UIFxScript.style_secondary(arch_btn, era, pal["text_secondary"] as Color)
+	IconRegistryScript.apply_button_icon(arch_btn, "archive", pal["text_secondary"] as Color)
+	arch_btn.pressed.connect(func() -> void: blueprint_archive_toggled.emit(bp_id, not is_archived))
+	UIFxScript.bind_button(arch_btn, _audio_mgr, "click")
+	act_row.add_child(arch_btn)
+
+	if in_service > 0:
+		var fleet_row: HBoxContainer = HBoxContainer.new()
+		fleet_row.add_theme_constant_override("separation", 8)
+		cv.add_child(fleet_row)
+
+		var ret_btn: Button = Button.new()
+		ret_btn.name = "RetireUnitBtn_%s" % bp_id
+		ret_btn.text = "APOSENTAR -1 (+MIN)"
+		ret_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ret_btn.custom_minimum_size = Vector2(0, 74)
+		ret_btn.add_theme_font_size_override("font_size", 22)
+		UIFxScript.style_secondary(ret_btn, era, warn_col)
+		IconRegistryScript.apply_button_icon(ret_btn, "retire", warn_col)
+		ret_btn.pressed.connect(func() -> void: units_retire_requested.emit(bp_id, 1))
+		UIFxScript.bind_button(ret_btn, _audio_mgr, "click")
+		fleet_row.add_child(ret_btn)
+
+		var exp_btn: Button = Button.new()
+		exp_btn.name = "ExportUnitBtn_%s" % bp_id
+		exp_btn.text = "EXPORTAR -1 (+$M)"
+		exp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		exp_btn.custom_minimum_size = Vector2(0, 74)
+		exp_btn.add_theme_font_size_override("font_size", 22)
+		UIFxScript.style_secondary(exp_btn, era, ok_col)
+		IconRegistryScript.apply_button_icon(exp_btn, "export_sell", ok_col)
+		exp_btn.pressed.connect(func() -> void: units_export_requested.emit(bp_id, 1))
+		UIFxScript.bind_button(exp_btn, _audio_mgr, "click")
+		fleet_row.add_child(exp_btn)
+
+	return bp_card
 
 
 func _make_selector_housing(pal: Dictionary) -> PanelContainer:
 	var h: PanelContainer = PanelContainer.new()
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = pal["base"] as Color
-	sb.border_color = Color(1.0, 1.0, 1.0, 0.10)
-	sb.set_border_width_all(1)
+	sb.set_border_width_all(0)
 	sb.set_corner_radius_all(16)
 	sb.content_margin_left = 6
 	sb.content_margin_right = 6
@@ -712,9 +1170,9 @@ func _add_comparative_bar(
 func _open_workshop_help() -> void:
 	help_requested.emit("COMO FUNCIONA A OFICINA MODULAR", [
 		{
-			"title": "Validação Matemática de Engenharia",
+			"title": "Validação Matemática & 144 Peças (Eras I–III)",
 			"color": HollowayThemeScript.ACCENT_PRIMARY,
-			"body": "Equilibre Peso × Empuxo/Sustentação, Recuo × Chassi/Casco, Custo × Indústria e Complexidade × Pesquisa."
+			"body": "Equilibre Peso × Empuxo/Sustentação, Recuo × Chassi/Casco, Custo × Indústria e Complexidade × Pesquisa. Use a paginação (4 por página) para explorar novas peças liberadas a cada Era, automatize até 4 projetos principais e aposente ou exporte veículos defasados."
 		}
 	])
 
@@ -745,11 +1203,9 @@ static func _part_brief(p: Dictionary) -> String:
 		tags.append("Fogo %d" % int(p["firepower"]))
 	if int(p.get("defense", 0)) > 0:
 		tags.append("Def %d" % int(p["defense"]))
-	tags.append("Custo %d · Comp %d" % [int(p.get("cost", 0)), int(p.get("complexity", 0))])
+	tags.append("Custo %d · Comp %d" % [int(p.get("industrial_cost", 0)), int(p.get("complexity", 0))])
 	return " · ".join(PackedStringArray(tags))
 
 
 static func _load_icon(path: String) -> Texture2D:
-	if ResourceLoader.exists(path):
-		return load(path) as Texture2D
-	return null
+	return ResourceCacheScript.get_texture(path)

@@ -1,63 +1,193 @@
 class_name SaveManager
 extends RefCounted
+## Persistência 100% Offline Blindada (Escrita Atômica + Backup .bak + SHA-256 + Confinamento user://):
+## - Grava em autosave.json.tmp, valida o arquivo gravado, rotaciona o save íntegro anterior para .bak
+##   e promove .tmp -> autosave.json, impedindo corrupção em quedas de bateria ou OOM no Android.
+## - Verifica integridade SHA-256 no carregamento e recupera automaticamente de .bak em caso de falha.
 
 const GameStateScript = preload("res://core/game_state.gd")
 
 const CURRENT_SCHEMA_VERSION: int = 4
-const APP_VERSION: String = "0.5.0-narrative"
+const APP_VERSION: String = "0.6.0-liquid-glass"
 const DEFAULT_SAVE_DIR: String = "user://saves"
 const DEFAULT_SAVE_PATH: String = "user://saves/autosave.json"
 
 
+static func is_safe_user_path(path: String) -> bool:
+	if path.is_empty():
+		return false
+	if not path.begins_with("user://"):
+		return false
+	if path.find("..") != -1 or path.find("\\") != -1:
+		return false
+	for i: int in range(path.length()):
+		if path.unicode_at(i) < 32:
+			return false
+	var rest: String = path.substr(7)
+	if rest.is_empty() or rest.find(":") != -1:
+		return false
+	return true
+
+
+static func _canonicalize_for_hash(value: Variant) -> Variant:
+	match typeof(value):
+		TYPE_DICTIONARY:
+			var src: Dictionary = value as Dictionary
+			var out: Dictionary = {}
+			for k: Variant in src.keys():
+				out[k] = _canonicalize_for_hash(src[k])
+			return out
+		TYPE_ARRAY:
+			var arr: Array = value as Array
+			var out_a: Array = []
+			for item: Variant in arr:
+				out_a.append(_canonicalize_for_hash(item))
+			return out_a
+		TYPE_FLOAT:
+			var f: float = float(value)
+			if is_finite(f) and absf(f) < 2147483647.0 and is_equal_approx(f, roundf(f)):
+				return int(roundf(f))
+			return snappedf(f, 0.0001) if is_finite(f) else 0
+		_:
+			return value
+
+
+static func compute_state_sha256(state_dict: Dictionary) -> String:
+	var normalized: Dictionary = _canonicalize_for_hash(state_dict) as Dictionary
+	var canonical: String = JSON.stringify(normalized, "", true)
+	var ctx: HashingContext = HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(canonical.to_utf8_buffer())
+	return ctx.finish().hex_encode()
+
+
 static func save_game(state: RefCounted, save_path: String = DEFAULT_SAVE_PATH) -> Dictionary:
+	if not is_safe_user_path(save_path):
+		return {"ok": false, "message": "Caminho de save rejeitado por segurança (apenas user:// permitido)."}
+
 	var dir_path: String = save_path.get_base_dir()
 	var abs_dir: String = ProjectSettings.globalize_path(dir_path)
 	var mk_err: int = DirAccess.make_dir_recursive_absolute(abs_dir)
 	if mk_err != OK and mk_err != ERR_ALREADY_EXISTS:
 		return {"ok": false, "message": "Não foi possível criar diretório de save: %s" % dir_path}
 
+	var state_dict: Dictionary = state.to_dict()
+	var sha_hex: String = compute_state_sha256(state_dict)
 	var payload: Dictionary = {
 		"schema_version": CURRENT_SCHEMA_VERSION,
 		"saved_at": Time.get_datetime_string_from_system(),
 		"app_version": APP_VERSION,
-		"state": state.to_dict()
+		"integrity_sha256": sha_hex,
+		"state": state_dict
 	}
 
-	var json_text: String = JSON.stringify(payload, "\t")
-	var file: FileAccess = FileAccess.open(save_path, FileAccess.WRITE)
-	if file == null:
-		return {"ok": false, "message": "Falha ao gravar arquivo de autosave em: %s" % save_path}
+	# Compact JSON cuts storage size & parse time on low-RAM Android devices
+	var json_text: String = JSON.stringify(payload)
+	var tmp_path: String = save_path + ".tmp"
+	var bak_path: String = save_path + ".bak"
 
-	file.store_string(json_text)
-	file.flush()
-	file.close()
-	return {"ok": true, "path": save_path, "schema_version": CURRENT_SCHEMA_VERSION}
+	var tmp_file: FileAccess = FileAccess.open(tmp_path, FileAccess.WRITE)
+	if tmp_file == null:
+		return {"ok": false, "message": "Falha ao gravar arquivo temporário de autosave em: %s" % tmp_path}
+	tmp_file.store_string(json_text)
+	tmp_file.flush()
+	tmp_file.close()
+
+	# Verify temporary file integrity before touching live save
+	var verify_file: FileAccess = FileAccess.open(tmp_path, FileAccess.READ)
+	if verify_file == null:
+		return {"ok": false, "message": "Falha ao verificar arquivo temporário de autosave."}
+	var verify_text: String = verify_file.get_as_text()
+	verify_file.close()
+	if verify_text.length() != json_text.length():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
+		return {"ok": false, "message": "Escrita parcial detectada no autosave temporário; save anterior preservado."}
+
+	var abs_tmp: String = ProjectSettings.globalize_path(tmp_path)
+	var abs_dst: String = ProjectSettings.globalize_path(save_path)
+	var abs_bak: String = ProjectSettings.globalize_path(bak_path)
+
+	# Promote existing valid save to .bak, then atomically rename .tmp -> target
+	if FileAccess.file_exists(save_path):
+		if FileAccess.file_exists(bak_path):
+			DirAccess.remove_absolute(abs_bak)
+		DirAccess.rename_absolute(abs_dst, abs_bak)
+
+	var ren_err: int = DirAccess.rename_absolute(abs_tmp, abs_dst)
+	if ren_err != OK:
+		# Fallback direct write if filesystem blocked cross-rename
+		var direct_f: FileAccess = FileAccess.open(save_path, FileAccess.WRITE)
+		if direct_f == null:
+			return {"ok": false, "message": "Falha ao promover arquivo de autosave em: %s" % save_path}
+		direct_f.store_string(json_text)
+		direct_f.flush()
+		direct_f.close()
+		if FileAccess.file_exists(tmp_path):
+			DirAccess.remove_absolute(abs_tmp)
+
+	return {
+		"ok": true,
+		"path": save_path,
+		"schema_version": CURRENT_SCHEMA_VERSION,
+		"integrity_sha256": sha_hex
+	}
 
 
 static func load_game(save_path: String = DEFAULT_SAVE_PATH) -> Dictionary:
-	if not FileAccess.file_exists(save_path):
-		return {"ok": false, "state": null, "message": "Nenhum save encontrado em: %s" % save_path}
+	if not is_safe_user_path(save_path):
+		return {"ok": false, "state": null, "message": "Caminho de save bloqueado por segurança."}
 
-	var file: FileAccess = FileAccess.open(save_path, FileAccess.READ)
+	var primary: Dictionary = _load_single_file(save_path)
+	if bool(primary.get("ok", false)):
+		primary["recovered_from_backup"] = false
+		return primary
+
+	var bak_path: String = save_path + ".bak"
+	if FileAccess.file_exists(bak_path):
+		var backup_res: Dictionary = _load_single_file(bak_path)
+		if bool(backup_res.get("ok", false)):
+			backup_res["recovered_from_backup"] = true
+			backup_res["primary_error"] = str(primary.get("message", ""))
+			return backup_res
+
+	return primary
+
+
+static func _load_single_file(target_path: String) -> Dictionary:
+	if not FileAccess.file_exists(target_path):
+		return {"ok": false, "state": null, "message": "Nenhum save encontrado em: %s" % target_path}
+
+	var file: FileAccess = FileAccess.open(target_path, FileAccess.READ)
 	if file == null:
-		return {"ok": false, "state": null, "message": "Falha ao abrir arquivo de save: %s" % save_path}
+		return {"ok": false, "state": null, "message": "Falha ao abrir arquivo de save: %s" % target_path}
 
 	var raw_text: String = file.get_as_text()
 	file.close()
 
-	var parsed: Variant = JSON.parse_string(raw_text)
-	if typeof(parsed) != TYPE_DICTIONARY:
+	var jp: JSON = JSON.new()
+	if jp.parse(raw_text) != OK or typeof(jp.data) != TYPE_DICTIONARY:
 		return {"ok": false, "state": null, "message": "Arquivo de save corrompido (JSON inválido)."}
 
-	var root: Dictionary = parsed as Dictionary
+	var root: Dictionary = jp.data as Dictionary
 	var version: int = int(root.get("schema_version", 0))
 	if version <= 0 or version > CURRENT_SCHEMA_VERSION:
 		return {"ok": false, "state": null, "message": "Versão de schema incompatível: %d." % version}
 
+	var raw_state_var: Variant = root.get("state", null)
+	if typeof(raw_state_var) != TYPE_DICTIONARY:
+		return {"ok": false, "state": null, "message": "Bloco 'state' ausente no arquivo de save."}
+
+	# Verify SHA-256 integrity hash when present (preserves backward compatibility with legacy v1-v4 saves)
+	if root.has("integrity_sha256"):
+		var expected_sha: String = str(root.get("integrity_sha256", "")).strip_edges().to_lower()
+		var actual_sha: String = compute_state_sha256(raw_state_var as Dictionary).to_lower()
+		if expected_sha.is_empty() or expected_sha != actual_sha:
+			return {"ok": false, "state": null, "message": "Falha de integridade SHA-256 no arquivo de save."}
+
 	var migrated_root: Dictionary = _migrate_if_needed(root, version)
 	var state_dict_var: Variant = migrated_root.get("state", null)
 	if typeof(state_dict_var) != TYPE_DICTIONARY:
-		return {"ok": false, "state": null, "message": "Bloco 'state' ausente no arquivo de save."}
+		return {"ok": false, "state": null, "message": "Bloco 'state' ausente após migração."}
 
 	var loaded_state: RefCounted = GameStateScript.from_dict(state_dict_var as Dictionary)
 	return {
@@ -70,7 +200,9 @@ static func load_game(save_path: String = DEFAULT_SAVE_PATH) -> Dictionary:
 
 
 static func has_save(save_path: String = DEFAULT_SAVE_PATH) -> bool:
-	return FileAccess.file_exists(save_path)
+	if not is_safe_user_path(save_path):
+		return false
+	return FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak")
 
 
 static func peek_save_summary(catalog: RefCounted = null, save_path: String = DEFAULT_SAVE_PATH) -> Dictionary:
@@ -99,10 +231,15 @@ static func peek_save_summary(catalog: RefCounted = null, save_path: String = DE
 
 
 static func delete_save(save_path: String = DEFAULT_SAVE_PATH) -> bool:
-	if not FileAccess.file_exists(save_path):
-		return true
-	var abs_path: String = ProjectSettings.globalize_path(save_path)
-	return DirAccess.remove_absolute(abs_path) == OK
+	if not is_safe_user_path(save_path):
+		return false
+	var ok_all: bool = true
+	for p: String in [save_path, save_path + ".bak", save_path + ".tmp"]:
+		if FileAccess.file_exists(p):
+			var abs_p: String = ProjectSettings.globalize_path(p)
+			if DirAccess.remove_absolute(abs_p) != OK:
+				ok_all = false
+	return ok_all
 
 
 static func _migrate_if_needed(root: Dictionary, from_version: int) -> Dictionary:
@@ -205,8 +342,14 @@ static func _migrate_if_needed(root: Dictionary, from_version: int) -> Dictionar
 			state_v4["game_over"] = false
 		if not state_v4.has("ending_record"):
 			state_v4["ending_record"] = null
+		if not state_v4.has("oil_industry_level"):
+			state_v4["oil_industry_level"] = 0
 		result["state"] = state_v4
 		result["schema_version"] = 4
 
+	var cur_st: Dictionary = (result.get("state", {}) as Dictionary).duplicate(true)
+	if not cur_st.has("oil_industry_level"):
+		cur_st["oil_industry_level"] = 0
+	result["state"] = cur_st
 	result["schema_version"] = CURRENT_SCHEMA_VERSION
 	return result

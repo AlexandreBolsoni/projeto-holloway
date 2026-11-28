@@ -58,6 +58,7 @@ var random_event_cooldown_weeks: int = 4
 var pending_loan_repayments: Array = []
 var pending_occupation_choice: Variant = null
 var market_purchases_this_turn: Dictionary = {}
+var oil_industry_level: int = 0
 var player_invasions_launched: int = 0
 var defensive_fronts_lost_in_era: int = 0
 var collapse_streaks: Dictionary = {
@@ -72,6 +73,12 @@ var cabinet: Dictionary = {}
 var unlocked_part_ids: Array[String] = []
 var blueprints: Array = []
 var production_queue: Array = []
+var auto_production_rules: Array = []
+var auto_recruit_config: Dictionary = {
+	"enabled": false,
+	"target_divisions": 12,
+	"min_treasury_reserve": 40.0
+}
 var active_warnings: Array = []
 var active_crises: Array = []
 var crisis_cooldowns: Dictionary = {}
@@ -122,6 +129,7 @@ static func create_new(
 	gs.pending_loan_repayments = []
 	gs.pending_occupation_choice = null
 	gs.market_purchases_this_turn = {}
+	gs.oil_industry_level = 0
 	gs.player_invasions_launched = 0
 	gs.defensive_fronts_lost_in_era = 0
 	gs.collapse_streaks = {"low_approval": 0, "low_loyalty": 0, "bankruptcy": 0}
@@ -191,6 +199,12 @@ static func create_new(
 	gs.unlocked_part_ids = catalog.get_default_unlocked_part_ids(1)
 	gs.blueprints = []
 	gs.production_queue = []
+	gs.auto_production_rules = []
+	gs.auto_recruit_config = {
+		"enabled": false,
+		"target_divisions": 12,
+		"min_treasury_reserve": 40.0
+	}
 	gs.active_warnings = []
 	gs.active_crises = []
 	gs.crisis_cooldowns = {}
@@ -426,6 +440,7 @@ func to_dict() -> Dictionary:
 		"pending_loan_repayments": pending_loan_repayments.duplicate(true),
 		"pending_occupation_choice": pending_occupation_choice.duplicate(true) if typeof(pending_occupation_choice) == TYPE_DICTIONARY else null,
 		"market_purchases_this_turn": market_purchases_this_turn.duplicate(true),
+		"oil_industry_level": oil_industry_level,
 		"player_invasions_launched": player_invasions_launched,
 		"defensive_fronts_lost_in_era": defensive_fronts_lost_in_era,
 		"collapse_streaks": collapse_streaks.duplicate(true),
@@ -435,6 +450,8 @@ func to_dict() -> Dictionary:
 		"unlocked_part_ids": unlocked_copy,
 		"blueprints": blueprints.duplicate(true),
 		"production_queue": production_queue.duplicate(true),
+		"auto_production_rules": auto_production_rules.duplicate(true),
+		"auto_recruit_config": auto_recruit_config.duplicate(true),
 		"active_warnings": active_warnings.duplicate(true),
 		"active_crises": active_crises.duplicate(true),
 		"crisis_cooldowns": crisis_cooldowns.duplicate(true),
@@ -451,9 +468,30 @@ func to_dict() -> Dictionary:
 	}
 
 
+static func sanitize_display_name(raw_name: String, max_len: int = 32) -> String:
+	var cleaned: String = ""
+	var trimmed: String = raw_name.strip_edges()
+	for i: int in range(trimmed.length()):
+		var code: int = trimmed.unicode_at(i)
+		if code >= 32 and code != 127:
+			cleaned += trimmed.substr(i, 1)
+		if cleaned.length() >= max_len:
+			break
+	return cleaned.strip_edges()
+
+
+static func _safe_float(raw_v: Variant, fallback: float, min_v: float, max_v: float) -> float:
+	if typeof(raw_v) != TYPE_FLOAT and typeof(raw_v) != TYPE_INT:
+		return clampf(fallback, min_v, max_v)
+	var f: float = float(raw_v)
+	if not is_finite(f):
+		return clampf(fallback, min_v, max_v)
+	return clampf(f, min_v, max_v)
+
+
 static func from_dict(data: Dictionary) -> RefCounted:
 	var gs: RefCounted = new()
-	gs.campaign_id = str(data.get("campaign_id", ""))
+	gs.campaign_id = sanitize_display_name(str(data.get("campaign_id", "")), 64)
 	gs.seed = int(data.get("seed", 193801))
 	gs.rng_state = int(data.get("rng_state", gs.seed))
 	gs.difficulty_mode = DifficultyConfigScript.normalize_mode(str(data.get("difficulty_mode", "medium")))
@@ -462,29 +500,30 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	gs.alt_history_bulletins = _dup_array(data.get("alt_history_bulletins", []))
 	gs.ai_bilateral_relations = (data.get("ai_bilateral_relations", {}) as Dictionary).duplicate(true)
 
-	gs.era = int(data.get("era", 1))
-	gs.turn = int(data.get("turn", 1))
+	gs.era = clampi(int(data.get("era", 1)), 1, 3)
+	gs.turn = maxi(1, int(data.get("turn", 1)))
 	gs.current_week = clampi(int(data.get("current_week", 1)), 1, 12)
-	gs.total_turns_elapsed = int(data.get("total_turns_elapsed", maxi(0, gs.turn - 1)))
-	gs.year = int(data.get("year", 1938))
-	gs.quarter = int(data.get("quarter", 1))
-	gs.max_turns_in_era = int(data.get("max_turns_in_era", 20))
+	gs.total_turns_elapsed = maxi(0, int(data.get("total_turns_elapsed", maxi(0, gs.turn - 1))))
+	gs.year = clampi(int(data.get("year", 1938)), 1938, 2200)
+	gs.quarter = clampi(int(data.get("quarter", 1)), 1, 4)
+	gs.max_turns_in_era = clampi(int(data.get("max_turns_in_era", 20)), 1, 100)
 	gs.era_transition_ready = bool(data.get("era_transition_ready", false))
 	gs.victory_completed = bool(data.get("victory_completed", false))
 	gs.game_over = bool(data.get("game_over", false))
 	var end_var: Variant = data.get("ending_record", null)
 	gs.ending_record = (end_var as Dictionary).duplicate(true) if typeof(end_var) == TYPE_DICTIONARY else null
-	gs.global_tension = float(data.get("global_tension", 38.0))
+	gs.global_tension = _safe_float(data.get("global_tension", 38.0), 38.0, 0.0, 100.0)
 	gs.player_country_id = str(data.get("player_country_id", ""))
 	gs.player_bloc = str(data.get("player_bloc", "non_aligned"))
+	var raw_bas: Dictionary = data.get("bloc_alignment_support", {}) as Dictionary
 	gs.bloc_alignment_support = {
-		"target_bloc": str((data.get("bloc_alignment_support", {}) as Dictionary).get("target_bloc", "")),
-		"level": int((data.get("bloc_alignment_support", {}) as Dictionary).get("level", 0))
+		"target_bloc": str(raw_bas.get("target_bloc", "")),
+		"level": clampi(int(raw_bas.get("level", 0)), 0, 2)
 	}
 	gs.cold_war_poles = (data.get("cold_war_poles", {}) as Dictionary).duplicate(true)
-	gs.arms_race_index = float(data.get("arms_race_index", 0.0))
-	gs.espionage_level = float(data.get("espionage_level", 20.0))
-	gs.cyber_defense_level = float(data.get("cyber_defense_level", 25.0))
+	gs.arms_race_index = _safe_float(data.get("arms_race_index", 0.0), 0.0, 0.0, 100.0)
+	gs.espionage_level = _safe_float(data.get("espionage_level", 20.0), 20.0, 0.0, 100.0)
+	gs.cyber_defense_level = _safe_float(data.get("cyber_defense_level", 25.0), 25.0, 0.0, 100.0)
 	gs.era_history = _dup_array(data.get("era_history", []))
 	gs.campaign_promises = _dup_array(data.get("campaign_promises", []))
 	gs.diplomacy_rng_state = int(data.get("diplomacy_rng_state", SeededRngScript.new(gs.seed + 7919).state))
@@ -500,34 +539,68 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	var pre_var: Variant = data.get("pending_random_event", null)
 	gs.pending_random_event = (pre_var as Dictionary).duplicate(true) if typeof(pre_var) == TYPE_DICTIONARY else null
 	gs.seen_random_event_ids = _dup_array(data.get("seen_random_event_ids", []))
-	gs.random_event_cooldown_weeks = int(data.get("random_event_cooldown_weeks", 4))
+	gs.random_event_cooldown_weeks = clampi(int(data.get("random_event_cooldown_weeks", 4)), 0, 52)
 	gs.pending_loan_repayments = _dup_array(data.get("pending_loan_repayments", []))
 	var poc_var: Variant = data.get("pending_occupation_choice", null)
 	gs.pending_occupation_choice = (poc_var as Dictionary).duplicate(true) if typeof(poc_var) == TYPE_DICTIONARY else null
 	gs.market_purchases_this_turn = (data.get("market_purchases_this_turn", {}) as Dictionary).duplicate(true)
-	gs.player_invasions_launched = int(data.get("player_invasions_launched", 0))
-	gs.defensive_fronts_lost_in_era = int(data.get("defensive_fronts_lost_in_era", 0))
+	gs.oil_industry_level = clampi(int(data.get("oil_industry_level", 0)), 0, 3)
+	gs.player_invasions_launched = maxi(0, int(data.get("player_invasions_launched", 0)))
+	gs.defensive_fronts_lost_in_era = maxi(0, int(data.get("defensive_fronts_lost_in_era", 0)))
 	var raw_streaks: Dictionary = data.get("collapse_streaks", {}) as Dictionary
 	gs.collapse_streaks = {
-		"low_approval": int(raw_streaks.get("low_approval", 0)),
-		"low_loyalty": int(raw_streaks.get("low_loyalty", 0)),
-		"bankruptcy": int(raw_streaks.get("bankruptcy", 0))
+		"low_approval": maxi(0, int(raw_streaks.get("low_approval", 0))),
+		"low_loyalty": maxi(0, int(raw_streaks.get("low_loyalty", 0))),
+		"bankruptcy": maxi(0, int(raw_streaks.get("bankruptcy", 0)))
 	}
 
 	gs.nation = (data.get("nation", {}) as Dictionary).duplicate(true)
-	if gs.nation.has("divisions"):
-		gs.nation["divisions"] = int(gs.nation["divisions"])
-	gs.budget = (data.get("budget", {}) as Dictionary).duplicate(true)
-	for b_key: String in ["defense", "industry", "health", "science"]:
-		if gs.budget.has(b_key):
-			gs.budget[b_key] = int(gs.budget[b_key])
-	if gs.budget.has("spending_rate"):
-		gs.budget["spending_rate"] = float(gs.budget["spending_rate"])
+	gs.nation["treasury"] = _safe_float(gs.nation.get("treasury", 100.0), 100.0, -99999.0, 999999.0)
+	gs.nation["approval"] = _safe_float(gs.nation.get("approval", 60.0), 60.0, 0.0, 100.0)
+	gs.nation["industry"] = _safe_float(gs.nation.get("industry", 40.0), 40.0, 0.0, 100.0)
+	gs.nation["health"] = _safe_float(gs.nation.get("health", 50.0), 50.0, 0.0, 100.0)
+	gs.nation["sanitation"] = _safe_float(gs.nation.get("sanitation", 50.0), 50.0, 0.0, 100.0)
+	gs.nation["research"] = _safe_float(gs.nation.get("research", 35.0), 35.0, 0.0, 100.0)
+	gs.nation["research_points"] = _safe_float(gs.nation.get("research_points", 20.0), 20.0, 0.0, 99999.0)
+	gs.nation["population_index"] = _safe_float(gs.nation.get("population_index", 50.0), 50.0, 0.0, 100.0)
+	gs.nation["divisions"] = clampi(int(gs.nation.get("divisions", 4)), 0, 999)
+	var stock_d: Dictionary = (gs.nation.get("stockpile", {}) as Dictionary).duplicate(true)
+	stock_d["ore"] = _safe_float(stock_d.get("ore", 0.0), 0.0, 0.0, 99999.0)
+	stock_d["oil"] = _safe_float(stock_d.get("oil", 0.0), 0.0, 0.0, 99999.0)
+	stock_d["food"] = _safe_float(stock_d.get("food", 0.0), 0.0, 0.0, 99999.0)
+	gs.nation["stockpile"] = stock_d
+
+	# Sanitize budget so 4 sectors are always valid ints summing to exactly 100%
+	var raw_bud: Dictionary = (data.get("budget", {}) as Dictionary).duplicate(true)
+	var b_def: int = clampi(int(raw_bud.get("defense", 25)), 5, 70)
+	var b_ind: int = clampi(int(raw_bud.get("industry", 25)), 5, 70)
+	var b_hlt: int = clampi(int(raw_bud.get("health", 25)), 5, 70)
+	var b_sci: int = clampi(int(raw_bud.get("science", 25)), 5, 70)
+	var b_sum: int = b_def + b_ind + b_hlt + b_sci
+	if b_sum != 100:
+		var diff: int = 100 - b_sum
+		b_ind = clampi(b_ind + diff, 5, 70)
+		var rem: int = 100 - (b_def + b_ind + b_hlt + b_sci)
+		if rem != 0:
+			b_def = 25
+			b_ind = 25
+			b_hlt = 25
+			b_sci = 25
+	gs.budget = {
+		"defense": b_def,
+		"industry": b_ind,
+		"health": b_hlt,
+		"science": b_sci,
+		"spending_rate": _safe_float(raw_bud.get("spending_rate", 1.0), 1.0, 0.85, 1.25)
+	}
+
 	gs.cabinet = (data.get("cabinet", {}) as Dictionary).duplicate(true)
 	for m_key: String in gs.cabinet.keys():
 		var m_slot: Dictionary = gs.cabinet[m_key] as Dictionary
 		if m_slot.has("appointed_on_turn"):
-			m_slot["appointed_on_turn"] = int(m_slot["appointed_on_turn"])
+			m_slot["appointed_on_turn"] = maxi(1, int(m_slot["appointed_on_turn"]))
+		if m_slot.has("current_loyalty"):
+			m_slot["current_loyalty"] = _safe_float(m_slot["current_loyalty"], 70.0, 0.0, 100.0)
 		gs.cabinet[m_key] = m_slot
 
 	gs.unlocked_part_ids.clear()
@@ -539,12 +612,49 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	gs.blueprints = _dup_array(data.get("blueprints", []))
 	for i: int in range(gs.blueprints.size()):
 		var bp: Dictionary = gs.blueprints[i] as Dictionary
-		bp["created_turn"] = int(bp.get("created_turn", 1))
-		bp["era_designed"] = int(bp.get("era_designed", 1))
-		bp["units_in_service"] = int(bp.get("units_in_service", 0))
+		bp["name"] = sanitize_display_name(str(bp.get("name", "Modelo")), 32)
+		bp["created_turn"] = maxi(1, int(bp.get("created_turn", 1)))
+		bp["era_designed"] = clampi(int(bp.get("era_designed", 1)), 1, 3)
+		bp["units_in_service"] = maxi(0, int(bp.get("units_in_service", 0)))
+		bp["archived"] = bool(bp.get("archived", false))
 		gs.blueprints[i] = bp
 
 	gs.production_queue = _dup_array(data.get("production_queue", []))
+	for j: int in range(gs.production_queue.size()):
+		var pq: Dictionary = gs.production_queue[j] as Dictionary
+		pq["paused"] = bool(pq.get("paused", false))
+		gs.production_queue[j] = pq
+
+	gs.auto_production_rules = []
+	var enabled_rules_cnt: int = 0
+	for r_v: Variant in _dup_array(data.get("auto_production_rules", [])):
+		if typeof(r_v) != TYPE_DICTIONARY:
+			continue
+		var r: Dictionary = r_v as Dictionary
+		var r_bp_id: String = str(r.get("blueprint_id", ""))
+		if r_bp_id.is_empty():
+			continue
+		var r_en: bool = bool(r.get("enabled", false))
+		if r_en:
+			if enabled_rules_cnt >= 4:
+				r_en = false
+			else:
+				enabled_rules_cnt += 1
+		var r_cad: String = "weekly" if str(r.get("cadence", "quarterly")) == "weekly" else "quarterly"
+		gs.auto_production_rules.append({
+			"blueprint_id": r_bp_id,
+			"enabled": r_en,
+			"cadence": r_cad,
+			"quantity": clampi(int(r.get("quantity", 1)), 1, 4)
+		})
+
+	var raw_ar: Variant = data.get("auto_recruit_config", {})
+	var ar_d: Dictionary = (raw_ar as Dictionary) if typeof(raw_ar) == TYPE_DICTIONARY else {}
+	gs.auto_recruit_config = {
+		"enabled": bool(ar_d.get("enabled", false)),
+		"target_divisions": clampi(int(ar_d.get("target_divisions", 12)), 2, 60),
+		"min_treasury_reserve": _safe_float(ar_d.get("min_treasury_reserve", 40.0), 40.0, 20.0, 400.0)
+	}
 	gs.active_warnings = _dup_array(data.get("active_warnings", []))
 	gs.active_crises = _dup_array(data.get("active_crises", []))
 	gs.crisis_cooldowns = (data.get("crisis_cooldowns", {}) as Dictionary).duplicate(true)
@@ -558,11 +668,11 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	var report_var: Variant = data.get("last_turn_report", null)
 	gs.last_turn_report = (report_var as Dictionary).duplicate(true) if typeof(report_var) == TYPE_DICTIONARY else null
 
-	gs.pending_diplomatic_cooling = float(data.get("pending_diplomatic_cooling", 0.0))
-	gs.next_blueprint_seq = int(data.get("next_blueprint_seq", 1))
-	gs.next_order_seq = int(data.get("next_order_seq", 1))
-	gs.next_front_seq = int(data.get("next_front_seq", 1))
-	gs.next_ai_war_seq = int(data.get("next_ai_war_seq", 1))
+	gs.pending_diplomatic_cooling = _safe_float(data.get("pending_diplomatic_cooling", 0.0), 0.0, 0.0, 50.0)
+	gs.next_blueprint_seq = maxi(1, int(data.get("next_blueprint_seq", 1)))
+	gs.next_order_seq = maxi(1, int(data.get("next_order_seq", 1)))
+	gs.next_front_seq = maxi(1, int(data.get("next_front_seq", 1)))
+	gs.next_ai_war_seq = maxi(1, int(data.get("next_ai_war_seq", 1)))
 	return gs
 
 

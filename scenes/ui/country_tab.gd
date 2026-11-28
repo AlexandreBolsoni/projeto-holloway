@@ -1,14 +1,17 @@
 class_name CountryTab
 extends Control
-## Gestão Nacional (País) — Pilares, Orçamento, Mercado Global de Recursos & Doutrina de Territórios Ocupados.
+## Gestão Nacional (País) — Liquid Glass Sem Bordas, Previsão Sem Clonagem,
+## Mercado Global de Recursos, Programa Nacional de Indústria Petrolífera & Doutrina de Ocupação.
 
 signal budget_updated(defense: int, industry: int, health: int, science: int, spending_rate: float)
 signal market_purchase_requested(seller_id: String, resource_key: String)
+signal oil_industry_upgrade_requested()
 signal occupation_doctrine_changed(country_id: String, doctrine: String)
 signal help_requested(title: String, items: Array)
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
-const GameStateScript = preload("res://core/game_state.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
+const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const CatalogLoaderScript = preload("res://core/catalog_loader.gd")
 const CabinetSystemScript = preload("res://core/cabinet_system.gd")
 const EconomySystemScript = preload("res://core/economy_system.gd")
@@ -26,6 +29,7 @@ const ICON_SCIENCE: String = "res://assets/icons/science.svg"
 const ICON_TREASURY: String = "res://assets/icons/treasury.svg"
 
 var _bg_rect: ColorRect
+var _scroll: ScrollContainer
 var _root_margin: MarginContainer
 var _content: VBoxContainer
 var _draft_budget: Dictionary = {"defense": 25, "industry": 25, "health": 25, "science": 25, "spending_rate": 1.0}
@@ -40,24 +44,25 @@ var _audio_mgr: RefCounted
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bg_rect = ColorRect.new()
-	_bg_rect.color = Color(HollowayThemeScript.BG_OCEAN.r, HollowayThemeScript.BG_OCEAN.g, HollowayThemeScript.BG_OCEAN.b, 0.96)
+	_bg_rect.color = Color(HollowayThemeScript.BG_OCEAN.r, HollowayThemeScript.BG_OCEAN.g, HollowayThemeScript.BG_OCEAN.b, 0.86)
 	_bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	HollowayThemeScript.apply_liquid_glass(_bg_rect, 1, "backdrop")
 	add_child(_bg_rect)
 	add_child(HollowayThemeScript.create_subtle_grain_overlay())
 
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UIFxScript.configure_mobile_scroll(_scroll, 12)
+	add_child(_scroll)
 
 	_root_margin = MarginContainer.new()
 	_root_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_root_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_root_margin.add_theme_constant_override("margin_left", 22)
-	_root_margin.add_theme_constant_override("margin_right", 22)
+	_root_margin.add_theme_constant_override("margin_left", 24)
+	_root_margin.add_theme_constant_override("margin_right", 24)
 	_root_margin.add_theme_constant_override("margin_top", 20)
 	_root_margin.add_theme_constant_override("margin_bottom", 28)
-	scroll.add_child(_root_margin)
+	_scroll.add_child(_root_margin)
 
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -66,6 +71,13 @@ func _ready() -> void:
 	_root_margin.add_child(_content)
 
 	resized.connect(_update_fill_height)
+
+
+func focus_oil_supply() -> void:
+	_selected_market_resource = "oil"
+	_rebuild_ui()
+	if _scroll != null:
+		_scroll.scroll_vertical = 460
 
 
 func show_feedback(msg: String) -> void:
@@ -104,20 +116,13 @@ func refresh(state: RefCounted, catalog: RefCounted = null, audio_mgr: RefCounte
 	_rebuild_ui()
 
 
+## Previsão fiscal 100% read-only sem clonar GameState.to_dict() (zero pico de memória/GC!)
 func compute_live_forecast() -> Dictionary:
 	if _state_ref == null:
 		return {}
 	var cat: RefCounted = _get_active_catalog()
-
-	var sim_state: RefCounted = GameStateScript.from_dict(_state_ref.to_dict())
-	sim_state.budget["defense"] = int(_draft_budget["defense"])
-	sim_state.budget["industry"] = int(_draft_budget["industry"])
-	sim_state.budget["health"] = int(_draft_budget["health"])
-	sim_state.budget["science"] = int(_draft_budget["science"])
-	sim_state.budget["spending_rate"] = float(_draft_budget["spending_rate"])
-
-	var mults: Dictionary = CabinetSystemScript.compute_multipliers(sim_state, cat)
-	return EconomySystemScript.process_turn(sim_state, cat, mults)
+	var mults: Dictionary = CabinetSystemScript.compute_multipliers(_state_ref, cat)
+	return EconomySystemScript.preview_turn(_state_ref, cat, mults, _draft_budget)
 
 
 func _rebuild_ui() -> void:
@@ -141,7 +146,8 @@ func _rebuild_ui() -> void:
 	var mono_f: Font = HollowayThemeScript.get_font_mono()
 	if _bg_rect != null:
 		var base_c: Color = pal["base"] as Color
-		_bg_rect.color = Color(base_c.r, base_c.g, base_c.b, 0.96)
+		_bg_rect.color = Color(base_c.r, base_c.g, base_c.b, 0.86)
+		HollowayThemeScript.apply_liquid_glass(_bg_rect, era, "backdrop")
 
 	var forecast: Dictionary = compute_live_forecast()
 
@@ -157,32 +163,26 @@ func _rebuild_ui() -> void:
 
 	var title_lbl: Label = Label.new()
 	title_lbl.text = "GESTÃO NACIONAL"
-	title_lbl.add_theme_font_size_override("font_size", 44)
+	title_lbl.add_theme_font_size_override("font_size", 48)
 	title_lbl.add_theme_color_override("font_color", era_accent)
 	if disp_f != null:
 		title_lbl.add_theme_font_override("font", disp_f)
 	title_col.add_child(title_lbl)
 
 	var subtitle_lbl: Label = Label.new()
-	subtitle_lbl.text = "Telemetria econômica, mercado global e orçamento trimestral."
+	subtitle_lbl.text = "Telemetria econômica, mercado global, indústria petrolífera e orçamento."
 	subtitle_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	subtitle_lbl.add_theme_font_size_override("font_size", 26)
+	subtitle_lbl.add_theme_font_size_override("font_size", 28)
 	subtitle_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
 	title_col.add_child(subtitle_lbl)
 
 	var help_btn: Button = Button.new()
 	help_btn.name = "CountryHelpButton"
 	help_btn.text = "?"
-	help_btn.custom_minimum_size = Vector2(100, 100)
-	help_btn.add_theme_font_size_override("font_size", 34)
+	help_btn.custom_minimum_size = Vector2(104, 104)
+	help_btn.add_theme_font_size_override("font_size", 36)
 	UIFxScript.style_tertiary(help_btn, era_accent, 14, 12, 18)
-	var help_tex: Texture2D = _load_icon(ICON_HELP)
-	if help_tex != null:
-		help_btn.text = ""
-		help_btn.icon = help_tex
-		help_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		help_btn.expand_icon = true
-		help_btn.add_theme_color_override("icon_normal_color", era_accent)
+	IconRegistryScript.apply_button_icon(help_btn, "help", era_accent, true, 38)
 	help_btn.pressed.connect(_open_country_help)
 	UIFxScript.bind_button(help_btn, _audio_mgr, "click")
 	hdr_row.add_child(help_btn)
@@ -191,14 +191,14 @@ func _rebuild_ui() -> void:
 		var fb_lbl: Label = Label.new()
 		fb_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		fb_lbl.text = _market_feedback_msg
-		fb_lbl.add_theme_font_size_override("font_size", 25)
+		fb_lbl.add_theme_font_size_override("font_size", 27)
 		fb_lbl.add_theme_color_override("font_color", era_accent)
 		_content.add_child(fb_lbl)
 
 	# 1. Active Advance Warnings Card
 	if not _state_ref.active_warnings.is_empty():
 		var w_card: PanelContainer = PanelContainer.new()
-		w_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 22, warn_col, 18))
+		w_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 24, warn_col, 18))
 		_content.add_child(w_card)
 
 		var wv: VBoxContainer = VBoxContainer.new()
@@ -223,13 +223,13 @@ func _rebuild_ui() -> void:
 			var wt: Label = Label.new()
 			wt.text = str(w.get("title", "Alerta Prévio"))
 			wt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			wt.add_theme_font_size_override("font_size", 29)
+			wt.add_theme_font_size_override("font_size", 30)
 			wt.add_theme_color_override("font_color", pal["text_primary"] as Color)
 			top_w.add_child(wt)
 
 			var clbl: Label = Label.new()
 			clbl.text = "1T · IMINENTE" if urgent else "%d TURNOS" % turns_left
-			clbl.add_theme_font_size_override("font_size", 24)
+			clbl.add_theme_font_size_override("font_size", 26)
 			clbl.add_theme_color_override("font_color", w_col)
 			if mono_f != null:
 				clbl.add_theme_font_override("font", mono_f)
@@ -238,7 +238,7 @@ func _rebuild_ui() -> void:
 			var wm: Label = Label.new()
 			wm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			wm.text = str(w.get("message", ""))
-			wm.add_theme_font_size_override("font_size", 26)
+			wm.add_theme_font_size_override("font_size", 28)
 			wm.add_theme_color_override("font_color", pal["text_secondary"] as Color)
 			wv.add_child(wm)
 
@@ -250,22 +250,22 @@ func _rebuild_ui() -> void:
 
 	var fiscal_card: PanelContainer = PanelContainer.new()
 	fiscal_card.name = "FiscalForecastCard"
-	fiscal_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 22, dng_col if net_tr < 0.0 else Color(0, 0, 0, 0), 18))
+	fiscal_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 24, dng_col if net_tr < 0.0 else Color(0, 0, 0, 0), 18))
 	_content.add_child(fiscal_card)
 
 	var fv: VBoxContainer = VBoxContainer.new()
-	fv.add_theme_constant_override("separation", 8)
+	fv.add_theme_constant_override("separation", 10)
 	fiscal_card.add_child(fv)
 
 	var fh_row: HBoxContainer = HBoxContainer.new()
 	fh_row.add_theme_constant_override("separation", 10)
 	fv.add_child(fh_row)
 
-	var f_icon: Texture2D = _load_icon(ICON_TREASURY)
+	var f_icon: Texture2D = ResourceCacheScript.get_texture(ICON_TREASURY)
 	if f_icon != null:
 		var fir: TextureRect = TextureRect.new()
 		fir.texture = f_icon
-		fir.custom_minimum_size = Vector2(28, 28)
+		fir.custom_minimum_size = Vector2(32, 32)
 		fir.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		fir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		fir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -275,7 +275,7 @@ func _rebuild_ui() -> void:
 	var fh_lbl: Label = Label.new()
 	fh_lbl.text = "BALANÇO FISCAL PREVISTO"
 	fh_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fh_lbl.add_theme_font_size_override("font_size", 28)
+	fh_lbl.add_theme_font_size_override("font_size", 30)
 	fh_lbl.add_theme_color_override("font_color", era_accent)
 	if disp_f != null:
 		fh_lbl.add_theme_font_override("font", disp_f)
@@ -283,7 +283,7 @@ func _rebuild_ui() -> void:
 
 	var net_lbl: Label = Label.new()
 	net_lbl.text = CurrencyFormatterScript.fmt_rate(net_tr, true)
-	net_lbl.add_theme_font_size_override("font_size", 36)
+	net_lbl.add_theme_font_size_override("font_size", 38)
 	net_lbl.add_theme_color_override("font_color", net_col)
 	if mono_f != null:
 		net_lbl.add_theme_font_override("font", mono_f)
@@ -297,16 +297,16 @@ func _rebuild_ui() -> void:
 		CurrencyFormatterScript.fmt_rate(net_tr, true)
 	]
 	eq_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	eq_lbl.add_theme_font_size_override("font_size", 26)
+	eq_lbl.add_theme_font_size_override("font_size", 28)
 	eq_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
 	if mono_f != null:
 		eq_lbl.add_theme_font_override("font", mono_f)
 	fv.add_child(eq_lbl)
 
-	# 3. Strategic Pillars Card + Stockpile Row
+	# 3. Strategic Pillars Card + Symmetrical 4-Column Stockpile Row
 	var pillars_card: PanelContainer = PanelContainer.new()
 	pillars_card.name = "PillarsForecastCard"
-	pillars_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 22, Color(0, 0, 0, 0), 18))
+	pillars_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 24, Color(0, 0, 0, 0), 18))
 	_content.add_child(pillars_card)
 
 	var pv: VBoxContainer = VBoxContainer.new()
@@ -328,13 +328,16 @@ func _rebuild_ui() -> void:
 
 	var stock: Dictionary = n.get("stockpile", {}) as Dictionary
 	var stock_row: HBoxContainer = HBoxContainer.new()
-	stock_row.add_theme_constant_override("separation", 16)
+	stock_row.add_theme_constant_override("separation", 14)
 	pv.add_child(stock_row)
 
-	stock_row.add_child(_build_clean_stock_col(ICON_ORE, float(stock.get("ore", 0.0)), float(forecast.get("ore_delta", 0.0)), "MINÉRIO", era_accent, ok_col, dng_col, mono_f))
-	stock_row.add_child(_build_clean_stock_col(ICON_OIL, float(stock.get("oil", 0.0)), float(forecast.get("oil_delta", 0.0)), "PETRÓLEO", warn_col, ok_col, dng_col, mono_f))
-	stock_row.add_child(_build_clean_stock_col(ICON_FOOD, float(stock.get("food", 0.0)), float(forecast.get("food_delta", 0.0)), "ALIMENTOS", ok_col, ok_col, dng_col, mono_f))
-	stock_row.add_child(_build_clean_stock_col(ICON_SCIENCE, float(n.get("research_points", 0.0)), float(forecast.get("research_points_gain", 0.0)), "P&D ACUM.", sec_accent, ok_col, dng_col, mono_f))
+	stock_row.add_child(_build_clean_stock_col(ICON_ORE, float(stock.get("ore", 0.0)), float(forecast.get("ore_delta", 0.0)), "MIN", era_accent, ok_col, dng_col, mono_f))
+	stock_row.add_child(_build_clean_stock_col(ICON_OIL, float(stock.get("oil", 0.0)), float(forecast.get("oil_delta", 0.0)), "PET", warn_col, ok_col, dng_col, mono_f))
+	stock_row.add_child(_build_clean_stock_col(ICON_FOOD, float(stock.get("food", 0.0)), float(forecast.get("food_delta", 0.0)), "ALI", ok_col, ok_col, dng_col, mono_f))
+	stock_row.add_child(_build_clean_stock_col(ICON_SCIENCE, float(n.get("research_points", 0.0)), float(forecast.get("research_points_gain", 0.0)), "P&D", sec_accent, ok_col, dng_col, mono_f))
+
+	# 3A. National Oil & Synthetic Fuel Industry Self-Sufficiency Card!
+	_build_oil_industry_card(era, pal, disp_f, mono_f, float(stock.get("oil", 0.0)), float(forecast.get("oil_delta", 0.0)))
 
 	# 3B. Global Resource Market Card (Exporters + Blocked Enemies in Red!)
 	_build_global_market_card(cat, era, pal, disp_f, mono_f)
@@ -346,35 +349,40 @@ func _rebuild_ui() -> void:
 	# Campaign Promises Card
 	if not _state_ref.campaign_promises.is_empty():
 		var p_card: PanelContainer = PanelContainer.new()
-		p_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 22, sec_accent, 18))
+		p_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 24, sec_accent, 18))
 		_content.add_child(p_card)
 
 		var pr_box: VBoxContainer = VBoxContainer.new()
-		pr_box.add_theme_constant_override("separation", 8)
+		pr_box.add_theme_constant_override("separation", 10)
 		p_card.add_child(pr_box)
 		pr_box.add_child(TacticalDividerScript.new().setup("COMPROMISSOS DE CAMPANHA (ATÉ T4)", era, sec_accent))
 
 		for prom_var: Variant in _state_ref.campaign_promises:
 			var prom: Dictionary = prom_var as Dictionary
 			var st: String = str(prom.get("status", "active"))
-			var tag: String = "⏳ EM CURSO"
+			var tag: String = "EM CURSO"
+			var p_icon: String = "clock"
 			var col: Color = pal["text_secondary"] as Color
 			if st == "fulfilled":
-				tag = "✓ CUMPRIDA (+8% Aprov., +$ 20M)"
+				tag = "CUMPRIDA (+8% Aprov., +$ 20M)"
+				p_icon = "check"
 				col = ok_col
 			elif st == "broken":
-				tag = "✕ QUEBRADA (-10% Aprov.)"
+				tag = "QUEBRADA (-10% Aprov.)"
+				p_icon = "close"
 				col = dng_col
-			var pl: Label = Label.new()
-			pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			pl.text = "• %s — %s" % [str(prom.get("title", "")), tag]
-			pl.add_theme_font_size_override("font_size", 26)
-			pl.add_theme_color_override("font_color", col)
-			pr_box.add_child(pl)
+			pr_box.add_child(IconRegistryScript.make_icon_label_row(
+				p_icon,
+				"%s — %s" % [str(prom.get("title", "")), tag],
+				col,
+				col,
+				28,
+				24
+			))
 
-	# 4. Budget Allocation Card
+	# 4. Budget Allocation Card (Borderless Symmetrical Controls)
 	var budget_card: PanelContainer = PanelContainer.new()
-	budget_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 22, Color(0, 0, 0, 0), 18))
+	budget_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 24, Color(0, 0, 0, 0), 18))
 	_content.add_child(budget_card)
 
 	var bv: VBoxContainer = VBoxContainer.new()
@@ -411,26 +419,25 @@ func _rebuild_ui() -> void:
 		var slbl: Label = Label.new()
 		slbl.text = str(s["label"])
 		slbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slbl.add_theme_font_size_override("font_size", 28)
+		slbl.add_theme_font_size_override("font_size", 30)
 		slbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
 		top_r.add_child(slbl)
 
 		var plbl: Label = Label.new()
 		plbl.text = "%d%%" % pct
-		plbl.add_theme_font_size_override("font_size", 31)
+		plbl.add_theme_font_size_override("font_size", 33)
 		plbl.add_theme_color_override("font_color", rail_col)
 		if mono_f != null:
 			plbl.add_theme_font_override("font", mono_f)
 		top_r.add_child(plbl)
 
-		var s_bar: Control = GradientProgressBarScript.new().setup(float(pct), 70.0, str(s["preset"]), -1.0, 20.0)
+		var s_bar: Control = GradientProgressBarScript.new().setup(float(pct), 70.0, str(s["preset"]), -1.0, 22.0)
 		meter_col.add_child(s_bar)
 
 		var stepper_shell: PanelContainer = PanelContainer.new()
 		var step_sb: StyleBoxFlat = StyleBoxFlat.new()
-		step_sb.bg_color = pal["elevated"] as Color
-		step_sb.border_color = Color(rail_col.r, rail_col.g, rail_col.b, 0.35)
-		step_sb.set_border_width_all(1)
+		step_sb.bg_color = (pal["elevated"] as Color).lerp(rail_col, 0.12)
+		step_sb.set_border_width_all(0)
 		step_sb.set_corner_radius_all(16)
 		step_sb.content_margin_left = 4
 		step_sb.content_margin_right = 4
@@ -446,8 +453,8 @@ func _rebuild_ui() -> void:
 		var minus_btn: Button = Button.new()
 		minus_btn.text = "−"
 		minus_btn.tooltip_text = "-5%"
-		minus_btn.custom_minimum_size = Vector2(96, 116)
-		minus_btn.add_theme_font_size_override("font_size", 36)
+		minus_btn.custom_minimum_size = Vector2(96, 118)
+		minus_btn.add_theme_font_size_override("font_size", 38)
 		UIFxScript.style_tertiary(minus_btn, pal["text_primary"] as Color, 0, 0, 12)
 		minus_btn.pressed.connect(func() -> void: _adjust_sector(key, -5))
 		UIFxScript.bind_button(minus_btn, _audio_mgr, "click")
@@ -456,14 +463,14 @@ func _rebuild_ui() -> void:
 		var mid_sep: ColorRect = ColorRect.new()
 		mid_sep.custom_minimum_size = Vector2(1, 56)
 		mid_sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		mid_sep.color = Color(1.0, 1.0, 1.0, 0.14)
+		mid_sep.color = Color(1.0, 1.0, 1.0, 0.12)
 		step_hbox.add_child(mid_sep)
 
 		var plus_btn: Button = Button.new()
 		plus_btn.text = "+"
 		plus_btn.tooltip_text = "+5%"
-		plus_btn.custom_minimum_size = Vector2(96, 116)
-		plus_btn.add_theme_font_size_override("font_size", 36)
+		plus_btn.custom_minimum_size = Vector2(96, 118)
+		plus_btn.add_theme_font_size_override("font_size", 38)
 		UIFxScript.style_tertiary(plus_btn, rail_col, 0, 0, 12)
 		plus_btn.pressed.connect(func() -> void: _adjust_sector(key, 5))
 		UIFxScript.bind_button(plus_btn, _audio_mgr, "click")
@@ -474,8 +481,7 @@ func _rebuild_ui() -> void:
 	var switch_housing: PanelContainer = PanelContainer.new()
 	var sw_sb: StyleBoxFlat = StyleBoxFlat.new()
 	sw_sb.bg_color = pal["base"] as Color
-	sw_sb.border_color = Color(1.0, 1.0, 1.0, 0.10)
-	sw_sb.set_border_width_all(1)
+	sw_sb.set_border_width_all(0)
 	sw_sb.set_corner_radius_all(16)
 	sw_sb.content_margin_left = 6
 	sw_sb.content_margin_right = 6
@@ -501,8 +507,8 @@ func _rebuild_ui() -> void:
 		var rb: Button = Button.new()
 		rb.text = str(r["label"])
 		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rb.custom_minimum_size = Vector2(0, 118)
-		rb.add_theme_font_size_override("font_size", 25)
+		rb.custom_minimum_size = Vector2(0, 120)
+		rb.add_theme_font_size_override("font_size", 27)
 		if disp_f != null:
 			rb.add_theme_font_override("font", disp_f)
 		if is_sel:
@@ -519,6 +525,85 @@ func _rebuild_ui() -> void:
 	_update_fill_height()
 
 
+func _build_oil_industry_card(era: int, pal: Dictionary, disp_f: Font, mono_f: Font, cur_oil: float, oil_delta: float) -> void:
+	var warn_col: Color = pal["warn"] as Color
+	var ok_col: Color = pal["ok"] as Color
+	var dng_col: Color = pal["danger"] as Color
+	var oil_critical: bool = (cur_oil < 10.0 or oil_delta < -0.5)
+	var cur_lvl: int = clampi(int(_state_ref.oil_industry_level), 0, 3)
+	var cur_bonus: float = EconomySystemScript.get_oil_industry_bonus(cur_lvl)
+	var next_tier: Dictionary = EconomySystemScript.get_next_oil_industry_tier(_state_ref)
+
+	var o_card: PanelContainer = PanelContainer.new()
+	o_card.name = "OilIndustryCard"
+	o_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 24, dng_col if oil_critical else warn_col, 18))
+	_content.add_child(o_card)
+
+	var ov: VBoxContainer = VBoxContainer.new()
+	ov.add_theme_constant_override("separation", 12)
+	o_card.add_child(ov)
+
+	ov.add_child(TacticalDividerScript.new().setup("INDÚSTRIA PETROLÍFERA NACIONAL · NÍVEL %d/3" % cur_lvl, era, dng_col if oil_critical else warn_col))
+
+	var alert_prefix: String = "ALERTA DE COMBUSTÍVEL: Estoque crítico (%.0f) — expanda refinarias próprias ou compre no Mercado Global!\n" % cur_oil if oil_critical else ""
+	ov.add_child(IconRegistryScript.make_icon_label_row(
+		"warning" if oil_critical else "refinery",
+		"%sProdução estatal própria ativa: +%d Petróleo/turno permanente (Nível %d de 3)." % [
+			alert_prefix,
+			int(roundf(cur_bonus)),
+			cur_lvl
+		],
+		dng_col if oil_critical else warn_col,
+		dng_col if oil_critical else (pal["text_primary"] as Color),
+		27,
+		24
+	))
+
+	if next_tier.is_empty():
+		ov.add_child(IconRegistryScript.make_icon_label_row(
+			"check",
+			"Autossuficiência Energética Plena alcançada (+10 Petróleo/T permanentes + combustíveis sintéticos).",
+			ok_col,
+			ok_col,
+			27,
+			24
+		))
+	else:
+		var desc_lbl: Label = Label.new()
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var req_rd_val: float = float(next_tier.get("req_rd", 0.0))
+		var rd_req_txt: String = (" · %.0f P&D" % req_rd_val) if req_rd_val > 0.0 else ""
+		desc_lbl.text = "Próxima etapa: %s — %s\nRequisitos: %s · Indústria ≥ %.0f%s → Eleva para +%d Petróleo/T." % [
+			str(next_tier.get("name", "")),
+			str(next_tier.get("description", "")),
+			CurrencyFormatterScript.fmt(float(next_tier.get("cost_treasury", 35.0))),
+			float(next_tier.get("req_industry", 30.0)),
+			rd_req_txt,
+			int(roundf(float(next_tier.get("oil_bonus_total", 3.0))))
+		]
+		desc_lbl.add_theme_font_size_override("font_size", 26)
+		desc_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+		if mono_f != null:
+			desc_lbl.add_theme_font_override("font", mono_f)
+		ov.add_child(desc_lbl)
+
+		var up_btn: Button = Button.new()
+		up_btn.name = "UpgradeOilIndustryButton"
+		up_btn.text = "INVESTIR NA INDÚSTRIA PETROLÍFERA (NÍVEL %d/3) · %s" % [
+			int(next_tier.get("level", cur_lvl + 1)),
+			CurrencyFormatterScript.fmt(float(next_tier.get("cost_treasury", 35.0)))
+		]
+		up_btn.custom_minimum_size = Vector2(0, 120)
+		up_btn.add_theme_font_size_override("font_size", 27)
+		if disp_f != null:
+			up_btn.add_theme_font_override("font", disp_f)
+		UIFxScript.style_primary(up_btn, era, warn_col, true, 20, 14, 16)
+		IconRegistryScript.apply_button_icon(up_btn, "refinery", Color("#0D1014"))
+		up_btn.pressed.connect(func() -> void: oil_industry_upgrade_requested.emit())
+		UIFxScript.bind_button(up_btn, _audio_mgr, "turn_advance")
+		ov.add_child(up_btn)
+
+
 func _build_global_market_card(cat: RefCounted, era: int, pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
 	var era_accent: Color = pal["accent"] as Color
 	var ok_col: Color = pal["ok"] as Color
@@ -526,17 +611,17 @@ func _build_global_market_card(cat: RefCounted, era: int, pal: Dictionary, disp_
 
 	var m_card: PanelContainer = PanelContainer.new()
 	m_card.name = "GlobalMarketCard"
-	m_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 22, Color(0, 0, 0, 0), 18))
+	m_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 24, Color(0, 0, 0, 0), 18))
 	_content.add_child(m_card)
 
 	var mv: VBoxContainer = VBoxContainer.new()
-	mv.add_theme_constant_override("separation", 12)
+	mv.add_theme_constant_override("separation", 14)
 	m_card.add_child(mv)
 
 	mv.add_child(TacticalDividerScript.new().setup("MERCADO GLOBAL DE RECURSOS (LOTE +12)", era, era_accent))
 
 	var res_tabs: HBoxContainer = HBoxContainer.new()
-	res_tabs.add_theme_constant_override("separation", 8)
+	res_tabs.add_theme_constant_override("separation", 10)
 	mv.add_child(res_tabs)
 
 	for rk_meta_var: Variant in [
@@ -550,8 +635,8 @@ func _build_global_market_card(cat: RefCounted, era: int, pal: Dictionary, disp_
 		r_btn.name = "MarketTab_%s" % r_key
 		r_btn.text = str(rm["label"])
 		r_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r_btn.custom_minimum_size = Vector2(0, 92)
-		r_btn.add_theme_font_size_override("font_size", 25)
+		r_btn.custom_minimum_size = Vector2(0, 96)
+		r_btn.add_theme_font_size_override("font_size", 27)
 		if disp_f != null:
 			r_btn.add_theme_font_override("font", disp_f)
 		if r_key == _selected_market_resource:
@@ -580,18 +665,18 @@ func _build_global_market_card(cat: RefCounted, era: int, pal: Dictionary, disp_
 
 		var left_col: VBoxContainer = VBoxContainer.new()
 		left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		left_col.add_theme_constant_override("separation", 2)
+		left_col.add_theme_constant_override("separation", 4)
 		row.add_child(left_col)
 
 		var cname_lbl: Label = Label.new()
 		cname_lbl.text = "%s (Prod. +%.0f)" % [str(off.get("country_name", "")), float(off.get("base_output", 0.0))]
-		cname_lbl.add_theme_font_size_override("font_size", 26)
+		cname_lbl.add_theme_font_size_override("font_size", 28)
 		cname_lbl.add_theme_color_override("font_color", dng_col if blocked else (pal["text_primary"] as Color))
 		left_col.add_child(cname_lbl)
 
 		var tier_lbl: Label = Label.new()
 		tier_lbl.text = str(off.get("tier_label", ""))
-		tier_lbl.add_theme_font_size_override("font_size", 22)
+		tier_lbl.add_theme_font_size_override("font_size", 25)
 		var tier_col: Color = dng_col if blocked else (ok_col if price < 20.0 else (pal["text_secondary"] as Color))
 		tier_lbl.add_theme_color_override("font_color", tier_col)
 		if mono_f != null:
@@ -600,19 +685,21 @@ func _build_global_market_card(cat: RefCounted, era: int, pal: Dictionary, disp_
 
 		var buy_btn: Button = Button.new()
 		buy_btn.name = "BuyMarket_%s_%s" % [cid, _selected_market_resource]
-		buy_btn.custom_minimum_size = Vector2(268, 94)
-		buy_btn.add_theme_font_size_override("font_size", 23)
+		buy_btn.custom_minimum_size = Vector2(280, 96)
+		buy_btn.add_theme_font_size_override("font_size", 26)
 		if disp_f != null:
 			buy_btn.add_theme_font_override("font", disp_f)
 
 		if blocked:
-			buy_btn.text = "✕ BLOQUEADO"
+			buy_btn.text = "BLOQUEADO"
 			buy_btn.disabled = true
 			UIFxScript.style_secondary(buy_btn, era, dng_col, dng_col, 14, 10, 14)
+			IconRegistryScript.apply_button_icon(buy_btn, "close", dng_col)
 		elif bought:
-			buy_btn.text = "✓ ADQUIRIDO"
+			buy_btn.text = "ADQUIRIDO"
 			buy_btn.disabled = true
 			UIFxScript.style_secondary(buy_btn, era, ok_col, ok_col, 14, 10, 14)
+			IconRegistryScript.apply_button_icon(buy_btn, "check", ok_col)
 		else:
 			buy_btn.text = "COMPRAR · %s" % CurrencyFormatterScript.fmt(price)
 			UIFxScript.style_secondary(buy_btn, era, era_accent, pal["text_primary"] as Color, 14, 10, 14)
@@ -630,7 +717,7 @@ func _build_occupied_territories_card(cat: RefCounted, era: int, pal: Dictionary
 
 	var occ_card: PanelContainer = PanelContainer.new()
 	occ_card.name = "OccupiedTerritoriesCard"
-	occ_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 22, warn_col, 18))
+	occ_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 24, warn_col, 18))
 	_content.add_child(occ_card)
 
 	var ov: VBoxContainer = VBoxContainer.new()
@@ -652,21 +739,21 @@ func _build_occupied_territories_card(cat: RefCounted, era: int, pal: Dictionary
 			float(trib.get("food", 0.0)),
 			CurrencyFormatterScript.fmt_rate(float(trib.get("treasury", 5.0)), false)
 		]
-		lbl.add_theme_font_size_override("font_size", 25)
+		lbl.add_theme_font_size_override("font_size", 27)
 		lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
 		if mono_f != null:
 			lbl.add_theme_font_override("font", mono_f)
 		ov.add_child(lbl)
 
 		var d_row: HBoxContainer = HBoxContainer.new()
-		d_row.add_theme_constant_override("separation", 10)
+		d_row.add_theme_constant_override("separation", 12)
 		ov.add_child(d_row)
 
 		var coop_btn: Button = Button.new()
 		coop_btn.text = "COOPERATIVA (30%)"
 		coop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		coop_btn.custom_minimum_size = Vector2(0, 92)
-		coop_btn.add_theme_font_size_override("font_size", 23)
+		coop_btn.custom_minimum_size = Vector2(0, 96)
+		coop_btn.add_theme_font_size_override("font_size", 26)
 		if disp_f != null:
 			coop_btn.add_theme_font_override("font", disp_f)
 		if doc == "cooperative":
@@ -680,8 +767,8 @@ func _build_occupied_territories_card(cat: RefCounted, era: int, pal: Dictionary
 		var ext_btn: Button = Button.new()
 		ext_btn.text = "EXTRAÇÃO MILITAR (70%)"
 		ext_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ext_btn.custom_minimum_size = Vector2(0, 92)
-		ext_btn.add_theme_font_size_override("font_size", 23)
+		ext_btn.custom_minimum_size = Vector2(0, 96)
+		ext_btn.add_theme_font_size_override("font_size", 26)
 		if disp_f != null:
 			ext_btn.add_theme_font_override("font", disp_f)
 		if doc == "extractive":
@@ -691,6 +778,8 @@ func _build_occupied_territories_card(cat: RefCounted, era: int, pal: Dictionary
 		ext_btn.pressed.connect(func() -> void: occupation_doctrine_changed.emit(occ_id, "extractive"))
 		UIFxScript.bind_button(ext_btn, _audio_mgr, "click")
 		d_row.add_child(ext_btn)
+
+	UIFxScript.enable_touch_scroll_passthrough(_root_margin)
 
 
 func _add_pillar_gradient(
@@ -714,14 +803,14 @@ func _add_pillar_gradient(
 	var lbl: Label = Label.new()
 	lbl.text = label_text
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl.add_theme_font_size_override("font_size", 28)
+	lbl.add_theme_font_size_override("font_size", 30)
 	lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
 	row.add_child(lbl)
 
 	var low: bool = (val < warn_threshold)
 	var val_lbl: Label = Label.new()
 	val_lbl.text = "%.1f" % val
-	val_lbl.add_theme_font_size_override("font_size", 30)
+	val_lbl.add_theme_font_size_override("font_size", 32)
 	val_lbl.add_theme_color_override("font_color", (pal["danger"] if low else pal["text_primary"]) as Color)
 	if mono_f != null:
 		val_lbl.add_theme_font_override("font", mono_f)
@@ -735,16 +824,16 @@ func _add_pillar_gradient(
 
 	var dlbl: Label = Label.new()
 	dlbl.text = "%+.1f/T" % delta_per_turn
-	dlbl.custom_minimum_size = Vector2(108, 0)
+	dlbl.custom_minimum_size = Vector2(118, 0)
 	dlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	dlbl.add_theme_font_size_override("font_size", 25)
+	dlbl.add_theme_font_size_override("font_size", 27)
 	dlbl.add_theme_color_override("font_color", d_col)
 	if mono_f != null:
 		dlbl.add_theme_font_override("font", mono_f)
 	row.add_child(dlbl)
 
 	var eff_preset: String = "coral" if low else preset
-	var gbar: Control = GradientProgressBarScript.new().setup(val, 100.0, eff_preset, warn_threshold / 100.0, 20.0)
+	var gbar: Control = GradientProgressBarScript.new().setup(val, 100.0, eff_preset, warn_threshold / 100.0, 22.0)
 	box.add_child(gbar)
 
 
@@ -766,11 +855,11 @@ func _build_clean_stock_col(
 	top.add_theme_constant_override("separation", 6)
 	tv.add_child(top)
 
-	var tex: Texture2D = _load_icon(icon_path)
+	var tex: Texture2D = ResourceCacheScript.get_texture(icon_path)
 	if tex != null:
 		var ir: TextureRect = TextureRect.new()
 		ir.texture = tex
-		ir.custom_minimum_size = Vector2(24, 24)
+		ir.custom_minimum_size = Vector2(28, 28)
 		ir.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -779,7 +868,7 @@ func _build_clean_stock_col(
 
 	var num_lbl: Label = Label.new()
 	num_lbl.text = "%.0f" % current_val
-	num_lbl.add_theme_font_size_override("font_size", 34)
+	num_lbl.add_theme_font_size_override("font_size", 36)
 	num_lbl.add_theme_color_override("font_color", HollowayThemeScript.TEXT_PRIMARY)
 	if mono_f != null:
 		num_lbl.add_theme_font_override("font", mono_f)
@@ -787,8 +876,7 @@ func _build_clean_stock_col(
 
 	var sub: Label = Label.new()
 	sub.text = "%s %+.1f" % [short_label, delta_val]
-	sub.clip_text = true
-	sub.add_theme_font_size_override("font_size", 22)
+	sub.add_theme_font_size_override("font_size", 25)
 	sub.add_theme_color_override("font_color", ok_col if delta_val >= 0.0 else dng_col)
 	if mono_f != null:
 		sub.add_theme_font_override("font", mono_f)
@@ -839,14 +927,8 @@ func _commit_budget() -> void:
 func _open_country_help() -> void:
 	help_requested.emit("COMO FUNCIONA A GESTÃO NACIONAL", [
 		{
-			"title": "Previsão ao Vivo, Mercado Global & Ocupação",
+			"title": "Previsão ao Vivo, Mercado Global & Indústria Petrolífera",
 			"color": HollowayThemeScript.STATUS_OK,
-			"body": "Importe lotes no Mercado Global (aliados têm desconto; inimigos em guerra/embargo ficam bloqueados em vermelho) e ajuste a doutrina de territórios ocupados."
+			"body": "Expanda sua Indústria Petrolífera Nacional (até +10 Petróleo/T permanentes), importe lotes no Mercado Global e ajuste a doutrina de territórios ocupados."
 		}
 	])
-
-
-static func _load_icon(path: String) -> Texture2D:
-	if ResourceLoader.exists(path):
-		return load(path) as Texture2D
-	return null

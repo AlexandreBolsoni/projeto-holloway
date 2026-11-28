@@ -46,11 +46,21 @@ static func run(t: RefCounted) -> void:
 			t.assert_true(int(m.get("loyalty", 0)) >= 1 and int(m.get("loyalty", 0)) <= 100, "Lealdade entre 1 e 100")
 			t.assert_false(str(m.get("doctrine", "")).is_empty(), "Doutrina definida")
 
-	# 16 tank parts (4 per slot)
-	t.assert_eq(catalog.tank_parts.size(), 16, "Catálogo deve conter exatamente 16 peças de tanques")
+	# 144 modular vehicle parts across 3 Eras (48 Tanks, 48 Aircraft, 48 Ships — 4 per slot per Era)
+	t.assert_eq(catalog.tank_parts.size(), 16, "Catálogo deve conter exatamente 16 peças base de tanques (Era 1)")
+	t.assert_eq(catalog.advanced_tank_parts.size(), 32, "Catálogo deve conter exatamente 32 peças avançadas de tanques (Eras 2-3)")
+	t.assert_eq(catalog.aircraft_parts.size(), 48, "Catálogo deve conter exatamente 48 peças de aviões (Eras 1-3)")
+	t.assert_eq(catalog.ship_parts.size(), 48, "Catálogo deve conter exatamente 48 peças de navios (Eras 1-3)")
+	t.assert_eq(catalog.all_parts.size(), 144, "Catálogo deve conter exatamente 144 peças modulares no total")
 	for slot: String in ["chassis", "engine", "armor", "armament"]:
 		var parts: Array = catalog.get_parts_by_slot(slot, "tank")
-		t.assert_eq(parts.size(), 4, "Slot '%s' deve ter 4 peças" % slot)
+		t.assert_eq(parts.size(), 4, "Slot base de tanque '%s' deve ter 4 peças na Era 1" % slot)
+		var all_e3_tank: Array = catalog.get_parts_by_slot_for_era(slot, "tank", 3)
+		t.assert_eq(all_e3_tank.size(), 12, "Slot de tanque '%s' deve ter 12 peças acumuladas até a Era 3" % slot)
+	for slot_a: String in ["airframe", "engine", "avionics", "payload"]:
+		t.assert_eq(catalog.get_parts_by_slot_for_era(slot_a, "aircraft", 3).size(), 12, "Slot de avião '%s' deve ter 12 peças até a Era 3" % slot_a)
+	for slot_s: String in ["hull", "propulsion", "armor", "weapons"]:
+		t.assert_eq(catalog.get_parts_by_slot_for_era(slot_s, "ship", 3).size(), 12, "Slot de navio '%s' deve ter 12 peças até a Era 3" % slot_s)
 
 	# 12 crises, severe crises require 2-turn advance warning
 	t.assert_eq(catalog.crises.size(), 12, "Catálogo deve conter exatamente 12 crises/eventos")

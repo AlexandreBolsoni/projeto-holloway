@@ -13,7 +13,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Dica prática: nações costeiras projetam frotas navais pelo oceano, enquanto Suíça e Bolívia não têm mar e dependem de indústria, diplomacia ou acordos secretos. Recomendo iniciar pelo Prólogo de 14 Dias para calibrar seu orçamento e ganhar bônus na posse."
+    "text": "Escala financeira: $ mil indica milhares, $ M indica milhões e $ B indica bilhões no Tesouro Nacional. Nações costeiras operam frotas navais; Suíça e Bolívia focam em indústria, aviação e acordos secretos. Países com pouco petróleo (como Japão e Alemanha) podem importar no Mercado Global ou construir a própria Indústria Petrolífera Nacional na aba País."
   },
   {
     "id": "adv_candidacy_01",
@@ -45,7 +45,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Este é o Mapa Estratégico Global de 1938. Toque em qualquer nação para enviar Missões Diplomáticas de múltiplas rodadas, firmar Acordos Secretos com neutros ou declarar guerra."
+    "text": "Este é o Mapa Estratégico Global de 1938. Arraste livremente em qualquer direção e toque em qualquer país para enviar Missões Diplomáticas, Espionar (Era II+), firmar Acordos Secretos ou Declarar Guerra. Toque na barra de recursos no topo ou em 'GUIA & SIGLAS' para ver cada indicador."
   },
   {
     "id": "adv_map_02",
@@ -53,7 +53,7 @@
     "tier": "intro",
     "order": 2,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Atenção ao botão 'Recrutar +1 Divisão · $ 20M': ele forma imediatamente +1 divisão terrestre na reserva para defender suas fronteiras, reforçar aliados em troca de materiais ou lutar nas frentes ativas. Custa $ 20M no Caixa e consome manutenção trimestral."
+    "text": "Atenção ao botão 'Recrutar +1 Divisão · $ 20M': ele forma imediatamente +1 divisão terrestre na reserva. Em uma guerra ativa, use [+1] ou [MÁX] e toque em 'ENVIAR OFENSIVA' para lançar tropas ao combate semana a semana no relógio (Play/Pausa + 1x/5x/10x)!"
   },
   {
     "id": "adv_map_detail",
@@ -61,7 +61,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Realpolitik em detalhes: ao enviar uma Missão Diplomática, nosso avião cumprirá de 2 a 4 rodadas completas de ida, reunião e volta antes do veredito. Se um país neutro recusar aliança aberta por medo da guerra, proponha um Acordo Secreto por baixo dos panos para receber recursos baratos — ou invada, ciente do risco de intervenção de blocos rivais!"
+    "text": "Siglas e Ações do Mapa — MIN (Minério para fábricas e divisões), PET (Petróleo que move blindados, navios, aviões e ofensivas; se zerar, eficiência cai -35%!), ALI (Alimentos), P&D (Pontos de Pesquisa para novas peças na Oficina), CORRIDA (Corrida Armamentista 0–100 na Era II) e CIBER (Defesa Cibernética 0–100 na Era III). Espionagem custa $ 16M e rouba +14 P&D (+6 Espionagem, +2.5 Tensão, -8 relação). Declarar Guerra abre Frente Ativa: conquistar o país libera saques e escolha entre Ocupação Cooperativa (30%) ou Extrativa (70%)."
   },
   {
     "id": "adv_cabinet_01",
@@ -85,7 +85,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Na Gestão Nacional você distribui o Orçamento (soma 100%) acompanhando em tempo real o Saldo Previsto (Receita − Manutenção) e os selos +/T de evolução de cada pilar antes de encerrar o trimestre."
+    "text": "Na Gestão Nacional você equilibra o Orçamento (soma 100%), compra lotes emergenciais no Mercado Global e pode investir no Programa Nacional de Indústria Petrolífera para conquistar autossuficiência de combustível!"
   },
   {
     "id": "adv_country_detail",
@@ -93,7 +93,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Equilíbrio macroeconômico: sua Receita cresce com Indústria e Aprovação Popular. Se algum indicador cair para zona crítica, o Diretor de Crises sempre avisa com 2 turnos de antecedência — basta elevar a fatia daquela pasta ou usar Postura de Emergência (1.20x) temporariamente para desarmar a crise e ganhar +2% de Aprovação."
+    "text": "Combustível & Macroeconomia: faltou Petróleo (PET)? Você tem 3 caminhos — (1) comprar lotes imediatos (+12 PET) de aliados ou neutros no Mercado Global, (2) firmar Acordo Secreto com nação petrolífera no Mapa ou (3) expandir a Indústria Petrolífera Nacional aqui em País (3 níveis: +3, +6 e +10 PET/turno permanentes via refinarias e combustível sintético!). Valores: $ mil = milhares, $ M = milhões, $ B = bilhões."
   },
   {
     "id": "adv_workshop_01",
@@ -101,7 +101,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Bem-vindo à Oficina Modular! Gire o protótipo no Hangar 3D com o dedo e combine peças respeitando Peso × Motor e Recuo × Chassi para liberar novos Tanques, Aviões e Navios."
+    "text": "Bem-vindo à Oficina Modular! Gire o protótipo no Hangar 3D com o dedo, pesquise tecnologias usando seus Pontos de P&D e combine peças respeitando Peso × Motor e Recuo × Chassi para criar Tanques, Aviões e Navios."
   },
   {
     "id": "adv_workshop_detail",
@@ -109,6 +109,22 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Segredo de engenharia: nunca ignore o parecer matemático dos engenheiros. Peso acima da potência do motor derruba a velocidade; recuo acima do limite do chassi bloqueia o projeto; e complexidade acima do seu nível de Pesquisa gera risco real de pane mecânica nas frentes de batalha. Projetos antigos sofrem depreciação ao mudar de Era."
+    "text": "Tecnologia e Engenharia: gastar P&D para pesquisar novas peças libera motores, blindagens e mísseis mais fortes da Era atual, aumentando o poder das suas frentes e substituindo modelos obsoletos (armas de eras antigas operam a 78% ou 55%). Se a Complexidade superar sua Pesquisa, surge risco real de pane mecânica em combate."
+  },
+  {
+    "id": "adv_era2_workshop_unlock",
+    "screen_id": "era2_workshop_unlock",
+    "tier": "intro",
+    "order": 1,
+    "speaker": "Diretor de P&D Militar",
+    "text": "Comandante, entramos na Era II (Guerra Fria)! Nosso setor de pesquisa liberou 48 novas tecnologias na Oficina — novos chassis MBT, turbinas a jato, aviônica Doppler, cascos lança-mísseis e propulsão nuclear! Use a paginação (4 por página) na Oficina para explorar cada slot e considere aposentar ou exportar veículos defasados da Era I."
+  },
+  {
+    "id": "adv_era3_workshop_unlock",
+    "screen_id": "era3_workshop_unlock",
+    "tier": "intro",
+    "order": 1,
+    "speaker": "Diretor de P&D Militar",
+    "text": "Comandante, a Era III (Guerra Tecnológica) começou! Mais 48 módulos de vanguarda foram disponibilizados na Oficina: blindados autônomos em rede, drones furtivos AESA, turbofans vetoriais, mísseis hipersônicos, trimarãs Aegis e canhões eletromagnéticos. Arquive protótipos antigos, atualize sua linha de produção automatizada e modernize suas forças!"
   }
 ]

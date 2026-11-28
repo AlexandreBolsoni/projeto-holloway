@@ -15,17 +15,17 @@ const TRIGGER_PROBABILITY: float = 0.36
 static func get_family_badge_pt(family: String) -> String:
 	match family:
 		"opportunity":
-			return "★ OPORTUNIDADE NACIONAL"
+			return "OPORTUNIDADE NACIONAL"
 		"unexpected":
-			return "⚡ IMPREVISTO OPERACIONAL"
+			return "IMPREVISTO OPERACIONAL"
 		"politics":
-			return "🏛 POLÍTICA INTERNA & LORE"
+			return "POLÍTICA INTERNA & LORE"
 		"era_milestone":
-			return "🌐 MARCO HISTÓRICO DA ERA"
+			return "MARCO HISTÓRICO DA ERA"
 		"diplomatic_dilemma":
-			return "🕊 DILEMA DIPLOMÁTICO"
+			return "DILEMA DIPLOMÁTICO"
 		_:
-			return "📋 EVENTO DE ESTADO"
+			return "EVENTO DE ESTADO"
 
 
 static func try_trigger_organic_event(
@@ -171,7 +171,7 @@ static func process_matured_loans(state: RefCounted) -> Array[String]:
 			stock["ore"] = roundf((float(stock.get("ore", 0.0)) + ore_amt) * 10.0) / 10.0
 			stock["oil"] = roundf((float(stock.get("oil", 0.0)) + oil_amt) * 10.0) / 10.0
 			state.nation["stockpile"] = stock
-			notes.append("💰 Empréstimo de Guerra quitado pelo aliado: +%s, +%.0f Minério e +%.0f Petróleo!" % [
+			notes.append("Empréstimo de Guerra quitado pelo aliado: +%s, +%.0f Minério e +%.0f Petróleo!" % [
 				CurrencyFormatterScript.fmt(tr_amt),
 				ore_amt,
 				oil_amt

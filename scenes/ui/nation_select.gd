@@ -9,6 +9,7 @@ signal back_to_title_requested()
 signal help_requested(title: String, items: Array)
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
 const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
@@ -131,12 +132,13 @@ func _ready() -> void:
 	hdr_row.add_child(_help_btn)
 
 	_continue_btn = Button.new()
-	_continue_btn.text = "▶ RETOMAR CAMPANHA SALVA (AUTOSAVE)"
+	_continue_btn.text = "RETOMAR CAMPANHA SALVA (AUTOSAVE)"
 	_continue_btn.custom_minimum_size = Vector2(0, 114)
 	_continue_btn.add_theme_font_size_override("font_size", 27)
 	if disp_f != null:
 		_continue_btn.add_theme_font_override("font", disp_f)
 	UIFxScript.style_secondary(_continue_btn, 1, pal["accent"] as Color)
+	IconRegistryScript.apply_button_icon(_continue_btn, "play", pal["accent"] as Color)
 	_continue_btn.visible = false
 	_continue_btn.pressed.connect(func() -> void: continue_save_requested.emit())
 	root_vbox.add_child(_continue_btn)
@@ -183,8 +185,8 @@ func _ready() -> void:
 	setup_vbox.add_child(time_row)
 
 	for t_meta_var: Variant in [
-		{"id": "historical", "label": "📜 1938 HISTÓRICO"},
-		{"id": "divergent", "label": "⚡ LINHA DIVERGENTE"}
+		{"id": "historical", "label": "1938 HISTÓRICO", "icon": "scroll"},
+		{"id": "divergent", "label": "LINHA DIVERGENTE", "icon": "bolt"}
 	]:
 		var tm: Dictionary = t_meta_var as Dictionary
 		var t_id: String = str(tm["id"])
@@ -196,6 +198,7 @@ func _ready() -> void:
 		t_btn.add_theme_font_size_override("font_size", 25)
 		if disp_f != null:
 			t_btn.add_theme_font_override("font", disp_f)
+		IconRegistryScript.apply_button_icon(t_btn, str(tm["icon"]), pal["text_secondary"] as Color)
 		t_btn.pressed.connect(func() -> void:
 			selected_timeline_mode = t_id
 			_refresh_setup_controls()
@@ -253,11 +256,14 @@ func _refresh_setup_controls() -> void:
 
 	for t_key: String in _timeline_buttons.keys():
 		var tbtn: Button = _timeline_buttons[t_key] as Button
+		var t_icon: String = "bolt" if t_key == "divergent" else "scroll"
 		if t_key == selected_timeline_mode:
 			var t_col: Color = (pal["accent_secondary"] if t_key == "divergent" else pal["accent"]) as Color
 			UIFxScript.style_primary(tbtn, 1, t_col, true, 14, 10, 14)
+			IconRegistryScript.apply_button_icon(tbtn, t_icon, Color("#0D1014"))
 		else:
 			UIFxScript.style_secondary(tbtn, 1, Color(0, 0, 0, 0), pal["text_secondary"] as Color, 14, 10, 14)
+			IconRegistryScript.apply_button_icon(tbtn, t_icon, pal["text_secondary"] as Color)
 		UIFxScript.bind_button(tbtn, _audio_mgr, "click")
 
 	if _setup_summary_lbl != null:

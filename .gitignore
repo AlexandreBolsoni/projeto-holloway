@@ -14,6 +14,8 @@ export_presets.cfg
 # Android / Mobile build artifacts
 android/
 *.apk
+*.apk.idsig
+*.idsig
 *.aab
 *.ipa
 *.keystore

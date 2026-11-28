@@ -14,8 +14,26 @@
     "competence": 78,
     "popular_engagement": 58,
     "loyalty": 72,
-    "salary": 8.0,
-    "era_availability": [1, 2, 3]
+    "salary": 8,
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Academia Militar · Engenharia de Blindados e Guerra Mecanizada",
+    "pros": [
+      "+12% poder de combate para divisões com tanques nacionais",
+      "Alta competência operacional (78) e boa lealdade"
+    ],
+    "cons": [
+      "Salário elevado ($ 8M/turno)",
+      "Engajamento popular apenas mediano (58)"
+    ],
+    "ideal_contexts": [
+      "active_war",
+      "high_tension"
+    ],
+    "switch_advice": "Excelente em guerra ou tensão alta; em paz prolongada com caixa curto, troque por Beatriz Nogueira para cortar gastos."
   },
   {
     "id": "min_def_2",
@@ -32,8 +50,27 @@
     "competence": 74,
     "popular_engagement": 68,
     "loyalty": 84,
-    "salary": 7.0,
-    "era_availability": [1, 2, 3]
+    "salary": 7,
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Escola de Estado-Maior · Fortificação, Logística e Defesa Territorial",
+    "pros": [
+      "Altíssima lealdade institucional (84) — resistente a crises",
+      "Boa aprovação popular (68) e defesa sólida contra invasões"
+    ],
+    "cons": [
+      "Menor bônus ofensivo puro (+8%) do que generais de assalto",
+      "Progressão mais cadenciada em guerras rápidas"
+    ],
+    "ideal_contexts": [
+      "high_tension",
+      "peacetime_growth",
+      "active_war"
+    ],
+    "switch_advice": "Ótima para segurar fronteiras e manter o gabinete leal; se quiser ofensiva relâmpago, considere Vasconcelos ou Rezende."
   },
   {
     "id": "min_def_3",
@@ -50,8 +87,25 @@
     "competence": 84,
     "popular_engagement": 44,
     "loyalty": 54,
-    "salary": 10.0,
-    "era_availability": [1, 2, 3]
+    "salary": 10,
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Escola de Guerra Aérea · Mobilização Total e Doutrina Ofensiva",
+    "pros": [
+      "Maior multiplicador militar do país (Comp 84 · Doutrina +15%)",
+      "Acelera drasticamente vitórias em frentes abertas"
+    ],
+    "cons": [
+      "Lealdade frágil (54) e baixo apoio popular (44)",
+      "Salário muito alto ($ 10M/turno) pressiona o Tesouro"
+    ],
+    "ideal_contexts": [
+      "active_war"
+    ],
+    "switch_advice": "Ideal exclusivamente em guerra total com caixa saudável; após a paz, substitua para evitar desgaste político e motim."
   },
   {
     "id": "min_def_4",
@@ -69,7 +123,26 @@
     "popular_engagement": 76,
     "loyalty": 82,
     "salary": 5.5,
-    "era_availability": [1, 2, 3]
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Instituto de Estratégia Nacional · Dissuasão Assimétrica e Defesa Civil",
+    "pros": [
+      "Mais barata da pasta ($ 5.5M/T) com ótimo engajamento (76) e lealdade (82)",
+      "Alivia tensão política interna e protege o caixa"
+    ],
+    "cons": [
+      "Menor competência tática (66) e doutrina modesta (+6%)",
+      "Rendimento limitado contra superpotências em guerra aberta"
+    ],
+    "ideal_contexts": [
+      "peacetime_growth",
+      "fiscal_crisis",
+      "political_pressure"
+    ],
+    "switch_advice": "Perfeita para início pacífico ou austeridade; se a tensão mundial passar de 65 ou estourar guerra, promova Vasconcelos ou Monteiro."
   },
   {
     "id": "min_eco_1",
@@ -86,8 +159,27 @@
     "competence": 80,
     "popular_engagement": 54,
     "loyalty": 70,
-    "salary": 8.0,
-    "era_availability": [1, 2, 3]
+    "salary": 8,
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Politécnica Nacional · Engenharia Metalúrgica e Economia Industrial",
+    "pros": [
+      "Forte expansão industrial (Comp 80 · +12% rendimento)",
+      "Sustenta fábricas da Oficina e produção de veículos em massa"
+    ],
+    "cons": [
+      "Salário elevado ($ 8M/turno)",
+      "Engajamento popular moderado (54)"
+    ],
+    "ideal_contexts": [
+      "peacetime_growth",
+      "high_tension",
+      "active_war"
+    ],
+    "switch_advice": "Excelente para industrializar o país; se a aprovação despencar abaixo de 45%, Armando Silveira estabiliza as ruas."
   },
   {
     "id": "min_eco_2",
@@ -97,7 +189,7 @@
     "ministry": "economy",
     "doctrine": "fiscal_austerity",
     "doctrine_label": "Disciplina Fiscal",
-    "doctrine_bonus": 0.10,
+    "doctrine_bonus": 0.1,
     "bio": "Equilibra contas públicas em tempos turbulentos, embora suas reformas contenham o entusiasmo popular.",
     "era2_bio": "Guardião da estabilidade monetária frente aos gastos bilionários da corrida armamentista.",
     "era3_bio": "Especialista em tesouraria algorítmica e blindagem cambial em conflitos digitais.",
@@ -105,7 +197,25 @@
     "popular_engagement": 42,
     "loyalty": 78,
     "salary": 7.5,
-    "era_availability": [1, 2, 3]
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Doutorado em Finanças Públicas · Tesouraria e Política Monetária",
+    "pros": [
+      "Alta competência fiscal (82) e lealdade firme (78)",
+      "Protege o Tesouro contra déficits e evita falência soberana"
+    ],
+    "cons": [
+      "Baixo engajamento popular (42) reduz apoio em períodos tensos",
+      "Menos foco em expansão popular imediata"
+    ],
+    "ideal_contexts": [
+      "fiscal_crisis",
+      "high_tension"
+    ],
+    "switch_advice": "Essencial para sair de crise fiscal; quando o caixa folgar, trocar por Caldas ou Silveira acelera indústria ou aprovação."
   },
   {
     "id": "min_eco_3",
@@ -123,7 +233,26 @@
     "popular_engagement": 82,
     "loyalty": 74,
     "salary": 6.5,
-    "era_availability": [1, 2, 3]
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Ciências Sociais e Administração Pública · Articulação Sindical",
+    "pros": [
+      "Altíssimo engajamento popular (82) eleva aprovação todo turno",
+      "Salário econômico ($ 6.5M/T) e lealdade sólida (74)"
+    ],
+    "cons": [
+      "Competência industrial moderada (68) e bônus modesto (+7%)",
+      "Arrecadação menor em corridas armamentistas pesadas"
+    ],
+    "ideal_contexts": [
+      "peacetime_growth",
+      "political_pressure",
+      "fiscal_crisis"
+    ],
+    "switch_advice": "Excelente para segurar governabilidade após posse apertada; em guerra longa ou corrida da Era II, prefira Caldas ou Alencar."
   },
   {
     "id": "min_eco_4",
@@ -141,7 +270,25 @@
     "popular_engagement": 48,
     "loyalty": 56,
     "salary": 10.5,
-    "era_availability": [1, 2, 3]
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Escola de Comércio Exterior · Mercantilismo e Cadeias Globais",
+    "pros": [
+      "Maior potencial de receita econômica (Comp 86 · +14%)",
+      "Alavanca superávit rápido em economias exportadoras"
+    ],
+    "cons": [
+      "Maior salário do gabinete ($ 10.5M/T) e lealdade baixa (56)",
+      "Apoio popular fraco (48) exige orçamento constante na Indústria"
+    ],
+    "ideal_contexts": [
+      "peacetime_growth",
+      "active_war"
+    ],
+    "switch_advice": "Rende muito quando você destina >= 25% à Indústria; se precisar cortar verba industrial, troque antes que sua lealdade desabe."
   },
   {
     "id": "min_hea_1",
@@ -158,8 +305,26 @@
     "competence": 80,
     "popular_engagement": 74,
     "loyalty": 76,
-    "salary": 7.0,
-    "era_availability": [1, 2, 3]
+    "salary": 7,
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Faculdade de Medicina · Epidemiologia e Engenharia Sanitária",
+    "pros": [
+      "Excelente combate a epidemias (Comp 80 · +12% Saúde/Saneamento)",
+      "Alto engajamento popular (74) e boa lealdade (76)"
+    ],
+    "cons": [
+      "Salário intermediário-alto ($ 7M/turno)",
+      "Menor especialização específica em hospitais de frente de batalha"
+    ],
+    "ideal_contexts": [
+      "health_emergency",
+      "peacetime_growth"
+    ],
+    "switch_advice": "Melhor escolha geral para saneamento e prevenção; em guerras prolongadas com alta aprovação, Tavares ou Kranz rendem bem."
   },
   {
     "id": "min_hea_2",
@@ -169,7 +334,7 @@
     "ministry": "health",
     "doctrine": "emergency_triage",
     "doctrine_label": "Medicina de Campanha",
-    "doctrine_bonus": 0.10,
+    "doctrine_bonus": 0.1,
     "bio": "Especialista em hospitais de emergência e manutenção sanitária sob esforço de guerra.",
     "era2_bio": "Chefe de defesa civil médica e prontidão hospitalar contra crises estratégicas.",
     "era3_bio": "Pioneiro em hospitais modulares robotizados e telecirurgia de campanha.",
@@ -177,7 +342,26 @@
     "popular_engagement": 62,
     "loyalty": 84,
     "salary": 6.5,
-    "era_availability": [1, 2, 3]
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Medicina Militar · Cirurgia de Campanha e Defesa Civil",
+    "pros": [
+      "Lealdade exemplar (84) e ótimo desempenho sob esforço de guerra",
+      "Custo equilibrado ($ 6.5M/T) e sólida competência (76)"
+    ],
+    "cons": [
+      "Engajamento popular mediano (62)",
+      "Bônus preventivo ligeiramente menor que Lacerda em tempos de paz"
+    ],
+    "ideal_contexts": [
+      "active_war",
+      "high_tension",
+      "health_emergency"
+    ],
+    "switch_advice": "Brilha quando há guerras ou tensão alta; em paz com aprovação baixa, Nair Albuquerque traz muito mais apoio popular."
   },
   {
     "id": "min_hea_3",
@@ -195,7 +379,26 @@
     "popular_engagement": 86,
     "loyalty": 80,
     "salary": 5.5,
-    "era_availability": [1, 2, 3]
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Saúde Coletiva · Políticas Sociais e Rede Comunitária",
+    "pros": [
+      "Maior engajamento popular de todo o gabinete (86)!",
+      "Salário baixíssimo ($ 5.5M/T) com lealdade elevada (80)"
+    ],
+    "cons": [
+      "Competência técnica menor (68) para crises sanitárias severas",
+      "Demora mais para reconstruir saneamento destruído"
+    ],
+    "ideal_contexts": [
+      "political_pressure",
+      "fiscal_crisis",
+      "peacetime_growth"
+    ],
+    "switch_advice": "Salvadora para recuperar aprovação popular barata; se o saneamento cair abaixo de 45, troque para Sofia Lacerda ou Victor Kranz."
   },
   {
     "id": "min_hea_4",
@@ -212,8 +415,25 @@
     "competence": 86,
     "popular_engagement": 45,
     "loyalty": 62,
-    "salary": 9.0,
-    "era_availability": [1, 2, 3]
+    "salary": 9,
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Doutorado em Biotecnologia e Higiene Industrial",
+    "pros": [
+      "Máxima eficiência clínica e sanitária do jogo (Comp 86 · +14%)",
+      "Resolve rapidamente gargalos severos de saúde"
+    ],
+    "cons": [
+      "Baixo engajamento popular (45) e lealdade sensível (62)",
+      "Salário caro ($ 9M/turno)"
+    ],
+    "ideal_contexts": [
+      "health_emergency"
+    ],
+    "switch_advice": "Ideal para choque rápido em emergência sanitária; assim que saúde e saneamento estabilizarem, troque para economizar e subir aprovação."
   },
   {
     "id": "min_sci_1",
@@ -230,8 +450,27 @@
     "competence": 80,
     "popular_engagement": 54,
     "loyalty": 70,
-    "salary": 8.0,
-    "era_availability": [1, 2, 3]
+    "salary": 8,
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Física Aplicada · Metalurgia Militar e Sistemas Balísticos",
+    "pros": [
+      "Forte geração de P&D militar (Comp 80 · +12%)",
+      "Acelera o desbloqueio de armamentos de combate na Oficina"
+    ],
+    "cons": [
+      "Salário alto ($ 8M/turno)",
+      "Engajamento popular discreto (54)"
+    ],
+    "ideal_contexts": [
+      "active_war",
+      "high_tension",
+      "tech_race"
+    ],
+    "switch_advice": "Ótimo para armamentos ofensivos; se projetos da Oficina ficarem complexos demais, Lúcia Ferraz reduz -4 de complexidade."
   },
   {
     "id": "min_sci_2",
@@ -249,7 +488,26 @@
     "popular_engagement": 60,
     "loyalty": 74,
     "salary": 9.5,
-    "era_availability": [1, 2, 3]
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Engenharia Mecânica e Aeroespacial · Padronização Modular",
+    "pros": [
+      "Reduz -4 de complexidade em TODOS os projetos da Oficina!",
+      "Altíssima competência científica (85) e +14% P&D"
+    ],
+    "cons": [
+      "Salário alto ($ 9.5M/turno) pesa no Tesouro inicial",
+      "Engajamento popular moderado (60)"
+    ],
+    "ideal_contexts": [
+      "tech_race",
+      "active_war",
+      "peacetime_growth"
+    ],
+    "switch_advice": "Imbatível para a corrida da Oficina e Eras II–III; só vale trocar se o caixa estiver em emergência severa (use Renata Prado)."
   },
   {
     "id": "min_sci_3",
@@ -266,8 +524,26 @@
     "competence": 74,
     "popular_engagement": 52,
     "loyalty": 88,
-    "salary": 7.0,
-    "era_availability": [1, 2, 3]
+    "salary": 7,
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Matemática Aplicada · Criptografia, Radares e Sinais",
+    "pros": [
+      "Lealdade mais alta de todo o catálogo (88) — zero risco de motim",
+      "Custo equilibrado ($ 7M/T) e forte estabilidade na Guerra Fria"
+    ],
+    "cons": [
+      "Engajamento popular baixo (52)",
+      "Menor produção bruta de P&D do que Ferraz ou Bastos"
+    ],
+    "ideal_contexts": [
+      "high_tension",
+      "tech_race"
+    ],
+    "switch_advice": "Seguro em cenários de espionagem e tensão alta; para acelerar desbloqueios pesados na Oficina, Lúcia Ferraz entrega mais P&D."
   },
   {
     "id": "min_sci_4",
@@ -284,7 +560,26 @@
     "competence": 70,
     "popular_engagement": 76,
     "loyalty": 78,
-    "salary": 6.0,
-    "era_availability": [1, 2, 3]
+    "salary": 6,
+    "era_availability": [
+      1,
+      2,
+      3
+    ],
+    "education": "Gestão Científica Universitária · Pesquisa Civil-Militar Dual",
+    "pros": [
+      "Mais econômica da Ciência ($ 6M/T) com ótimo engajamento (76) e lealdade (78)",
+      "Mantém pesquisa crescendo sem sufocar o orçamento"
+    ],
+    "cons": [
+      "Competência moderada (70) e bônus modesto (+8%)",
+      "Fica para trás na corrida armamentista pesada da Era II/III"
+    ],
+    "ideal_contexts": [
+      "fiscal_crisis",
+      "political_pressure",
+      "peacetime_growth"
+    ],
+    "switch_advice": "Excelente no início com poucos recursos; ao entrar na Era II (Guerra Fria), migre para Lúcia Ferraz ou Henrique Bastos."
   }
 ]

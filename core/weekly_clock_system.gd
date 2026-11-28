@@ -1,15 +1,18 @@
 class_name WeeklyClockSystem
 extends RefCounted
-## Relógio Contínuo Semanal Híbrido (⏸ / 1x / 5x / 10x):
+## Relógio Contínuo Semanal Híbrido (Pausa / 1x / 5x / 10x):
 ## - Cada Turno Trimestral equivale a 12 Semanas (3 meses).
 ## - O jogador pode avançar semana a semana assistindo ao mundo vivo (ataques em tempo real, guerras IA×IA, missões, eventos orgânicos)
-##   OU clicar em "AVANÇAR TURNO ▶" a qualquer instante para saltar direto ao fim do trimestre.
+##   OU clicar em "AVANÇAR TURNO" a qualquer instante para saltar direto ao fim do trimestre.
 
 const SeededRngScript = preload("res://core/seeded_rng.gd")
 const TurnEngineScript = preload("res://core/turn_engine.gd")
 const BlocAIScript = preload("res://core/bloc_ai.gd")
+const CabinetSystemScript = preload("res://core/cabinet_system.gd")
+const CombatResolverScript = preload("res://core/combat_resolver.gd")
 const DiplomacySystemScript = preload("res://core/diplomacy_system.gd")
 const RandomEventSystemScript = preload("res://core/random_event_system.gd")
+const ProductionPlannerScript = preload("res://core/production_planner.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
 
 const WEEKS_PER_QUARTER: int = 12
@@ -32,16 +35,36 @@ static func cycle_speed(current_speed: int) -> int:
 			return SPEED_PAUSED
 
 
+static func cycle_active_speed(current_active_speed: int) -> int:
+	match current_active_speed:
+		SPEED_1X:
+			return SPEED_5X
+		SPEED_5X:
+			return SPEED_10X
+		_:
+			return SPEED_1X
+
+
+static func get_speed_short_label(speed_mode: int) -> String:
+	match speed_mode:
+		SPEED_5X:
+			return "5x"
+		SPEED_10X:
+			return "10x"
+		_:
+			return "1x"
+
+
 static func get_speed_label(speed_mode: int) -> String:
 	match speed_mode:
 		SPEED_1X:
-			return "▶ 1x"
+			return "1x"
 		SPEED_5X:
-			return "⏩ 5x"
+			return "5x"
 		SPEED_10X:
-			return "⚡ 10x"
+			return "10x"
 		_:
-			return "⏸ PAUSA"
+			return "PAUSA"
 
 
 static func get_seconds_per_week(speed_mode: int) -> float:
@@ -143,17 +166,46 @@ static func advance_one_week(
 		state.random_event_cooldown_weeks = maxi(0, state.random_event_cooldown_weeks - 1)
 		var wk: int = state.current_week
 
-		# 1. Mid-quarter AI-vs-AI live skirmishes & war outbreaks (Week 4 and Week 8)
+		# 1. Mid-quarter AI-vs-AI live skirmishes & war outbreaks + weekly auto-production (Week 4 and Week 8)
 		if wk == 4 or wk == 8:
 			var w_evs: Array = BlocAIScript.process_ai_wars_step(state, catalog, rng, 0.30)
 			for we_v: Variant in w_evs:
 				events.append(str(we_v))
+			for auto_ev: String in ProductionPlannerScript.process_auto_production(state, catalog, "weekly"):
+				events.append(auto_ev)
+
+		# 1B. Weekly Active Battlefront Progression (every 2 weeks when fronts are fighting!)
+		if (wk % 2) == 0 and state.get_active_fronts_count() > 0:
+			var has_engaged: bool = false
+			for f_chk_v: Variant in state.fronts:
+				var f_chk: Dictionary = f_chk_v as Dictionary
+				if str(f_chk.get("status", "")) == "active" and (int(f_chk.get("player_divisions_assigned", 0)) > 0 or bool(f_chk.get("offensive_launched", false))):
+					has_engaged = true
+					break
+			if has_engaged:
+				var wk_mults: Dictionary = CabinetSystemScript.compute_multipliers(state, catalog)
+				var stock_w: Dictionary = state.nation.get("stockpile", {}) as Dictionary
+				var wk_supply: float = 1.0 if (float(stock_w.get("oil", 0.0)) >= 2.0 and float(stock_w.get("food", 0.0)) >= 4.0) else 0.65
+				var wk_reports: Array = CombatResolverScript.resolve_fronts(state, wk_mults, wk_supply, rng, 0.20, true)
+				for wr_v: Variant in wk_reports:
+					var wr: Dictionary = wr_v as Dictionary
+					var st_w: String = str(wr.get("status", "active"))
+					if st_w == "won":
+						events.append("VITÓRIA NA FRENTE: %s conquistada na Semana %02d/12!" % [str(wr.get("front_name", "Frente")), wk])
+					elif st_w == "lost":
+						events.append("FRENTE ROMPIDA: %s perdida na Semana %02d/12!" % [str(wr.get("front_name", "Frente")), wk])
+					elif absf(float(wr.get("delta_progress", 0.0))) >= 0.5:
+						events.append("FRENTE %s: %+.1f%% (Progresso %.0f%%)" % [
+							str(wr.get("front_name", "Frente")),
+							float(wr.get("delta_progress", 0.0)),
+							float(wr.get("progress", 0.0))
+						])
 
 		# 2. Organic Random Event or Bilateral Diplomatic Dilemma (Week 5 or Week 9, even when stable!)
 		if (wk == 5 or wk == 9) and forced_attack_roll < 0.0:
 			var organic_ev: Dictionary = RandomEventSystemScript.try_trigger_organic_event(state, catalog, false)
 			if not organic_ev.is_empty():
-				events.append("📋 %s: %s" % [
+				events.append("%s: %s" % [
 					RandomEventSystemScript.get_family_badge_pt(str(organic_ev.get("family", ""))),
 					str(organic_ev.get("title", "Evento Nacional"))
 				])
@@ -172,8 +224,8 @@ static func advance_one_week(
 						var def_aid: Dictionary = DiplomacySystemScript.apply_allied_defense_on_attack(state, catalog)
 						var ally_suffix: String = ""
 						if int(def_aid.get("ally_count", 0)) > 0:
-							ally_suffix = " · 🛡 Aliados enviaram escolta e suprimentos de defesa!"
-						events.append("⚔ ATAQUE NA SEMANA %02d/12: %s abriu %s!%s" % [
+							ally_suffix = " · Aliados enviaram escolta e suprimentos de defesa!"
+						events.append("ATAQUE NA SEMANA %02d/12: %s abriu %s!%s" % [
 							wk,
 							att_name,
 							str(new_front.get("name", "frente")),
@@ -198,7 +250,7 @@ static func advance_one_week(
 			events.append(str(aw_ev))
 		for of_v: Variant in (bloc_rep.get("opened_fronts", []) as Array):
 			var of_d: Dictionary = of_v as Dictionary
-			events.append("⚔ Nova frente aberta no fechamento do trimestre: %s!" % str(of_d.get("name", "Frente")))
+			events.append("Nova frente aberta no fechamento do trimestre: %s!" % str(of_d.get("name", "Frente")))
 
 	return {
 		"ok": bool(t_res.get("ok", false)),

@@ -4,7 +4,9 @@ const CatalogLoaderScript = preload("res://core/catalog_loader.gd")
 const GameStateScript = preload("res://core/game_state.gd")
 const TurnEngineScript = preload("res://core/turn_engine.gd")
 const CabinetSystemScript = preload("res://core/cabinet_system.gd")
+const EconomySystemScript = preload("res://core/economy_system.gd")
 const WeaponDesignerScript = preload("res://core/weapon_designer.gd")
+const ProductionPlannerScript = preload("res://core/production_planner.gd")
 const BlocAIScript = preload("res://core/bloc_ai.gd")
 const DiplomacySystemScript = preload("res://core/diplomacy_system.gd")
 const MarketSystemScript = preload("res://core/market_system.gd")
@@ -14,14 +16,18 @@ const CrisisDirectorScript = preload("res://core/crisis_director.gd")
 const EraTransitionSystemScript = preload("res://core/era_transition_system.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
 const SettingsManagerScript = preload("res://core/settings_manager.gd")
+const PerformanceManagerScript = preload("res://core/performance_manager.gd")
+const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const AudioManagerScript = preload("res://core/audio_manager.gd")
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 const WorldMapScene = preload("res://scenes/map/world_map_25d.tscn")
 const TitleScreenScript = preload("res://scenes/ui/title_screen.gd")
 const NationSelectScript = preload("res://scenes/ui/nation_select.gd")
 const CandidacyScreenScript = preload("res://scenes/ui/candidacy_screen.gd")
+const CabinetFormationScreenScript = preload("res://scenes/ui/cabinet_formation_screen.gd")
 const TopHudScript = preload("res://scenes/ui/top_hud.gd")
 const BottomNavScript = preload("res://scenes/ui/bottom_nav.gd")
 const MapTabScript = preload("res://scenes/ui/map_tab.gd")
@@ -34,6 +40,7 @@ const EndingEpilogueModalScript = preload("res://scenes/ui/ending_epilogue_modal
 const SettingsModalScript = preload("res://scenes/ui/settings_modal.gd")
 const AdvisorOverlayScript = preload("res://scenes/ui/advisor_overlay.gd")
 const HelpBottomSheetScript = preload("res://scenes/ui/help_bottom_sheet.gd")
+const ForceInspectorDrawerScript = preload("res://scenes/ui/force_inspector_drawer.gd")
 
 const ICON_ORE: String = "res://assets/icons/ore.svg"
 const ICON_OIL: String = "res://assets/icons/oil.svg"
@@ -43,18 +50,31 @@ const ICON_SCIENCE: String = "res://assets/icons/science.svg"
 var catalog: RefCounted
 var state: RefCounted
 var settings: RefCounted
+var _perf_mgr: RefCounted
 var _audio_mgr: RefCounted
 var selected_country_id: String = ""
 var active_tab: String = "map"
-var _time_speed_mode: int = 0
+
+# Separated Pause and Speed controls: Pause toggles freely while preserving 1x / 5x / 10x!
+var _clock_paused: bool = true
+var _active_speed_mode: int = 1
 var _week_accum_sec: float = 0.0
+var _dirty_tabs: Dictionary = {"map": true, "cabinet": true, "country": true, "workshop": true}
+var _world_map_dirty: bool = true
+var _last_applied_theme_era: int = -1
+var _perf_zero_copy_glass: bool = false
+var _perf_low_proc_idle: bool = false
+var _map_wake_timer_sec: float = 1.6
+var _shader_warmup_done: bool = false
 
 var _title_screen: Control
 var _nation_select: Control
 var _candidacy_screen: Control
+var _cabinet_formation_screen: Control
 
-# Edge-to-Edge Fullscreen GameShell: MapViewportContainer spans 100% of screen behind translucent HUD/BottomNav
+# Edge-to-Edge Fullscreen GameShell: MapViewportContainer -> BackBufferCopy -> Liquid Glass HUD/Tabs/BottomNav
 var _game_shell: Control
+var _glass_backbuffer: BackBufferCopy
 var _top_hud: PanelContainer
 var _stage: Control
 var _bottom_nav: PanelContainer
@@ -63,9 +83,16 @@ var _subviewport: SubViewport
 var _world_map: Node2D
 
 var _map_overlay_vbox: VBoxContainer
+var _resource_strip_row: HBoxContainer
 var _resource_strip_panel: PanelContainer
 var _resource_strip_hbox: HBoxContainer
+var _oil_alert_btn: Button
 var _map_touch_spacer: Control
+var _force_sidebar_vbox: VBoxContainer
+var _force_sidebar_buttons: Dictionary = {}
+var _force_sidebar_counts: Dictionary = {}
+var _force_sidebar_icons: Dictionary = {}
+var _force_inspector_drawer: ColorRect
 var _map_tab: PanelContainer
 
 var _cabinet_tab: Control
@@ -76,6 +103,7 @@ var _turn_report_modal: ColorRect
 var _ending_modal: ColorRect
 var _shown_bulletin_campaign_id: String = ""
 var _shown_victory_campaign_id: String = ""
+var _shown_diplomatic_outcome_id: String = ""
 
 var _advisor_layer: CanvasLayer
 var _advisor_overlay: Control
@@ -87,9 +115,12 @@ var _help_sheet: Control
 
 func _ready() -> void:
 	theme = HollowayThemeScript.build_theme(HollowayThemeScript.ACCENT_PRIMARY, 1)
+	_last_applied_theme_era = 1
 
 	settings = SettingsManagerScript.new()
 	settings.load_settings()
+
+	_perf_mgr = PerformanceManagerScript.new()
 
 	_audio_mgr = AudioManagerScript.new()
 	_audio_mgr.attach(self)
@@ -103,6 +134,17 @@ func _ready() -> void:
 	resized.connect(_on_viewport_resized)
 	_refresh_entry_screens()
 	_show_title_screen()
+	if DisplayServer.get_name() != "headless":
+		call_deferred("_warmup_shaders_once")
+
+
+func _notification(what: int) -> void:
+	# Android lifecycle safety: prevent data loss when app is backgrounded or closed
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if state != null:
+			SaveManagerScript.save_game(state)
+		if settings != null:
+			settings.save_settings()
 
 
 func _build_shell() -> void:
@@ -112,7 +154,7 @@ func _build_shell() -> void:
 	_game_shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_game_shell)
 
-	# Layer 0: 100% Fullscreen Edge-to-Edge Cartographic Map (0,0 to 100%,100% behind TopHud & BottomNav!)
+	# Layer 0: 100% Fullscreen Edge-to-Edge Cartographic Map
 	_viewport_container = SubViewportContainer.new()
 	_viewport_container.name = "MapViewportContainer"
 	_viewport_container.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
@@ -123,17 +165,25 @@ func _build_shell() -> void:
 
 	_subviewport = SubViewport.new()
 	_subviewport.handle_input_locally = false
-	_subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_subviewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_viewport_container.add_child(_subviewport)
 
 	_world_map = WorldMapScene.instantiate() as Node2D
 	_world_map.country_selected.connect(_on_country_selected)
+	_world_map.map_drag_started.connect(_on_map_drag_started)
 	_subviewport.add_child(_world_map)
 
-	# Layer 1A: Translucent Floating TopHud
+	# Single shared framebuffer capture for ALL Liquid Glass panels (TopHud, ResourceStrip, MapTab, Tabs, BottomNav)
+	_glass_backbuffer = BackBufferCopy.new()
+	_glass_backbuffer.name = "LiquidGlassBackBuffer"
+	_glass_backbuffer.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	_game_shell.add_child(_glass_backbuffer)
+
+	# Layer 1A: Liquid Glass Floating TopHud
 	_top_hud = TopHudScript.new()
 	_top_hud.name = "TopHud"
 	_top_hud.warning_banner_pressed.connect(func() -> void: _on_tab_selected("country"))
+	_top_hud.pause_toggled.connect(_on_pause_toggled)
 	_top_hud.time_speed_toggled.connect(_on_time_speed_toggled)
 	_top_hud.mute_toggled.connect(_on_mute_toggled)
 	_top_hud.settings_requested.connect(_open_settings_modal)
@@ -156,24 +206,43 @@ func _build_shell() -> void:
 	var res_margin: MarginContainer = MarginContainer.new()
 	res_margin.name = "ResourceStripMargin"
 	res_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	res_margin.add_theme_constant_override("margin_left", 20)
-	res_margin.add_theme_constant_override("margin_right", 20)
+	res_margin.add_theme_constant_override("margin_left", 24)
+	res_margin.add_theme_constant_override("margin_right", 24)
 	res_margin.add_theme_constant_override("margin_top", 10)
 	res_margin.add_theme_constant_override("margin_bottom", 0)
 	_map_overlay_vbox.add_child(res_margin)
 
+	_resource_strip_row = HBoxContainer.new()
+	_resource_strip_row.name = "ResourceStripRow"
+	_resource_strip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_resource_strip_row.add_theme_constant_override("separation", 12)
+	res_margin.add_child(_resource_strip_row)
+
 	_resource_strip_panel = PanelContainer.new()
 	_resource_strip_panel.name = "ResourceStripPanel"
-	_resource_strip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_resource_strip_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_resource_strip_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_resource_strip_panel.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(1, 14, 16, 10, 0.78))
-	res_margin.add_child(_resource_strip_panel)
+	_resource_strip_panel.tooltip_text = "Toque para ver o glossário de MIN, PET, ALI, P&D, CORRIDA e CIBER"
+	_resource_strip_panel.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(1, 16, 18, 12, 0.78))
+	HollowayThemeScript.apply_liquid_glass(_resource_strip_panel, 1, "pill")
+	_resource_strip_panel.gui_input.connect(_on_resource_strip_input)
+	_resource_strip_row.add_child(_resource_strip_panel)
 
 	_resource_strip_hbox = HBoxContainer.new()
 	_resource_strip_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_resource_strip_hbox.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_resource_strip_hbox.add_theme_constant_override("separation", 20)
+	_resource_strip_hbox.add_theme_constant_override("separation", 18)
 	_resource_strip_panel.add_child(_resource_strip_hbox)
+
+	_oil_alert_btn = Button.new()
+	_oil_alert_btn.name = "OilAlertShortcutButton"
+	_oil_alert_btn.text = "SEM PETRÓLEO · RESOLVER"
+	_oil_alert_btn.visible = false
+	_oil_alert_btn.custom_minimum_size = Vector2(0, 62)
+	_oil_alert_btn.add_theme_font_size_override("font_size", 25)
+	_oil_alert_btn.pressed.connect(_on_oil_shortcut_pressed)
+	UIFxScript.bind_button(_oil_alert_btn, _audio_mgr, "click", false)
+	_resource_strip_row.add_child(_oil_alert_btn)
 
 	_map_touch_spacer = Control.new()
 	_map_touch_spacer.name = "MapTouchSpacer"
@@ -182,11 +251,19 @@ func _build_shell() -> void:
 	_map_touch_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_map_overlay_vbox.add_child(_map_touch_spacer)
 
+	# 4-Button Right-Edge Quick Force Sidebar (strictly inside MapTouchSpacer -> ZERO overlap with Zoom or MapTab!)
+	_force_sidebar_vbox = VBoxContainer.new()
+	_force_sidebar_vbox.name = "ForceSidebarVBox"
+	_force_sidebar_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_force_sidebar_vbox.add_theme_constant_override("separation", 8)
+	_map_touch_spacer.add_child(_force_sidebar_vbox)
+	_build_force_sidebar_buttons()
+
 	var map_card_margin: MarginContainer = MarginContainer.new()
 	map_card_margin.name = "MapCardMargin"
 	map_card_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	map_card_margin.add_theme_constant_override("margin_left", 18)
-	map_card_margin.add_theme_constant_override("margin_right", 18)
+	map_card_margin.add_theme_constant_override("margin_left", 24)
+	map_card_margin.add_theme_constant_override("margin_right", 24)
 	map_card_margin.add_theme_constant_override("margin_bottom", 12)
 	_map_overlay_vbox.add_child(map_card_margin)
 
@@ -202,7 +279,10 @@ func _build_shell() -> void:
 	_map_tab.request_allied_defense_requested.connect(_on_request_allied_defense)
 	_map_tab.espionage_requested.connect(_on_espionage)
 	_map_tab.mobilize_requested.connect(_on_mobilize)
+	_map_tab.auto_recruit_changed.connect(_on_auto_recruit_changed)
 	_map_tab.front_divisions_changed.connect(_on_front_divisions_changed)
+	_map_tab.front_max_requested.connect(_on_front_max_requested)
+	_map_tab.front_offensive_requested.connect(_on_front_offensive_requested)
 	_map_tab.zoom_requested.connect(func(d: float) -> void: _world_map.zoom_camera(d))
 	_map_tab.recenter_requested.connect(_on_recenter_map)
 	_map_tab.collapse_toggled.connect(func(_c: bool) -> void: _layout_game_shell())
@@ -219,6 +299,7 @@ func _build_shell() -> void:
 	_country_tab.name = "CountryTab"
 	_country_tab.budget_updated.connect(_on_budget_updated)
 	_country_tab.market_purchase_requested.connect(_on_market_purchase)
+	_country_tab.oil_industry_upgrade_requested.connect(_on_oil_industry_upgrade)
 	_country_tab.occupation_doctrine_changed.connect(_on_occupation_doctrine_changed)
 	_country_tab.help_requested.connect(func(_t: String, _i: Array) -> void: _open_advisor_help("country"))
 	_stage.add_child(_country_tab)
@@ -228,10 +309,16 @@ func _build_shell() -> void:
 	_workshop_tab.part_unlock_requested.connect(_on_part_unlock)
 	_workshop_tab.vehicle_blueprint_create_requested.connect(_on_vehicle_blueprint_create)
 	_workshop_tab.production_start_requested.connect(_on_production_start)
+	_workshop_tab.production_pause_toggled.connect(_on_production_pause_toggled)
+	_workshop_tab.production_cancel_requested.connect(_on_production_cancel)
+	_workshop_tab.blueprint_archive_toggled.connect(_on_blueprint_archive_toggled)
+	_workshop_tab.units_retire_requested.connect(_on_units_retire)
+	_workshop_tab.units_export_requested.connect(_on_units_export)
+	_workshop_tab.auto_production_changed.connect(_on_auto_production_changed)
 	_workshop_tab.help_requested.connect(func(_t: String, _i: Array) -> void: _open_advisor_help("workshop"))
 	_stage.add_child(_workshop_tab)
 
-	# Layer 1C: Translucent Floating BottomNav
+	# Layer 1C: Liquid Glass Floating BottomNav
 	_bottom_nav = BottomNavScript.new()
 	_bottom_nav.name = "BottomNav"
 	_bottom_nav.bind_audio(_audio_mgr)
@@ -258,6 +345,12 @@ func _build_shell() -> void:
 	_candidacy_screen.help_requested.connect(func(_t: String, _i: Array) -> void: _open_advisor_help("candidacy"))
 	add_child(_candidacy_screen)
 
+	_cabinet_formation_screen = CabinetFormationScreenScript.new()
+	_cabinet_formation_screen.name = "CabinetFormationScreen"
+	_cabinet_formation_screen.visible = false
+	_cabinet_formation_screen.cabinet_confirmed.connect(_on_cabinet_formation_confirmed)
+	add_child(_cabinet_formation_screen)
+
 	_title_screen = TitleScreenScript.new()
 	_title_screen.name = "TitleScreen"
 	_title_screen.continue_career_requested.connect(_on_continue_save)
@@ -271,6 +364,7 @@ func _build_shell() -> void:
 	_crisis_modal.choice_selected.connect(_on_crisis_choice)
 	_crisis_modal.random_event_choice_selected.connect(_on_random_event_choice)
 	_crisis_modal.occupation_choice_selected.connect(_on_occupation_doctrine_changed)
+	_crisis_modal.diplomatic_secret_pact_requested.connect(_on_secret_pact)
 	_crisis_modal.bulletin_acknowledged.connect(func() -> void: _refresh_all())
 	add_child(_crisis_modal)
 
@@ -294,6 +388,7 @@ func _build_shell() -> void:
 
 	_advisor_overlay = AdvisorOverlayScript.new()
 	_advisor_overlay.name = "AdvisorOverlay"
+	_advisor_overlay.glossary_requested.connect(_open_complete_glossary)
 	_advisor_layer.add_child(_advisor_overlay)
 
 	_settings_layer = CanvasLayer.new()
@@ -318,7 +413,89 @@ func _build_shell() -> void:
 	_help_sheet.bind_audio(_audio_mgr)
 	_help_layer.add_child(_help_sheet)
 
+	_force_inspector_drawer = ForceInspectorDrawerScript.new()
+	_force_inspector_drawer.name = "ForceInspectorDrawer"
+	_force_inspector_drawer.produce_blueprint_requested.connect(_on_production_start)
+	_force_inspector_drawer.pause_order_requested.connect(_on_production_pause_toggled)
+	_force_inspector_drawer.cancel_order_requested.connect(_on_production_cancel)
+	_force_inspector_drawer.retire_units_requested.connect(_on_units_retire)
+	_force_inspector_drawer.export_units_requested.connect(_on_units_export)
+	_force_inspector_drawer.mobilize_division_requested.connect(_on_mobilize)
+	_force_inspector_drawer.auto_recruit_changed.connect(_on_auto_recruit_changed)
+	_force_inspector_drawer.open_workshop_requested.connect(_on_open_workshop_for_vehicle)
+	add_child(_force_inspector_drawer)
+
 	call_deferred("_layout_game_shell")
+
+
+func _warmup_shaders_once() -> void:
+	if _shader_warmup_done or DisplayServer.get_name() == "headless":
+		return
+	_shader_warmup_done = true
+	# Pre-compile GLES3 shaders on 4x4 off-screen quads during TitleScreen to eliminate post-election stall!
+	var holder: Control = Control.new()
+	holder.name = "ShaderWarmupHolder"
+	holder.position = Vector2(-64.0, -64.0)
+	holder.size = Vector2(16.0, 16.0)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+
+	for sh_path: String in [
+		"res://scenes/ui/shaders/liquid_glass_lite.gdshader",
+		"res://scenes/ui/shaders/liquid_glass.gdshader",
+		"res://scenes/map/map_cartographic.gdshader"
+	]:
+		var sh: Shader = ResourceCacheScript.get_shader(sh_path)
+		if sh != null:
+			var q: ColorRect = ColorRect.new()
+			q.size = Vector2(4.0, 4.0)
+			var sm: ShaderMaterial = ShaderMaterial.new()
+			sm.shader = sh
+			q.material = sm
+			holder.add_child(q)
+
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(holder):
+		holder.queue_free()
+
+
+func _sync_glass_backbuffer() -> void:
+	if _glass_backbuffer == null:
+		return
+	var in_game: bool = (_game_shell != null and _game_shell.visible)
+	# Em Ultra-Leve / Econômico (<= 4 GB RAM) ou em abas opacas, desliga BackBufferCopy completamente (0 tile-flush TBDR!)
+	var need_copy: bool = (not _perf_zero_copy_glass and in_game and active_tab == "map")
+	_glass_backbuffer.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT if need_copy else BackBufferCopy.COPY_MODE_DISABLED
+
+
+func _wake_map_viewport(grace_sec: float = 1.6) -> void:
+	_map_wake_timer_sec = maxf(_map_wake_timer_sec, grace_sec)
+	if DisplayServer.get_name() != "headless":
+		OS.low_processor_usage_mode = false
+	if _game_shell != null and _game_shell.visible and active_tab == "map":
+		if _subviewport != null and _subviewport.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+			_subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		if _world_map != null:
+			_world_map.call("set_rendering_active", true)
+
+
+func _update_viewport_gating() -> void:
+	if _subviewport == null or _world_map == null or _workshop_tab == null:
+		return
+	var in_game: bool = (_game_shell != null and _game_shell.visible)
+	var map_live: bool = (in_game and active_tab == "map")
+	var hangar_live: bool = (in_game and active_tab == "workshop")
+
+	# Freezing _subviewport when occluded preserves the last rendered map frame in VRAM at 0.0 ms GPU!
+	_subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if map_live else SubViewport.UPDATE_DISABLED
+	_world_map.call("set_rendering_active", map_live)
+	_workshop_tab.call("set_hangar_active", hangar_live)
+	if map_live:
+		_map_wake_timer_sec = maxf(_map_wake_timer_sec, 1.6)
+	_sync_glass_backbuffer()
+	if DisplayServer.get_name() != "headless":
+		OS.low_processor_usage_mode = (_perf_low_proc_idle and not in_game)
 
 
 func _layout_game_shell() -> void:
@@ -331,7 +508,6 @@ func _layout_game_shell() -> void:
 	_game_shell.position = Vector2.ZERO
 	_game_shell.size = shell_sz
 
-	# MapViewportContainer spans 100% Edge-to-Edge (0..shell_sz); stretch=true auto-resizes _subviewport
 	_viewport_container.position = Vector2.ZERO
 	_viewport_container.size = shell_sz
 	if _world_map != null:
@@ -352,11 +528,166 @@ func _layout_game_shell() -> void:
 
 	if _map_tab != null:
 		_map_tab.apply_responsive_height(stage_h)
+		var drawer_h: float = _map_tab.custom_minimum_size.y
+		if _world_map != null:
+			_world_map.call("set_ui_pan_margins", top_h + 74.0, nav_h + drawer_h + 24.0)
+	call_deferred("_layout_force_sidebar")
+
+
+func _build_force_sidebar_buttons() -> void:
+	if _force_sidebar_vbox == null:
+		return
+	var mono_f: Font = HollowayThemeScript.get_font_mono()
+	var items: Array = [
+		{"id": "tank", "icon": "tank", "tip": "Tanques em serviço e produção"},
+		{"id": "aircraft", "icon": "aircraft", "tip": "Aviões em serviço e produção"},
+		{"id": "ship", "icon": "ship", "tip": "Navios em serviço e produção"},
+		{"id": "troops", "icon": "infantry", "tip": "Divisões terrestres e auto-recrutamento"}
+	]
+	for it_v: Variant in items:
+		var it: Dictionary = it_v as Dictionary
+		var cid: String = str(it["id"])
+		var btn: Button = Button.new()
+		btn.name = "ForceSidebarBtn_%s" % cid
+		btn.tooltip_text = str(it["tip"])
+		btn.custom_minimum_size = Vector2(94, 82)
+		btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		btn.add_theme_font_size_override("font_size", 22)
+		var sb: StyleBoxFlat = HollowayThemeScript.make_floating_glass(1, 16, 8, 6, 0.84)
+		btn.add_theme_stylebox_override("normal", sb)
+		btn.add_theme_stylebox_override("hover", sb)
+		btn.add_theme_stylebox_override("pressed", sb)
+		HollowayThemeScript.apply_liquid_glass(btn, 1, "pill")
+
+		var col: VBoxContainer = VBoxContainer.new()
+		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_theme_constant_override("separation", 2)
+		btn.add_child(col)
+
+		var ic: TextureRect = IconRegistryScript.make_icon_rect(str(it["icon"]), 30, HollowayThemeScript.ACCENT_PRIMARY)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(ic)
+		_force_sidebar_icons[cid] = ic
+
+		var cnt_lbl: Label = Label.new()
+		cnt_lbl.name = "ForceCount_%s" % cid
+		cnt_lbl.text = "0"
+		cnt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cnt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cnt_lbl.add_theme_font_size_override("font_size", 22)
+		cnt_lbl.add_theme_color_override("font_color", Color.WHITE)
+		if mono_f != null:
+			cnt_lbl.add_theme_font_override("font", mono_f)
+		col.add_child(cnt_lbl)
+		_force_sidebar_counts[cid] = cnt_lbl
+
+		var captured_cid: String = cid
+		btn.pressed.connect(func() -> void: _open_force_inspector(captured_cid))
+		UIFxScript.bind_button(btn, _audio_mgr, "click", false)
+		_force_sidebar_vbox.add_child(btn)
+		_force_sidebar_buttons[cid] = btn
+
+
+func _layout_force_sidebar() -> void:
+	if _force_sidebar_vbox == null or _map_touch_spacer == null:
+		return
+	var sp_sz: Vector2 = _map_touch_spacer.size
+	if sp_sz.x < 120.0 or sp_sz.y < 120.0:
+		return
+	var max_avail_h: float = maxf(240.0, sp_sz.y - 16.0)
+	var btn_h: float = clampf(floorf((max_avail_h - 24.0) / 4.0), 66.0, 84.0)
+	for cid: String in _force_sidebar_buttons.keys():
+		var b: Button = _force_sidebar_buttons[cid] as Button
+		b.custom_minimum_size = Vector2(94.0, btn_h)
+	var total_h: float = btn_h * 4.0 + 24.0
+	_force_sidebar_vbox.size = Vector2(94.0, total_h)
+	_force_sidebar_vbox.position = Vector2(sp_sz.x - 114.0, maxf(8.0, (sp_sz.y - total_h) * 0.5))
+
+
+func _refresh_force_sidebar() -> void:
+	if state == null or _force_sidebar_vbox == null:
+		return
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(state.era)
+	var acc: Color = pal["accent"] as Color
+	var ok_c: Color = pal["ok"] as Color
+	var gsum: Dictionary = ProductionPlannerScript.compute_global_summary(state)
+	var srv: Dictionary = gsum.get("service_by_type", {}) as Dictionary
+	var q_t: Dictionary = gsum.get("queued_by_type", {}) as Dictionary
+	var vals: Dictionary = {
+		"tank": int(srv.get("tank", 0)),
+		"aircraft": int(srv.get("aircraft", 0)),
+		"ship": int(srv.get("ship", 0)),
+		"troops": int(state.nation.get("divisions", 0))
+	}
+	for cid: String in _force_sidebar_buttons.keys():
+		var b: Button = _force_sidebar_buttons[cid] as Button
+		var ic: TextureRect = _force_sidebar_icons[cid] as TextureRect
+		var lbl: Label = _force_sidebar_counts[cid] as Label
+		var active_q: bool = (int(q_t.get(cid, 0)) > 0) if cid != "troops" else bool(state.auto_recruit_config.get("enabled", false))
+		var tint: Color = ok_c if active_q else acc
+		var sb: StyleBoxFlat = HollowayThemeScript.make_floating_glass(state.era, 16, 8, 6, 0.84, tint if active_q else Color(0, 0, 0, 0))
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		b.add_theme_stylebox_override("pressed", sb)
+		HollowayThemeScript.apply_liquid_glass(b, state.era, "pill")
+		ic.modulate = tint
+		lbl.text = "%d" % int(vals.get(cid, 0))
+		lbl.add_theme_color_override("font_color", ok_c if active_q else Color.WHITE)
+	if _force_inspector_drawer != null:
+		_force_inspector_drawer.call("refresh_if_open", state, catalog)
+	_layout_force_sidebar()
+
+
+func _open_force_inspector(category: String) -> void:
+	if state == null or _force_inspector_drawer == null:
+		return
+	_force_inspector_drawer.call("open_for_category", category, state, catalog, _audio_mgr)
+
+
+func _on_open_workshop_for_vehicle(vehicle_type: String) -> void:
+	_on_tab_selected("workshop")
+	if _workshop_tab != null and not vehicle_type.is_empty():
+		_workshop_tab.call("_select_vehicle", vehicle_type)
+
+
+func _get_effective_speed() -> int:
+	return 0 if _clock_paused else _active_speed_mode
 
 
 func _process(delta: float) -> void:
+	# Dynamic anti-stutter FPS governor (real mobile/desktop hardware only)
+	if _perf_mgr != null and DisplayServer.get_name() != "headless" and _game_shell != null and _game_shell.visible:
+		var downgraded: Dictionary = _perf_mgr.call("record_frame_delta", delta) as Dictionary
+		if not downgraded.is_empty():
+			_apply_performance_specs(downgraded)
+
 	if state == null:
 		return
+
+	# Demand-driven map SubViewport sleeping on mobile: when paused, untouched & no flights, sleep to ~5% GPU!
+	if DisplayServer.get_name() != "headless" and _game_shell != null and _game_shell.visible and active_tab == "map" and _world_map != null:
+		var has_live_motion: bool = (
+			not _clock_paused
+			or typeof(state.active_diplomatic_mission) == TYPE_DICTIONARY
+			or bool(_world_map.call("is_camera_moving"))
+		)
+		if has_live_motion:
+			_map_wake_timer_sec = maxf(_map_wake_timer_sec, 1.2)
+			if _subviewport.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+				_subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+				_world_map.call("set_rendering_active", true)
+			OS.low_processor_usage_mode = false
+		else:
+			if _map_wake_timer_sec > 0.0:
+				_map_wake_timer_sec -= delta
+			else:
+				if _subviewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+					_subviewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+					_world_map.call("set_rendering_active", false)
+				if _perf_low_proc_idle:
+					OS.low_processor_usage_mode = true
 
 	var modal_blocking: bool = (
 		not _game_shell.visible
@@ -366,12 +697,14 @@ func _process(delta: float) -> void:
 		or (_advisor_overlay != null and _advisor_overlay.visible)
 		or (_settings_modal != null and _settings_modal.visible)
 		or (_help_sheet != null and _help_sheet.visible)
+		or (_force_inspector_drawer != null and _force_inspector_drawer.visible)
 	)
 
+	var eff_speed: int = _get_effective_speed()
 	var dip_mult: float = 1.0
-	if _time_speed_mode == 5:
+	if eff_speed == 5:
 		dip_mult = 2.6
-	elif _time_speed_mode == 10:
+	elif eff_speed == 10:
 		dip_mult = 4.8
 
 	if typeof(state.active_diplomatic_mission) == TYPE_DICTIONARY and not modal_blocking:
@@ -383,21 +716,26 @@ func _process(delta: float) -> void:
 			SaveManagerScript.save_game(state)
 			_map_tab.show_feedback(str(outcome.get("message", "")))
 			_refresh_all()
+			_present_diplomatic_outcome_popup(outcome)
 		elif bool(step_res.get("phase_changed", false)):
-			_map_tab.refresh(state, catalog, selected_country_id, _audio_mgr)
+			_dirty_tabs["map"] = true
+			if active_tab == "map":
+				_refresh_tab_if_dirty("map")
 
-	if not modal_blocking and _time_speed_mode > 0:
-		var clk_res: Dictionary = WeeklyClockSystemScript.tick(state, catalog, _week_accum_sec, delta, _time_speed_mode, true)
+	if not modal_blocking and eff_speed > 0:
+		var clk_res: Dictionary = WeeklyClockSystemScript.tick(state, catalog, _week_accum_sec, delta, eff_speed, true)
 		_week_accum_sec = float(clk_res.get("accum_sec", 0.0))
 		var weeks_adv: int = int(clk_res.get("weeks_advanced", 0))
 		var q_completed: bool = bool(clk_res.get("quarter_completed", false))
 		var evs: Array = clk_res.get("events", []) as Array
 		if weeks_adv > 0:
-			_top_hud.set_time_state(_time_speed_mode, state.current_week, state.era)
+			# In-place zero-churn HUD update every week!
+			_top_hud.refresh_weekly_in_place(state)
 			if not evs.is_empty():
-				_map_tab.show_feedback(str(evs[evs.size() - 1]))
+				var latest_ev: String = str(evs[evs.size() - 1])
+				_map_tab.show_feedback(latest_ev)
 				if _audio_mgr != null:
-					_audio_mgr.play_sfx("crisis_alert" if str(evs[evs.size() - 1]).find("ATAQUE") != -1 else "turn_advance")
+					_audio_mgr.play_sfx("crisis_alert" if latest_ev.find("ATAQUE") != -1 or latest_ev.find("ROMPIDA") != -1 else "turn_advance")
 			if q_completed or not evs.is_empty():
 				_refresh_all()
 				if _present_next_modal_if_needed():
@@ -411,16 +749,53 @@ func _process(delta: float) -> void:
 					_turn_report_modal.show_report(state.last_turn_report as Dictionary, state)
 
 
-func _on_time_speed_toggled() -> void:
-	_time_speed_mode = WeeklyClockSystemScript.cycle_speed(_time_speed_mode)
+func _on_pause_toggled() -> void:
+	_clock_paused = not _clock_paused
 	_week_accum_sec = 0.0
+	_wake_map_viewport(1.6)
 	if _audio_mgr != null:
 		_audio_mgr.play_sfx("click")
+	_sync_clock_ui_and_map()
+
+
+func _on_time_speed_toggled() -> void:
+	_active_speed_mode = WeeklyClockSystemScript.cycle_active_speed(_active_speed_mode)
+	_week_accum_sec = 0.0
+	_wake_map_viewport(1.2)
+	if _audio_mgr != null:
+		_audio_mgr.play_sfx("click")
+	_sync_clock_ui_and_map()
+
+
+func _sync_clock_ui_and_map() -> void:
 	if _top_hud != null and state != null:
-		_top_hud.set_time_state(_time_speed_mode, state.current_week, state.era)
+		_top_hud.set_time_state(_clock_paused, _active_speed_mode, state.current_week, state.era)
 	if _world_map != null:
-		var anim_sc: float = 1.0 if _time_speed_mode == 0 else WeeklyClockSystemScript.get_map_animation_scale(_time_speed_mode)
+		var eff: int = _get_effective_speed()
+		var anim_sc: float = 1.0 if eff == 0 else WeeklyClockSystemScript.get_map_animation_scale(eff)
 		_world_map.call("set_animation_speed_scale", anim_sc)
+
+
+func _on_map_drag_started() -> void:
+	if active_tab == "map" and _map_tab != null and not _map_tab.is_collapsed:
+		_map_tab.set_collapsed(true)
+
+
+func _on_resource_strip_input(event: InputEvent) -> void:
+	var tapped: bool = (
+		(event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT)
+		or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)
+	)
+	if tapped:
+		if _audio_mgr != null:
+			_audio_mgr.play_sfx("click")
+		_open_complete_glossary("map")
+
+
+func _on_oil_shortcut_pressed() -> void:
+	_on_tab_selected("country")
+	if _country_tab != null:
+		_country_tab.call("focus_oil_supply")
 
 
 func _open_advisor_help(screen_id: String) -> void:
@@ -428,6 +803,58 @@ func _open_advisor_help(screen_id: String) -> void:
 		var era_id: int = state.era if state != null else 1
 		_advisor_overlay.call("set_era_style", era_id)
 		_advisor_overlay.call("open_help_for_screen", screen_id, settings, _audio_mgr)
+
+
+func _open_complete_glossary(_screen_id: String = "map") -> void:
+	if _help_sheet == null:
+		return
+	var era: int = state.era if state != null else 1
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(era)
+	var acc: Color = pal["accent"] as Color
+	var sec: Color = pal["accent_secondary"] as Color
+	var ok_c: Color = pal["ok"] as Color
+	var warn_c: Color = pal["warn"] as Color
+	var dng_c: Color = pal["danger"] as Color
+
+	var items: Array = [
+		{
+			"icon": "treasury",
+			"title": "Escala Financeira ($ mil · $ M · $ B)",
+			"color": acc,
+			"body": "Os valores do Tesouro usam escala macroeconômica real: '$ mil' = milhares, '$ M' = milhões (ex.: Recrutar 1 Divisão custa $ 20M) e '$ B' = bilhões ($ 1,25B = 1.250 milhões)."
+		},
+		{
+			"icon": "ore",
+			"title": "MIN (Minério) · PET (Petróleo) · ALI (Alimentos)",
+			"color": warn_c,
+			"body": "MIN sustenta indústrias, mobilização de divisões e fabricação na Oficina. PET move tanques, aviões, navios e ofensivas — se zerar, a eficiência militar cai -35%! ALI alimenta população e tropas."
+		},
+		{
+			"icon": "refinery",
+			"title": "O que fazer quando faltar Petróleo (PET)?",
+			"color": ok_c,
+			"body": "1) Na aba PAÍS, invista na Indústria Petrolífera Nacional (3 níveis: +3, +6 e +10 PET/turno permanentes com refinarias e combustível sintético).\n2) Compre lotes imediatos (+12 PET) no Mercado Global de aliados/neutros.\n3) No Mapa, firme um Acordo Secreto com países petrolíferos ou apoie aliados em guerra."
+		},
+		{
+			"icon": "science",
+			"title": "P&D · CORRIDA (Era II) · CIBER (Era III)",
+			"color": sec,
+			"body": "P&D são Pontos de Pesquisa acumulados pelo orçamento de Ciência para desbloquear novas peças na Oficina. CORRIDA (0–100) mede a corrida armamentista/nuclear na Era II (Guerra Fria). CIBER (0–100) mede sua defesa contra ataques cibernéticos na Era III (< 40 reduz combate em -10%)."
+		},
+		{
+			"icon": "spy",
+			"title": "Espionagem, Tecnologia e Acordos Secretos",
+			"color": HollowayThemeScript.STATUS_INTEL,
+			"body": "• Espionagem (Era II+, $ 16M): rouba +14 P&D imediatos, eleva Espionagem +6 e Corrida +3, mas reduz relação com o alvo (-8) e sobe Tensão (+2.5).\n• Pesquisar Tecnologia na Oficina: desbloqueia motores, blindagens e armas da Era atual (substituindo modelos antigos que operam a 78% ou 55%).\n• Acordo Secreto ($ 14M com neutros): fornece suprimentos baratos por turno sem exigir aliança formal."
+		},
+		{
+			"icon": "sword",
+			"title": "Declaração de Guerra, Frentes & Botão Enviar Ofensiva",
+			"color": dng_c,
+			"body": "Declarar guerra abre uma Frente Ativa com linhas de ataque 3D no mapa. Use [+1] ou [MÁX] para enviar divisões da reserva e toque em 'ENVIAR OFENSIVA' para lançar assalto (+15% poder, avanço inicial imediato e progressão semana a semana no relógio 1x/5x/10x). Ao vencer (+100%), você saqueia recursos e escolhe Ocupação Cooperativa (30%) ou Extração Militar (70%)."
+		}
+	]
+	_help_sheet.call("open", "GUIA COMPLETO · SIGLAS, RECURSOS & AÇÕES", items)
 
 
 func _on_help_requested(_title_text: String, _items: Array) -> void:
@@ -447,11 +874,38 @@ func _apply_all_settings() -> void:
 	if _top_hud != null:
 		_top_hud.set_muted(bool(settings.master_muted))
 
+	var specs: Dictionary = _perf_mgr.call("configure_from_setting", settings.graphics_quality) as Dictionary
+	_apply_performance_specs(specs)
+
+
+func _apply_performance_specs(specs: Dictionary) -> void:
+	var sc: float = float(specs.get("scale", 1.0))
+	var msaa: int = int(specs.get("msaa", 0))
+	var glass_q: int = int(specs.get("glass_quality", 1))
+	var glass_blur: float = float(specs.get("glass_blur_radius", 1.6))
+	var zero_copy: bool = bool(specs.get("glass_zero_copy", false))
+	var sec_shadows: bool = bool(specs.get("secondary_shadows", true))
+	var grain_on: bool = bool(specs.get("grain_enabled", true))
+	var mini_shrink: int = int(specs.get("mini_stretch_shrink", 1))
+	var mini_fps: int = int(specs.get("mini_fps_cap", 60))
+	var hangar_segs: int = int(specs.get("hangar_segments", 32))
+	var max_fps: int = int(specs.get("max_fps", 60))
+
+	_perf_zero_copy_glass = zero_copy
+	_perf_low_proc_idle = bool(specs.get("low_processor_idle", false))
+
+	HollowayThemeScript.set_liquid_glass_quality(glass_q, glass_blur, zero_copy)
+	HollowayThemeScript.set_grain_enabled(grain_on, get_tree())
+	_sync_glass_backbuffer()
+
+	if _world_map != null:
+		_world_map.call("apply_performance_specs", sc, msaa, sec_shadows, mini_shrink, mini_fps)
+	if _workshop_tab != null:
+		_workshop_tab.call("apply_graphics_specs", sc, msaa, hangar_segs)
+
 	if DisplayServer.get_name() == "headless":
 		return
-	var specs: Dictionary = settings.get_graphics_specs()
-	var sc: float = float(specs.get("scale", 1.5))
-	var msaa: int = int(specs.get("msaa", 1))
+	Engine.max_fps = max_fps
 	var root_vp: Viewport = get_viewport()
 	if root_vp != null:
 		root_vp.scaling_3d_scale = sc
@@ -459,8 +913,6 @@ func _apply_all_settings() -> void:
 	if _subviewport != null:
 		_subviewport.scaling_3d_scale = sc
 		_subviewport.msaa_3d = msaa as Viewport.MSAA
-	if _workshop_tab != null:
-		_workshop_tab.call("apply_graphics_specs", sc, msaa)
 
 
 func _on_advisor_tips_reset() -> void:
@@ -516,12 +968,17 @@ func _update_responsive_heights() -> void:
 
 
 func _show_title_screen() -> void:
-	theme = HollowayThemeScript.build_theme(HollowayThemeScript.ACCENT_PRIMARY, 1)
+	if _last_applied_theme_era != 1:
+		theme = HollowayThemeScript.build_theme(HollowayThemeScript.ACCENT_PRIMARY, 1)
+		_last_applied_theme_era = 1
 	_refresh_entry_screens()
 	_title_screen.visible = true
 	_nation_select.visible = false
 	_candidacy_screen.visible = false
+	if _cabinet_formation_screen != null:
+		_cabinet_formation_screen.visible = false
 	_game_shell.visible = false
+	_update_viewport_gating()
 	if _audio_mgr != null:
 		_audio_mgr.set_era_music(1)
 	if _advisor_overlay != null:
@@ -529,12 +986,17 @@ func _show_title_screen() -> void:
 
 
 func _show_nation_select() -> void:
-	theme = HollowayThemeScript.build_theme(HollowayThemeScript.ACCENT_PRIMARY, 1)
+	if _last_applied_theme_era != 1:
+		theme = HollowayThemeScript.build_theme(HollowayThemeScript.ACCENT_PRIMARY, 1)
+		_last_applied_theme_era = 1
 	_refresh_entry_screens()
 	_title_screen.visible = false
 	_nation_select.visible = true
 	_candidacy_screen.visible = false
+	if _cabinet_formation_screen != null:
+		_cabinet_formation_screen.visible = false
 	_game_shell.visible = false
+	_update_viewport_gating()
 	if _advisor_overlay != null:
 		_advisor_overlay.call("_close_overlay")
 
@@ -547,6 +1009,7 @@ func _on_open_candidacy_prologue(country_id: String) -> void:
 	_title_screen.visible = false
 	_nation_select.visible = false
 	_game_shell.visible = false
+	_update_viewport_gating()
 	_candidacy_screen.visible = true
 	_candidacy_screen.call("start_for_country", country_id, catalog, _audio_mgr, -1, diff_mode, time_mode)
 	if _advisor_overlay != null:
@@ -554,30 +1017,69 @@ func _on_open_candidacy_prologue(country_id: String) -> void:
 		_advisor_overlay.call("try_show_for_screen", "candidacy", settings, _audio_mgr)
 
 
+func _save_state_safely() -> void:
+	if state != null:
+		SaveManagerScript.save_game(state)
+
+
 func _on_candidacy_finished(final_state: RefCounted) -> void:
-	SaveManagerScript.save_game(final_state)
+	# Pós-eleição: abre a Formação Estratégica do Gabinete (4 pastas) antes de entrar no Mapa!
+	_title_screen.visible = false
+	_nation_select.visible = false
+	_candidacy_screen.visible = false
+	_game_shell.visible = false
+	_update_viewport_gating()
+	if _cabinet_formation_screen != null:
+		_cabinet_formation_screen.visible = true
+		_cabinet_formation_screen.call("start_for_state", final_state, catalog, _audio_mgr)
+	else:
+		enter_campaign(final_state)
+		call_deferred("_save_state_safely")
+
+
+func _on_cabinet_formation_confirmed(final_state: RefCounted) -> void:
 	enter_campaign(final_state)
+	call_deferred("_save_state_safely")
 
 
 func enter_campaign(campaign_state: RefCounted) -> void:
 	state = campaign_state
-	_time_speed_mode = 0
+	_clock_paused = true
+	_active_speed_mode = 1
 	_week_accum_sec = 0.0
 	selected_country_id = state.player_country_id
 	_title_screen.visible = false
 	_nation_select.visible = false
 	_candidacy_screen.visible = false
+	if _cabinet_formation_screen != null:
+		_cabinet_formation_screen.visible = false
 	if _ending_modal != null:
 		_ending_modal.visible = false
 	_game_shell.visible = true
-	_layout_game_shell()
 	if _audio_mgr != null:
 		_audio_mgr.set_era_music(state.era)
+	# Populate labels once (also calls refresh_state once) — avoid redundant double refresh_state & double layout!
 	_world_map.populate_countries(catalog, state)
 	_world_map.focus_country(catalog, selected_country_id, true)
-	_on_tab_selected("map")
-	_refresh_all()
+	_mark_all_tabs_dirty()
+	_world_map_dirty = false
+	active_tab = "map"
+	_bottom_nav.set_active_tab("map")
+	_viewport_container.visible = true
+	_map_overlay_vbox.visible = true
+	_cabinet_tab.visible = false
+	_country_tab.visible = false
+	_workshop_tab.visible = false
+	_update_viewport_gating()
+	_sync_clock_ui_and_map()
+	_top_hud.refresh(state, catalog)
+	_bottom_nav.set_turn_button_state(state.era_transition_ready, state.get_unresolved_crises().size(), state.era, state.victory_completed)
+	_refresh_resource_strip()
+	_refresh_tab_if_dirty("map")
 	_layout_game_shell()
+	if _advisor_overlay != null:
+		_advisor_overlay.call("set_era_style", state.era)
+		_advisor_overlay.call("try_show_for_screen", "map", settings, _audio_mgr)
 	if state.total_turns_elapsed == 0 and state.timeline_mode == "divergent" and not state.alt_history_bulletins.is_empty() and _shown_bulletin_campaign_id != state.campaign_id:
 		_shown_bulletin_campaign_id = state.campaign_id
 		_crisis_modal.call("show_alt_history_bulletins", state.alt_history_bulletins, state.era)
@@ -600,10 +1102,13 @@ func _on_continue_save() -> void:
 	var loaded: Dictionary = SaveManagerScript.load_game()
 	if bool(loaded.get("ok", false)) and loaded.get("state", null) != null:
 		enter_campaign(loaded["state"] as RefCounted)
+		if bool(loaded.get("recovered_from_backup", false)):
+			_map_tab.show_feedback("Campanha restaurada com segurança a partir do backup íntegro (.bak).")
 
 
 func _on_map_gui_input(event: InputEvent) -> void:
 	if _world_map != null and active_tab == "map":
+		_wake_map_viewport(1.6)
 		var pos: Vector2 = Vector2.ZERO
 		if event is InputEventMouse:
 			pos = (event as InputEventMouse).position
@@ -620,6 +1125,7 @@ func _on_recenter_map() -> void:
 	selected_country_id = state.player_country_id
 	_world_map.focus_country(catalog, state.player_country_id, false)
 	_world_map.refresh_state(catalog, state)
+	_map_tab.set_collapsed(false)
 	_map_tab.refresh(state, catalog, selected_country_id, _audio_mgr)
 
 
@@ -628,19 +1134,48 @@ func _on_country_selected(country_id: String) -> void:
 	if _audio_mgr != null:
 		_audio_mgr.play_sfx("click")
 	_world_map.refresh_state(catalog, state)
+	_map_tab.set_collapsed(false)
 	_map_tab.refresh(state, catalog, selected_country_id, _audio_mgr)
+
+
+func _mark_all_tabs_dirty() -> void:
+	_dirty_tabs["map"] = true
+	_dirty_tabs["cabinet"] = true
+	_dirty_tabs["country"] = true
+	_dirty_tabs["workshop"] = true
+	_world_map_dirty = true
+
+
+func _refresh_tab_if_dirty(tab_id: String) -> void:
+	if state == null or not bool(_dirty_tabs.get(tab_id, true)):
+		return
+	_dirty_tabs[tab_id] = false
+	match tab_id:
+		"map":
+			if _world_map_dirty:
+				_world_map.refresh_state(catalog, state)
+				_world_map_dirty = false
+			_map_tab.refresh(state, catalog, selected_country_id, _audio_mgr)
+		"cabinet":
+			_cabinet_tab.refresh(state, catalog, _audio_mgr)
+		"country":
+			_country_tab.refresh(state, catalog, _audio_mgr)
+		"workshop":
+			_workshop_tab.refresh(state, catalog, _audio_mgr)
 
 
 func _on_tab_selected(tab_id: String) -> void:
 	var changed: bool = (active_tab != tab_id)
 	active_tab = tab_id
 	_bottom_nav.set_active_tab(tab_id)
-	# Keep MapViewportContainer alive & visible behind translucent chrome!
 	_viewport_container.visible = true
 	_map_overlay_vbox.visible = (tab_id == "map")
 	_cabinet_tab.visible = (tab_id == "cabinet")
 	_country_tab.visible = (tab_id == "country")
 	_workshop_tab.visible = (tab_id == "workshop")
+
+	_update_viewport_gating()
+	_refresh_tab_if_dirty(tab_id)
 
 	if changed:
 		if tab_id == "cabinet":
@@ -652,7 +1187,6 @@ func _on_tab_selected(tab_id: String) -> void:
 		elif tab_id == "map":
 			UIFxScript.animate_tab_enter(_map_overlay_vbox)
 
-	_refresh_all()
 	_layout_game_shell()
 
 	if _game_shell.visible and _advisor_overlay != null:
@@ -664,20 +1198,24 @@ func _on_tab_selected(tab_id: String) -> void:
 func _refresh_all() -> void:
 	if state == null:
 		return
-	var era_pal: Dictionary = HollowayThemeScript.get_era_palette(state.era)
-	theme = HollowayThemeScript.build_theme(era_pal["accent"] as Color, state.era)
+	_wake_map_viewport(1.6)
+	if _last_applied_theme_era != state.era:
+		var era_pal: Dictionary = HollowayThemeScript.get_era_palette(state.era)
+		theme = HollowayThemeScript.build_theme(era_pal["accent"] as Color, state.era)
+		_last_applied_theme_era = state.era
 	if _audio_mgr != null:
 		_audio_mgr.set_era_music(state.era)
 	if _advisor_overlay != null:
 		_advisor_overlay.call("set_era_style", state.era)
 	_top_hud.refresh(state, catalog)
+	_top_hud.set_time_state(_clock_paused, _active_speed_mode, state.current_week, state.era)
 	_bottom_nav.set_turn_button_state(state.era_transition_ready, state.get_unresolved_crises().size(), state.era, state.victory_completed)
 	_refresh_resource_strip()
-	_world_map.refresh_state(catalog, state)
-	_map_tab.refresh(state, catalog, selected_country_id, _audio_mgr)
-	_cabinet_tab.refresh(state, catalog, _audio_mgr)
-	_country_tab.refresh(state, catalog, _audio_mgr)
-	_workshop_tab.refresh(state, catalog, _audio_mgr)
+	_refresh_force_sidebar()
+
+	# Dirty-Flag Lazy UI: rebuild ONLY the active tab immediately; mark hidden tabs dirty!
+	_mark_all_tabs_dirty()
+	_refresh_tab_if_dirty(active_tab)
 	_layout_game_shell()
 
 
@@ -687,8 +1225,10 @@ func _refresh_resource_strip() -> void:
 		child.queue_free()
 
 	var mono_f: Font = HollowayThemeScript.get_font_mono()
+	var disp_f: Font = HollowayThemeScript.get_font_display(state.era)
 	var pal: Dictionary = HollowayThemeScript.get_era_palette(state.era)
-	_resource_strip_panel.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(state.era, 14, 16, 10, 0.80))
+	_resource_strip_panel.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(state.era, 16, 18, 12, 0.78))
+	HollowayThemeScript.apply_liquid_glass(_resource_strip_panel, state.era, "pill")
 
 	var stock: Dictionary = state.nation.get("stockpile", {}) as Dictionary
 	var ore: float = float(stock.get("ore", 0.0))
@@ -704,16 +1244,27 @@ func _refresh_resource_strip() -> void:
 	var sec_col: Color = pal["accent_secondary"] as Color
 
 	_add_strip_item(ICON_ORE, "%.0f" % ore, "MIN", warn_col if ore < 10.0 else acc_col, mono_f)
-	_add_strip_item(ICON_OIL, "%.0f" % oil, "PET", warn_col if oil < 10.0 else acc_col.lightened(0.15), mono_f)
+	_add_strip_item(ICON_OIL, "%.0f" % oil, "PET", dng_col if oil < 8.0 else (warn_col if oil < 14.0 else acc_col.lightened(0.15)), mono_f)
 	_add_strip_item(ICON_FOOD, "%.0f" % food, "ALI", warn_col if food < 12.0 else ok_col, mono_f)
 	_add_strip_item(ICON_SCIENCE, "%.0f" % rp, "P&D", sec_col, mono_f)
 
 	if state.era == 2:
-		_add_strip_text_pill("CORRIDA %.0f" % state.arms_race_index, sec_col, mono_f)
+		_add_strip_item(IconRegistryScript.get_icon_path("rocket"), "%.0f" % state.arms_race_index, "CORRIDA", sec_col, mono_f)
 	elif state.era == 3:
-		_add_strip_text_pill("CIBER %.0f" % state.cyber_defense_level, sec_col, mono_f)
+		_add_strip_item(IconRegistryScript.get_icon_path("cyber"), "%.0f" % state.cyber_defense_level, "CIBER", sec_col, mono_f)
 	if fronts_cnt > 0:
-		_add_strip_text_pill("⚔ %d" % fronts_cnt, dng_col, mono_f)
+		_add_strip_item(IconRegistryScript.get_icon_path("sword"), "%d" % fronts_cnt, "FRENTES", dng_col, mono_f)
+
+	# 1-Tap Critical Oil Alert shortcut straight to Global Market / National Oil Industry!
+	if _oil_alert_btn != null:
+		var critical_oil: bool = (oil < 10.0)
+		_oil_alert_btn.visible = critical_oil
+		if critical_oil:
+			_oil_alert_btn.text = "PET %.0f · RESOLVER" % oil
+			if disp_f != null:
+				_oil_alert_btn.add_theme_font_override("font", disp_f)
+			UIFxScript.style_primary(_oil_alert_btn, state.era, dng_col if oil < 5.0 else warn_col, oil >= 5.0, 14, 10, 14)
+			IconRegistryScript.apply_button_icon(_oil_alert_btn, "warning", Color("#0D1014") if oil >= 5.0 else Color.WHITE)
 
 
 func _add_strip_item(icon_path: String, val_str: String, label_str: String, tint: Color, mono_f: Font) -> void:
@@ -722,10 +1273,11 @@ func _add_strip_item(icon_path: String, val_str: String, label_str: String, tint
 	hb.add_theme_constant_override("separation", 6)
 	_resource_strip_hbox.add_child(hb)
 
-	if ResourceLoader.exists(icon_path):
+	var itex: Texture2D = ResourceCacheScript.get_texture(icon_path)
+	if itex != null:
 		var ir: TextureRect = TextureRect.new()
-		ir.texture = load(icon_path) as Texture2D
-		ir.custom_minimum_size = Vector2(24, 24)
+		ir.texture = itex
+		ir.custom_minimum_size = Vector2(26, 26)
 		ir.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -736,7 +1288,7 @@ func _add_strip_item(icon_path: String, val_str: String, label_str: String, tint
 	var v: Label = Label.new()
 	v.text = val_str
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_font_size_override("font_size", 26)
+	v.add_theme_font_size_override("font_size", 28)
 	v.add_theme_color_override("font_color", Color.WHITE)
 	if mono_f != null:
 		v.add_theme_font_override("font", mono_f)
@@ -745,7 +1297,7 @@ func _add_strip_item(icon_path: String, val_str: String, label_str: String, tint
 	var l: Label = Label.new()
 	l.text = label_str
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_font_size_override("font_size", 25)
 	l.add_theme_color_override("font_color", HollowayThemeScript.TEXT_SECONDARY)
 	hb.add_child(l)
 
@@ -754,7 +1306,7 @@ func _add_strip_text_pill(txt: String, col: Color, mono_f: Font) -> void:
 	var l: Label = Label.new()
 	l.text = txt
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", 24)
+	l.add_theme_font_size_override("font_size", 26)
 	l.add_theme_color_override("font_color", col)
 	if mono_f != null:
 		l.add_theme_font_override("font", mono_f)
@@ -779,6 +1331,12 @@ func _present_next_modal_if_needed() -> bool:
 	if typeof(state.pending_random_event) == TYPE_DICTIONARY:
 		_crisis_modal.call("show_random_event", state.pending_random_event as Dictionary, state.era)
 		return true
+	if typeof(state.last_diplomatic_outcome) == TYPE_DICTIONARY:
+		var dip_out: Dictionary = state.last_diplomatic_outcome as Dictionary
+		var dip_oid: String = str(dip_out.get("outcome_id", str(dip_out.get("message", ""))))
+		if not dip_oid.is_empty() and dip_oid != _shown_diplomatic_outcome_id:
+			_present_diplomatic_outcome_popup(dip_out)
+			return true
 	if state.victory_completed and typeof(state.ending_record) == TYPE_DICTIONARY and _shown_victory_campaign_id != state.campaign_id:
 		_shown_victory_campaign_id = state.campaign_id
 		_ending_modal.call("show_ending", state.ending_record as Dictionary, state.era)
@@ -809,6 +1367,9 @@ func _on_next_turn_pressed() -> void:
 		_refresh_all()
 		if bool(tr_res.get("ok", false)) and typeof(tr_res.get("transition", null)) == TYPE_DICTIONARY:
 			_turn_report_modal.show_era_transition(tr_res["transition"] as Dictionary, state.era)
+			if _advisor_overlay != null and settings != null:
+				var adv_key: String = "era2_workshop_unlock" if state.era == 2 else "era3_workshop_unlock"
+				_advisor_overlay.call("try_show_for_screen", adv_key, settings, _audio_mgr)
 		return
 
 	if _audio_mgr != null:
@@ -824,6 +1385,15 @@ func _on_next_turn_pressed() -> void:
 		_ending_modal.call("show_ending", state.ending_record as Dictionary, state.era)
 	elif bool(res.get("ok", false)) and typeof(res.get("report", null)) == TYPE_DICTIONARY:
 		_turn_report_modal.show_report(res["report"] as Dictionary, state)
+
+
+func _present_diplomatic_outcome_popup(outcome: Dictionary) -> void:
+	if outcome.is_empty() or _crisis_modal == null or state == null:
+		return
+	var oid: String = str(outcome.get("outcome_id", str(outcome.get("message", ""))))
+	if not oid.is_empty():
+		_shown_diplomatic_outcome_id = oid
+	_crisis_modal.call("show_diplomatic_outcome", outcome, state.era)
 
 
 func _on_turn_report_closed() -> void:
@@ -850,6 +1420,14 @@ func _on_random_event_choice(event_id: String, choice_id: String) -> void:
 
 func _on_market_purchase(seller_id: String, resource_key: String) -> void:
 	var res: Dictionary = MarketSystemScript.buy_resource_lot(state, catalog, seller_id, resource_key)
+	if bool(res.get("ok", false)):
+		SaveManagerScript.save_game(state)
+	_country_tab.call("show_feedback", str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_oil_industry_upgrade() -> void:
+	var res: Dictionary = EconomySystemScript.invest_national_oil_industry(state, catalog)
 	if bool(res.get("ok", false)):
 		SaveManagerScript.save_game(state)
 	_country_tab.call("show_feedback", str(res.get("message", "")))
@@ -936,6 +1514,20 @@ func _on_front_divisions_changed(front_id: String, delta: int) -> void:
 	_refresh_all()
 
 
+func _on_front_max_requested(front_id: String) -> void:
+	var res: Dictionary = BlocAIScript.assign_max_divisions_to_front(state, front_id)
+	_map_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_front_offensive_requested(front_id: String) -> void:
+	var res: Dictionary = BlocAIScript.launch_front_offensive(state, catalog, front_id)
+	if bool(res.get("ok", false)):
+		SaveManagerScript.save_game(state)
+	_map_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+
+
 func _on_minister_appointed(ministry: String, minister_id: String) -> void:
 	var res: Dictionary = CabinetSystemScript.appoint_minister(state, catalog, ministry, minister_id)
 	_cabinet_tab.show_feedback(str(res.get("message", "")))
@@ -970,4 +1562,52 @@ func _on_vehicle_blueprint_create(vehicle_type: String, bp_name: String, slot_pa
 func _on_production_start(blueprint_id: String) -> void:
 	var res: Dictionary = WeaponDesignerScript.start_production(state, blueprint_id)
 	_workshop_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_production_pause_toggled(order_id: String) -> void:
+	var res: Dictionary = WeaponDesignerScript.toggle_pause_production(state, order_id)
+	_workshop_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_production_cancel(order_id: String) -> void:
+	var res: Dictionary = WeaponDesignerScript.cancel_production_order(state, order_id)
+	if bool(res.get("ok", false)):
+		SaveManagerScript.save_game(state)
+	_workshop_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_blueprint_archive_toggled(blueprint_id: String, archived: bool) -> void:
+	var res: Dictionary = WeaponDesignerScript.archive_blueprint(state, blueprint_id, archived)
+	_workshop_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_units_retire(blueprint_id: String, quantity: int) -> void:
+	var res: Dictionary = WeaponDesignerScript.retire_obsolete_units(state, blueprint_id, quantity)
+	if bool(res.get("ok", false)):
+		SaveManagerScript.save_game(state)
+	_workshop_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_units_export(blueprint_id: String, quantity: int) -> void:
+	var res: Dictionary = WeaponDesignerScript.export_obsolete_units(state, catalog, blueprint_id, quantity)
+	if bool(res.get("ok", false)):
+		SaveManagerScript.save_game(state)
+	_workshop_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_auto_production_changed(blueprint_id: String, enabled: bool, cadence: String, quantity: int) -> void:
+	var res: Dictionary = ProductionPlannerScript.set_auto_production_rule(state, blueprint_id, enabled, cadence, quantity)
+	_workshop_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_auto_recruit_changed(enabled: bool, target_divisions: int) -> void:
+	var res: Dictionary = ProductionPlannerScript.set_auto_recruit_config(state, enabled, target_divisions)
+	_map_tab.show_feedback(str(res.get("message", "")))
 	_refresh_all()

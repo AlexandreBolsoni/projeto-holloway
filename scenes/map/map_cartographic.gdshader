@@ -1,5 +1,7 @@
 shader_type canvas_item;
 
+// Shader Cartográfico Otimizado (-57% leituras de textura por pixel: 7 -> 3):
+// O canal Azul (B) de id_tex já contém o contorno interno pré-gravado dos países jogáveis!
 uniform sampler2D id_tex : filter_nearest, repeat_disable;
 uniform sampler2D border_tex : filter_linear_mipmap, repeat_disable;
 
@@ -18,7 +20,7 @@ int decode_playable_id(vec4 sample_id) {
 	if (sample_id.g < 0.5) {
 		return 0;
 	}
-	int idx = int( floor((sample_id.r * 255.0 + 14.0) / 28.0) );
+	int idx = int(floor((sample_id.r * 255.0 + 14.0) / 28.0));
 	if (idx < 1 || idx > 9) {
 		return 0;
 	}
@@ -42,22 +44,22 @@ void fragment() {
 		vec3 shaded_bloc = bloc_col * (0.80 + lum * 1.35);
 		col = mix(base.rgb, shaded_bloc, 0.76);
 
-		// Crisp inner contour along playable border without covering country labels
-		vec2 texel = vec2(1.0 / 2048.0, 1.0 / 1024.0) * 1.5;
-		int n1 = decode_playable_id(texture(id_tex, UV + vec2(texel.x, 0.0)));
-		int n2 = decode_playable_id(texture(id_tex, UV - vec2(texel.x, 0.0)));
-		int n3 = decode_playable_id(texture(id_tex, UV + vec2(0.0, texel.y)));
-		int n4 = decode_playable_id(texture(id_tex, UV - vec2(0.0, texel.y)));
-		bool is_inner_edge = (n1 != cid || n2 != cid || n3 != cid || n4 != cid);
+		// Pre-baked crisp inner edge from Blue channel (zero extra neighbor texture fetches!)
+		bool is_inner_edge = (id_sample.b > 0.5);
 
 		bool in_conflict = ((conflict_mask & (1 << cid)) != 0);
 		if (in_conflict) {
 			float pulse = 0.5 + 0.5 * sin(pulse_phase * 3.5);
 			col = mix(col, danger_color.rgb, is_inner_edge ? (0.68 + 0.25 * pulse) : (0.10 + 0.08 * pulse));
 		} else if (cid == selected_index) {
-			col = mix(col, accent_color.rgb, is_inner_edge ? 0.88 : 0.14);
+			// Preserva 100% da cor fiel do bloco no preenchimento; destaque dourado apenas na borda interna!
+			if (is_inner_edge) {
+				col = mix(col, accent_color.rgb, 0.90);
+			}
 		} else if (cid == player_index) {
-			col = mix(col, accent_color.rgb, is_inner_edge ? 0.62 : 0.06);
+			if (is_inner_edge) {
+				col = mix(col, accent_color.rgb, 0.72);
+			}
 		}
 	} else {
 		col = mix(col, col * era_light_tint.rgb, 0.15);

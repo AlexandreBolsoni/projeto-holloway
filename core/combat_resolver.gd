@@ -8,7 +8,9 @@ static func resolve_fronts(
 	state: RefCounted,
 	multipliers: Dictionary,
 	supply_factor: float,
-	rng: RefCounted
+	rng: RefCounted,
+	step_scale: float = 1.0,
+	weekly_mode: bool = false
 ) -> Array:
 	var reports: Array = []
 	var active_count: int = state.get_active_fronts_count()
@@ -66,14 +68,19 @@ static func resolve_fronts(
 
 		var assigned_divs: int = int(front.get("player_divisions_assigned", 0))
 		var infantry_power: float = float(assigned_divs) * 14.0
-		var raw_player_power: float = infantry_power + arsenal_power_per_front + allied_front_power
+		var offensive_active: bool = bool(front.get("offensive_launched", false))
+		var offensive_mult: float = 1.15 if (offensive_active and bool(front.get("offensive_fueled", true))) else (1.05 if offensive_active else 1.0)
+		var raw_player_power: float = (infantry_power + arsenal_power_per_front + allied_front_power) * offensive_mult
 		var effective_player_power: float = raw_player_power * defense_mult * supply_factor * cyber_factor
 		var enemy_strength: float = float(front.get("enemy_strength", 65.0))
 
 		var power_sum: float = maxf(15.0, effective_player_power + enemy_strength)
-		var delta_progress: float = clampf(((effective_player_power - enemy_strength) / power_sum) * 46.0, -24.0, 24.0)
+		var delta_cap: float = 24.0 * clampf(step_scale, 0.15, 1.0)
+		var delta_progress: float = clampf(((effective_player_power - enemy_strength) / power_sum) * 46.0 * step_scale, -delta_cap, delta_cap)
 		var new_progress: float = clampf(float(front.get("progress", 0.0)) + delta_progress, -100.0, 100.0)
 		front["progress"] = roundf(new_progress * 10.0) / 10.0
+		if not weekly_mode:
+			front["offensive_launched"] = false
 
 		var tank_advantage_pct: int = 0
 		if infantry_power > 0.0 and arsenal_power_per_front > 0.0:

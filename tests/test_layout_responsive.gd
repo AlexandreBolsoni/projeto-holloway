@@ -180,15 +180,15 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 		t.assert_near(r_map_vp.size.x, vp_size.x, 1.0, "[%s] Mapa Edge-to-Edge deve cobrir 100%% da largura" % label)
 		t.assert_near(r_map_vp.size.y, vp_size.y, 1.0, "[%s] Mapa Edge-to-Edge deve cobrir 100%% da altura (até a base)" % label)
 
-		# 5B. Zoom all the way out and verify uniform 1:1 camera zoom (no squashing) & zero empty bands above/below [0..1024]
+		# 5B. Zoom all the way out and verify uniform 1:1 camera zoom (no squashing) & unlocked vertical pan bounds
 		for _zi: int in range(12):
 			world_map.call("zoom_camera", 2.5)
 		var cam2d: Camera2D = world_map.get("_camera_2d") as Camera2D
 		cam2d.call("enforce_bounds_immediate")
 		var cam_zoom: Vector2 = world_map.call("get_camera_zoom") as Vector2
-		var vis_map_rect: Rect2 = world_map.call("get_camera_visible_map_rect") as Rect2
+		var pan_y_bounds: Vector2 = cam2d.call("get_vertical_pan_bounds", cam_zoom.x) as Vector2
 		t.assert_near(cam_zoom.x, cam_zoom.y, 0.001, "[%s] Zoom do mapa deve ser uniforme X==Y (zero achatamento cartográfico)" % label)
-		t.assert_true(vis_map_rect.position.y >= -1.0 and vis_map_rect.end.y <= 1025.0, "[%s] Mapa não pode exibir faixas vazias acima ou abaixo no zoom mínimo (vis_y=%.1f..%.1f)" % [label, vis_map_rect.position.y, vis_map_rect.end.y])
+		t.assert_true(pan_y_bounds.y > pan_y_bounds.x + 80.0, "[%s] Arrasto vertical do mapa deve estar livre mesmo no zoom mínimo (bounds=%.1f..%.1f)" % [label, pan_y_bounds.x, pan_y_bounds.y])
 
 		# 5C. Zero overlap between floating TopHud, Stage, and BottomNav
 		t.assert_false(_rects_overlap(r_top, r_stage), "[%s] TopHud e Stage não podem se sobrepor" % label)
@@ -208,7 +208,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 		# 5D. Map overlay containers: zero overlap & MOUSE_FILTER_IGNORE for touch pass-through
 		var overlay_vbox: Control = stage.get_node("MapOverlayVBox") as Control
 		var res_margin: Control = overlay_vbox.get_node("ResourceStripMargin") as Control
-		var res_panel: Control = res_margin.get_node("ResourceStripPanel") as Control
+		var res_panel: Control = res_margin.find_child("ResourceStripPanel", true, false) as Control
 		var touch_spacer: Control = overlay_vbox.get_node("MapTouchSpacer") as Control
 		var card_margin: Control = overlay_vbox.get_node("MapCardMargin") as Control
 		var map_tab: Control = card_margin.get_node("MapTab") as Control
@@ -227,9 +227,33 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 		t.assert_false(_rects_overlap(r_top, r_res), "[%s] TopHud e faixa de recursos não podem se sobrepor" % label)
 		t.assert_false(_rects_overlap(r_map_card, r_nav), "[%s] MapTab e BottomNav não podem se sobrepor" % label)
 		t.assert_true(r_spacer.size.y >= min_touch_h, "[%s] Área livre de toque do mapa deve ser >= %.0fpx (obtido %.0fpx)" % [label, min_touch_h, r_spacer.size.y])
+
+		# 5D-bis. Validate 4 Right-Edge Force Sidebar buttons NEVER overlap Zoom (+ / - / ◎) or expanded MapTab!
+		var rec_btn: Control = map_tab.find_child("MapRecenterButton", true, false) as Control
+		var zin_btn: Control = map_tab.find_child("MapZoomInButton", true, false) as Control
+		var zout_btn: Control = map_tab.find_child("MapZoomOutButton", true, false) as Control
+		t.assert_true(rec_btn != null and zin_btn != null and zout_btn != null, "[%s] Controles de zoom (+ / - / ◎) devem existir no MapTab" % label)
+		var r_rec: Rect2 = rec_btn.get_global_rect() if rec_btn != null else Rect2()
+		var r_zin: Rect2 = zin_btn.get_global_rect() if zin_btn != null else Rect2()
+		var r_zout: Rect2 = zout_btn.get_global_rect() if zout_btn != null else Rect2()
+		for sb_cat: String in ["tank", "aircraft", "ship", "troops"]:
+			var sb_btn: Control = touch_spacer.find_child("ForceSidebarBtn_%s" % sb_cat, true, false) as Control
+			t.assert_true(sb_btn != null and sb_btn.visible, "[%s] Botão lateral '%s' deve estar visível no mapa" % [label, sb_cat])
+			if sb_btn != null:
+				var r_sb: Rect2 = sb_btn.get_global_rect()
+				t.assert_false(_rects_overlap(r_sb, r_top), "[%s] Botão lateral '%s' não pode sobrepor TopHud" % [label, sb_cat])
+				t.assert_false(_rects_overlap(r_sb, r_res), "[%s] Botão lateral '%s' não pode sobrepor ResourceStrip" % [label, sb_cat])
+				t.assert_false(_rects_overlap(r_sb, r_map_card), "[%s] Botão lateral '%s' não pode sobrepor MapTab expandido" % [label, sb_cat])
+				t.assert_false(_rects_overlap(r_sb, r_nav), "[%s] Botão lateral '%s' não pode sobrepor BottomNav" % [label, sb_cat])
+				t.assert_false(_rects_overlap(r_sb, r_rec), "[%s] Botão lateral '%s' não pode sobrepor botão ◎" % [label, sb_cat])
+				t.assert_false(_rects_overlap(r_sb, r_zin), "[%s] Botão lateral '%s' não pode sobrepor botão +" % [label, sb_cat])
+				t.assert_false(_rects_overlap(r_sb, r_zout), "[%s] Botão lateral '%s' não pode sobrepor botão -" % [label, sb_cat])
+				t.assert_true(r_sb.end.x <= vp_size.x + 1.0 and r_sb.position.x >= 0.0, "[%s] Botão lateral '%s' dentro dos limites horizontais da tela" % [label, sb_cat])
+
 		_assert_min_font_size(t, top_hud, 22, "%s · TopHud" % label)
 		_assert_min_font_size(t, bottom_nav, 22, "%s · BottomNav" % label)
 		_assert_min_font_size(t, map_tab, 22, "%s · MapTab" % label)
+		_assert_min_font_size(t, touch_spacer, 22, "%s · ForceSidebar" % label)
 
 		# 5E. Cabinet, Country & Workshop tabs use 100% GradientProgressBar, zero SegmentedBar, and >= 22px fonts
 		main.call("_on_tab_selected", "cabinet")

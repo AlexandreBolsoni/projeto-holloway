@@ -183,17 +183,34 @@ func set_era_music(era: int, crossfade_sec: float = 1.8) -> bool:
 		_crossfade_tween.chain().tween_callback(func() -> void:
 			if is_instance_valid(out_p):
 				out_p.call("stop")
+				out_p.set("stream", null)
 				out_p.set("volume_db", 0.0)
+			_unload_inactive_era_streams(target_era)
 		)
 	else:
 		if out_p != null:
 			out_p.call("stop")
+			out_p.set("stream", null)
 			out_p.set("volume_db", 0.0)
+		_unload_inactive_era_streams(target_era)
 		in_p.set("volume_db", 0.0)
 		if not is_muted and music_volume > 0.01 and DisplayServer.get_name() != "headless":
 			in_p.call("play")
 
 	return true
+
+
+func _unload_inactive_era_streams(keep_era: int) -> void:
+	var to_erase: Array = []
+	for k: Variant in _era_streams.keys():
+		if int(k) != keep_era:
+			to_erase.append(k)
+	for k2: Variant in to_erase:
+		_era_streams.erase(k2)
+
+
+func get_loaded_era_music_count() -> int:
+	return _era_streams.size()
 
 
 func _resolve_era_stream(era: int) -> Dictionary:

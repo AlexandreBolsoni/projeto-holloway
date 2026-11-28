@@ -4,6 +4,7 @@ extends Control
 signal sheet_closed()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
 var _backdrop: ColorRect
@@ -47,7 +48,8 @@ func _ready() -> void:
 	_sheet.name = "SheetCard"
 	_sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_sheet.mouse_filter = Control.MOUSE_FILTER_STOP
-	_sheet.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(1, 24, 0, 0, 0.97))
+	_sheet.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(1, 24, 0, 0, 0.90))
+	HollowayThemeScript.apply_liquid_glass(_sheet, 1, "modal")
 	layout_vbox.add_child(_sheet)
 
 	_sheet_margin = MarginContainer.new()
@@ -83,12 +85,13 @@ func _ready() -> void:
 
 	_close_btn = Button.new()
 	_close_btn.name = "HelpCloseButton"
-	_close_btn.text = "ENTENDI  ✓"
+	_close_btn.text = "ENTENDI"
 	_close_btn.custom_minimum_size = Vector2(0, 126)
 	_close_btn.add_theme_font_size_override("font_size", 28)
 	if disp_f != null:
 		_close_btn.add_theme_font_override("font", disp_f)
 	UIFxScript.style_primary(_close_btn, 1, Color(0, 0, 0, 0), true, 24, 18, 16)
+	IconRegistryScript.apply_button_icon(_close_btn, "check", Color("#0D1014"))
 	_close_btn.pressed.connect(close_sheet)
 	UIFxScript.bind_button(_close_btn, null, "click", false)
 	vbox.add_child(_close_btn)
@@ -124,23 +127,28 @@ func open(title_text: String, items: Array) -> void:
 		rv.add_theme_constant_override("separation", 6)
 		_items_box.add_child(rv)
 
-		var lbl: Label = Label.new()
-		lbl.text = str(entry.get("title", "")).to_upper()
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.add_theme_font_size_override("font_size", 28)
-		lbl.add_theme_color_override("font_color", entry.get("color", HollowayThemeScript.TEXT_PRIMARY) as Color)
-		if disp_f != null:
-			lbl.add_theme_font_override("font", disp_f)
-		rv.add_child(lbl)
+		var e_col: Color = entry.get("color", HollowayThemeScript.TEXT_PRIMARY) as Color
+		var e_icon: String = str(entry.get("icon", ""))
+		if not e_icon.is_empty():
+			rv.add_child(IconRegistryScript.make_icon_label_row(e_icon, str(entry.get("title", "")).to_upper(), e_col, e_col, 30, 26, disp_f, 10, true))
+		else:
+			var lbl: Label = Label.new()
+			lbl.text = str(entry.get("title", "")).to_upper()
+			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lbl.add_theme_font_size_override("font_size", 30)
+			lbl.add_theme_color_override("font_color", e_col)
+			if disp_f != null:
+				lbl.add_theme_font_override("font", disp_f)
+			rv.add_child(lbl)
 
 		var desc: Label = Label.new()
 		desc.text = str(entry.get("body", ""))
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.add_theme_font_size_override("font_size", 26)
+		desc.add_theme_font_size_override("font_size", 27)
 		desc.add_theme_color_override("font_color", HollowayThemeScript.TEXT_SECONDARY)
 		rv.add_child(desc)
 
-	var desired_scroll_h: float = clampf(float(items.size()) * 175.0, 280.0, vp_h * 0.52)
+	var desired_scroll_h: float = clampf(float(items.size()) * 185.0, 320.0, vp_h * 0.60)
 	_scroll.custom_minimum_size = Vector2(0, desired_scroll_h)
 	_scroll.scroll_vertical = 0
 

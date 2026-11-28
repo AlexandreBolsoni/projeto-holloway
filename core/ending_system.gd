@@ -28,16 +28,16 @@ static func update_turn_streaks_and_check_defeat(
 
 	var warnings: Array[String] = []
 	if state.defensive_fronts_lost_in_era == 1:
-		warnings.append("⚠ ALERTA DE CAPITULAÇÃO: 1 frente defensiva rompida nesta Era! Perder uma 2ª frente defensiva causará rendição territorial.")
+		warnings.append("ALERTA DE CAPITULAÇÃO: 1 frente defensiva rompida nesta Era! Perder uma 2ª frente defensiva causará rendição territorial.")
 	if int(streaks["low_approval"]) > 0:
-		warnings.append("⚠ RISCO DE GOLPE DE ESTADO: Aprovação abaixo de 15%% (%d/%d turnos para queda do governo)!" % [
+		warnings.append("RISCO DE GOLPE DE ESTADO: Aprovação abaixo de 15%% (%d/%d turnos para queda do governo)!" % [
 			int(streaks["low_approval"]),
 			collapse_limit if defeat_enabled else 3
 		])
 	if int(streaks["low_loyalty"]) > 0:
-		warnings.append("⚠ MOTIM MINISTERIAL IMINENTE: Lealdade média do Gabinete abaixo de 20%% (%d/2 turnos)!" % int(streaks["low_loyalty"]))
+		warnings.append("MOTIM MINISTERIAL IMINENTE: Lealdade média do Gabinete abaixo de 20%% (%d/2 turnos)!" % int(streaks["low_loyalty"]))
 	if int(streaks["bankruptcy"]) > 0:
-		warnings.append("⚠ COLAPSO DO TESOURO: Caixa abaixo de -$ 150M (%d/%d turnos para Falência Soberana)!" % [
+		warnings.append("COLAPSO DO TESOURO: Caixa abaixo de -$ 150M (%d/%d turnos para Falência Soberana)!" % [
 			int(streaks["bankruptcy"]),
 			collapse_limit if defeat_enabled else 3
 		])
@@ -208,6 +208,7 @@ static func build_ending_record(
 	return {
 		"id": ending_id,
 		"is_victory": bool(meta["is_victory"]),
+		"badge_icon": str(meta.get("badge_icon", "trophy")),
 		"badge": str(meta["badge"]),
 		"title": str(meta["title"]),
 		"narrative": str(meta["narrative"]),
@@ -226,63 +227,72 @@ static func _ending_metadata(ending_id: String, country_name: String) -> Diction
 		"end_hegemony":
 			return {
 				"is_victory": true,
-				"badge": "🏆 VITÓRIA SUPREMA · FINAL 1/9",
+				"badge_icon": "trophy",
+				"badge": "VITÓRIA SUPREMA · FINAL 1/9",
 				"title": "Hegemonia Global Absoluta",
 				"narrative": "%s reescreveu o século XXI como superpotência incontestável em terra, mar, ar e órbita, ditando o equilíbrio estratégico planetário." % country_name
 			}
 		"end_new_order":
 			return {
 				"is_victory": true,
-				"badge": "🕊 VITÓRIA DIPLOMÁTICA · FINAL 2/9",
+				"badge_icon": "dove",
+				"badge": "VITÓRIA DIPLOMÁTICA · FINAL 2/9",
 				"title": "Arquiteto da Nova Ordem",
 				"narrative": "A história celebra a liderança diplomática de %s: tratados sólidos, defesa mútua e prosperidade democrática moldaram o novo século." % country_name
 			}
 		"end_tech_vanguard":
 			return {
 				"is_victory": true,
-				"badge": "🛰 VITÓRIA CIENTÍFICA · FINAL 3/9",
+				"badge_icon": "satellite",
+				"badge": "VITÓRIA CIENTÍFICA · FINAL 3/9",
 				"title": "Vanguarda Tecnológica",
 				"narrative": "A Oficina Nacional e os centros científicos de %s definiram o padrão mundial de enxames autônomos, radares furtivos e ciberdefesa orbital." % country_name
 			}
 		"end_armed_peace":
 			return {
 				"is_victory": true,
-				"badge": "🛡 VITÓRIA SOBERANA · FINAL 4/9",
+				"badge_icon": "shield",
+				"badge": "VITÓRIA SOBERANA · FINAL 4/9",
 				"title": "Potência da Paz Armada",
 				"narrative": "Enquanto impérios sangraram em guerras de agressão, %s ergueu-se como refúgio próspero, saudável e militarmente inviolável." % country_name
 			}
 		"end_iron_empire":
 			return {
 				"is_victory": true,
-				"badge": "⚔ VITÓRIA AUTORITÁRIA · FINAL 5/9",
+				"badge_icon": "sword",
+				"badge": "VITÓRIA AUTORITÁRIA · FINAL 5/9",
 				"title": "Império de Ferro",
 				"narrative": "%s impôs sua vontade pela força das divisões e pelos tributos de ocupação — temido em todos os continentes sob tensão permanente." % country_name
 			}
 		"defeat_capitulation":
 			return {
 				"is_victory": false,
-				"badge": "🏳 DERROTA MILITAR · FINAL 7/9",
+				"badge_icon": "flag_white",
+				"badge": "DERROTA MILITAR · FINAL 7/9",
 				"title": "Capitulação Territorial",
 				"narrative": "Com duas frentes defensivas rompidas na mesma Era, o Alto Comando de %s foi forçado a assinar o armistício de rendição." % country_name
 			}
 		"defeat_coup":
 			return {
 				"is_victory": false,
-				"badge": "⚠ DERROTA POLÍTICA · FINAL 8/9",
+				"badge_icon": "warning",
+				"badge": "DERROTA POLÍTICA · FINAL 8/9",
 				"title": "Golpe de Estado",
 				"narrative": "Sem respaldo nas ruas nem lealdade no Gabinete, uma junta emergencial destituiu o comando institucional de %s." % country_name
 			}
 		"defeat_bankruptcy":
 			return {
 				"is_victory": false,
-				"badge": "📉 DERROTA FISCAL · FINAL 9/9",
+				"badge_icon": "trend_down",
+				"badge": "DERROTA FISCAL · FINAL 9/9",
 				"title": "Falência Soberana",
 				"narrative": "O colapso prolongado do Tesouro paralisou siderúrgicas, cadeias de suprimento e forças armadas de %s, encerrando o governo." % country_name
 			}
 		_:
 			return {
 				"is_victory": true,
-				"badge": "🎖 VITÓRIA HISTÓRICA · FINAL 6/9",
+				"badge_icon": "medal",
+				"badge": "VITÓRIA HISTÓRICA · FINAL 6/9",
 				"title": "Sobrevivente da História",
 				"narrative": "Entre crises mundiais, corridas armamentistas e reviravoltas inesperadas, %s atravessou de pé nove décadas de história." % country_name
 			}

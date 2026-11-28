@@ -8,7 +8,9 @@ signal save_deleted()
 signal modal_closed()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
+const PerformanceManagerScript = preload("res://core/performance_manager.gd")
 const TacticalDividerScript = preload("res://scenes/ui/components/tactical_divider.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
@@ -87,12 +89,13 @@ func _ready() -> void:
 
 	var close_btn: Button = Button.new()
 	close_btn.name = "CloseSettingsButton"
-	close_btn.text = "CONCLUIR E SALVAR  ✓"
+	close_btn.text = "CONCLUIR E SALVAR"
 	close_btn.custom_minimum_size = Vector2(0, 128)
 	close_btn.add_theme_font_size_override("font_size", 30)
 	if disp_f != null:
 		close_btn.add_theme_font_override("font", disp_f)
 	UIFxScript.style_primary(close_btn, 1, Color(0, 0, 0, 0), true, 24, 18, 16)
+	IconRegistryScript.apply_button_icon(close_btn, "check", Color("#0D1014"))
 	close_btn.pressed.connect(close_modal)
 	UIFxScript.bind_button(close_btn, null, "click", false)
 	outer_vbox.add_child(close_btn)
@@ -144,15 +147,15 @@ func _rebuild_controls() -> void:
 	var sec_acc: Color = pal["accent_secondary"] as Color
 	var disp_f: Font = HollowayThemeScript.get_font_display(era)
 	var mono_f: Font = HollowayThemeScript.get_font_mono()
-	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.96))
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.90))
+	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
 
-	_content_box.add_child(TacticalDividerScript.new().setup("QUALIDADE GRÁFICA E NITIDEZ 3D", era, accent))
+	_content_box.add_child(TacticalDividerScript.new().setup("MODO DE PERFORMANCE & OTIMIZAÇÃO MOBILE", era, accent))
 
 	var gfx_housing: PanelContainer = PanelContainer.new()
 	var sw_sb: StyleBoxFlat = StyleBoxFlat.new()
 	sw_sb.bg_color = pal["base"] as Color
-	sw_sb.border_color = Color(1.0, 1.0, 1.0, 0.10)
-	sw_sb.set_border_width_all(1)
+	sw_sb.set_border_width_all(0)
 	sw_sb.set_corner_radius_all(16)
 	sw_sb.content_margin_left = 6
 	sw_sb.content_margin_right = 6
@@ -161,51 +164,85 @@ func _rebuild_controls() -> void:
 	gfx_housing.add_theme_stylebox_override("panel", sw_sb)
 	_content_box.add_child(gfx_housing)
 
-	var gfx_row: HBoxContainer = HBoxContainer.new()
-	gfx_row.add_theme_constant_override("separation", 6)
-	gfx_housing.add_child(gfx_row)
+	var gfx_vbox: VBoxContainer = VBoxContainer.new()
+	gfx_vbox.add_theme_constant_override("separation", 8)
+	gfx_housing.add_child(gfx_vbox)
 
-	var presets: Array = [
-		{"id": "standard", "label": "PADRÃO\n1.0×"},
-		{"id": "high", "label": "ALTA\n1.5× + MSAA"},
-		{"id": "ultra", "label": "ULTRA 4K\n2.0× + MSAA 4×"}
+	var gfx_row1: HBoxContainer = HBoxContainer.new()
+	gfx_row1.add_theme_constant_override("separation", 6)
+	gfx_vbox.add_child(gfx_row1)
+
+	var gfx_row2: HBoxContainer = HBoxContainer.new()
+	gfx_row2.add_theme_constant_override("separation", 6)
+	gfx_vbox.add_child(gfx_row2)
+
+	var presets_top: Array = [
+		{"id": "auto", "label": "AUTO\n(RECOMEND.)"},
+		{"id": "ultra_light", "label": "ULTRA-LEVE\n2 GB · ZERO-COPY"},
+		{"id": "eco", "label": "ECONÔMICO\n3–4 GB · 60 FPS"}
+	]
+	var presets_bot: Array = [
+		{"id": "balanced", "label": "EQUILIBRADO\n1.0× · KAWASE"},
+		{"id": "high", "label": "ALTA\n1.25× + MSAA 2×"},
+		{"id": "ultra", "label": "ULTRA\n1.50× + 120 Hz"}
 	]
 	var cur_gfx: String = str(_settings.get("graphics_quality"))
-	for p_var: Variant in presets:
-		var p: Dictionary = p_var as Dictionary
-		var pid: String = str(p["id"])
-		var pbtn: Button = Button.new()
-		pbtn.text = str(p["label"])
-		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pbtn.custom_minimum_size = Vector2(0, 118)
-		pbtn.add_theme_font_size_override("font_size", 24)
-		if disp_f != null:
-			pbtn.add_theme_font_override("font", disp_f)
-		if pid == cur_gfx:
-			UIFxScript.style_primary(pbtn, era, accent, true, 12, 10, 14)
-		else:
-			UIFxScript.style_tertiary(pbtn, pal["text_secondary"] as Color, 10, 10, 14)
-		pbtn.pressed.connect(func() -> void:
-			_settings.set("graphics_quality", pid)
-			_settings.call("save_settings", _settings_path)
-			settings_changed.emit()
-			_rebuild_controls()
-		)
-		UIFxScript.bind_button(pbtn, _audio_mgr, "click")
-		gfx_row.add_child(pbtn)
+	for row_pair: Array in [[presets_top, gfx_row1], [presets_bot, gfx_row2]]:
+		var plist: Array = row_pair[0] as Array
+		var target_row: HBoxContainer = row_pair[1] as HBoxContainer
+		for p_var: Variant in plist:
+			var p: Dictionary = p_var as Dictionary
+			var pid: String = str(p["id"])
+			var pbtn: Button = Button.new()
+			pbtn.name = "PerfPreset_%s" % pid
+			pbtn.text = str(p["label"])
+			pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pbtn.custom_minimum_size = Vector2(0, 112)
+			pbtn.add_theme_font_size_override("font_size", 25)
+			if disp_f != null:
+				pbtn.add_theme_font_override("font", disp_f)
+			if pid == cur_gfx:
+				UIFxScript.style_primary(pbtn, era, accent, true, 12, 10, 14)
+			else:
+				UIFxScript.style_tertiary(pbtn, pal["text_secondary"] as Color, 10, 10, 14)
+			pbtn.pressed.connect(func() -> void:
+				_settings.set("graphics_quality", pid)
+				_settings.call("save_settings", _settings_path)
+				settings_changed.emit()
+				_rebuild_controls()
+			)
+			UIFxScript.bind_button(pbtn, _audio_mgr, "click")
+			target_row.add_child(pbtn)
+
+	var eff_specs: Dictionary = _settings.call("get_graphics_specs") as Dictionary
+	var hw_info: Dictionary = PerformanceManagerScript.get_hardware_summary()
+	var perf_note: Label = Label.new()
+	perf_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	perf_note.text = "Perfil ativo: %s · Hardware detectado: RAM %s · %d núcleos (%s) · Orçamento seguro: <= %d MB · Governador anti-travamento (< 45 FPS) e segurança offline (atômico + .bak + SHA-256 + 0 rede)." % [
+		str(eff_specs.get("label", "Equilibrado")),
+		str(hw_info.get("ram_gb_label", "N/D")),
+		int(hw_info.get("cpu_cores", 0)),
+		str(hw_info.get("gpu_name", "GPU")),
+		int(eff_specs.get("ram_budget_mb", 230))
+	]
+	perf_note.add_theme_font_size_override("font_size", 25)
+	perf_note.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+	_content_box.add_child(perf_note)
 
 	_content_box.add_child(TacticalDividerScript.new().setup("ÁUDIO E CANAIS INDEPENDENTES", era, accent))
 
 	var is_muted: bool = bool(_settings.get("master_muted"))
 	var mute_btn: Button = Button.new()
 	mute_btn.name = "MasterMuteToggleButton"
-	mute_btn.text = "🔇 ÁUDIO GERAL: SILENCIADO (ATIVAR)" if is_muted else "🔊 ÁUDIO GERAL: ATIVO (SILENCIAR)"
+	mute_btn.text = "ÁUDIO GERAL: SILENCIADO (ATIVAR)" if is_muted else "ÁUDIO GERAL: ATIVO (SILENCIAR)"
 	mute_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	mute_btn.custom_minimum_size = Vector2(0, 120)
 	mute_btn.add_theme_font_size_override("font_size", 27)
 	if disp_f != null:
 		mute_btn.add_theme_font_override("font", disp_f)
-	UIFxScript.style_secondary(mute_btn, era, (pal["warn"] if is_muted else pal["ok"]) as Color)
+	var mute_col: Color = (pal["warn"] if is_muted else pal["ok"]) as Color
+	UIFxScript.style_secondary(mute_btn, era, mute_col)
+	IconRegistryScript.apply_button_icon(mute_btn, "sound_off" if is_muted else "sound_on", mute_col)
 	mute_btn.pressed.connect(func() -> void:
 		_settings.set("master_muted", not bool(_settings.get("master_muted")))
 		_apply_audio_and_save()
@@ -241,16 +278,17 @@ func _rebuild_controls() -> void:
 
 	var reset_tips_btn: Button = Button.new()
 	reset_tips_btn.name = "ResetAdvisorTipsButton"
-	reset_tips_btn.text = "↻ REVER DESPACHOS DO CONSELHEIRO"
+	reset_tips_btn.text = "REVER DESPACHOS DO CONSELHEIRO"
 	reset_tips_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	reset_tips_btn.custom_minimum_size = Vector2(0, 120)
 	reset_tips_btn.add_theme_font_size_override("font_size", 26)
 	if disp_f != null:
 		reset_tips_btn.add_theme_font_override("font", disp_f)
 	UIFxScript.style_secondary(reset_tips_btn, era, accent)
+	IconRegistryScript.apply_button_icon(reset_tips_btn, "refresh", accent)
 	reset_tips_btn.pressed.connect(func() -> void:
 		_settings.call("reset_advisor_tips", _settings_path)
-		_show_status("✓ Despachos do Conselheiro restaurados para a próxima visita.")
+		_show_status("Despachos do Conselheiro restaurados para a próxima visita.")
 		advisor_tips_reset_requested.emit()
 		_rebuild_controls()
 	)
@@ -268,6 +306,7 @@ func _rebuild_controls() -> void:
 	if disp_f != null:
 		_delete_btn.add_theme_font_override("font", disp_f)
 	UIFxScript.style_secondary(_delete_btn, era, pal["danger"] as Color, pal["danger"] as Color)
+	IconRegistryScript.apply_button_icon(_delete_btn, "trash", pal["danger"] as Color)
 	_delete_btn.pressed.connect(func() -> void:
 		_confirm_delete_box.visible = true
 	)
@@ -284,12 +323,14 @@ func _rebuild_controls() -> void:
 	cd_vbox.add_theme_constant_override("separation", 14)
 	_confirm_delete_box.add_child(cd_vbox)
 
-	var warn_lbl: Label = Label.new()
-	warn_lbl.text = "⚠ Confirmar exclusão definitiva? Sua carreira salva será apagada do dispositivo."
-	warn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	warn_lbl.add_theme_font_size_override("font_size", 26)
-	warn_lbl.add_theme_color_override("font_color", pal["danger"] as Color)
-	cd_vbox.add_child(warn_lbl)
+	cd_vbox.add_child(IconRegistryScript.make_icon_label_row(
+		"warning",
+		"Confirmar exclusão definitiva? Sua carreira salva será apagada do dispositivo.",
+		pal["danger"] as Color,
+		pal["danger"] as Color,
+		26,
+		24
+	))
 
 	var cd_row: HBoxContainer = HBoxContainer.new()
 	cd_row.add_theme_constant_override("separation", 12)
@@ -317,7 +358,7 @@ func _rebuild_controls() -> void:
 		if _settings != null:
 			_settings.call("reset_for_new_career", _settings_path)
 		_confirm_delete_box.visible = false
-		_show_status("✓ Campanha salva excluída e dicas do Conselheiro reativadas.")
+		_show_status("Campanha salva excluída e dicas do Conselheiro reativadas.")
 		save_deleted.emit()
 		_rebuild_controls()
 	)

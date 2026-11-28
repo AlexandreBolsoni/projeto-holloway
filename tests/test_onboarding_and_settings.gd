@@ -52,7 +52,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_true(bool(lres.get("ok", false)) and bool(lres.get("existed", false)), "Configurações devem carregar de user://")
 	t.assert_eq(sm_loaded.graphics_quality, "ultra", "Qualidade gráfica Ultra preservada no disco")
 	var specs: Dictionary = sm_loaded.get_graphics_specs()
-	t.assert_near(float(specs.get("scale", 0.0)), 2.0, 0.01, "Preset Ultra deve configurar escala 2.0x (2K/4K)")
+	t.assert_near(float(specs.get("scale", 0.0)), 1.5, 0.01, "Preset Ultra deve configurar teto seguro de VRAM 1.50x")
 	t.assert_eq(int(specs.get("msaa", 0)), 2, "Preset Ultra deve configurar MSAA 4x (enum 2)")
 	t.assert_near(sm_loaded.music_volume, 0.40, 0.01, "Volume de Música preservado")
 	t.assert_near(sm_loaded.sfx_volume, 0.65, 0.01, "Volume de SFX preservado")

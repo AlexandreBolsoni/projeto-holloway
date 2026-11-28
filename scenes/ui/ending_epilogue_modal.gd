@@ -8,11 +8,13 @@ signal return_to_title_requested()
 signal inspect_map_requested()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const TacticalDividerScript = preload("res://scenes/ui/components/tactical_divider.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
 var _margin: MarginContainer
 var _card: PanelContainer
+var _badge_icon: TextureRect
 var _badge_lbl: Label
 var _title_lbl: Label
 var _sub_lbl: Label
@@ -52,9 +54,17 @@ func _ready() -> void:
 	vbox.add_theme_constant_override("separation", 14)
 	_card.add_child(vbox)
 
+	var badge_row: HBoxContainer = HBoxContainer.new()
+	badge_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(badge_row)
+
+	_badge_icon = IconRegistryScript.make_icon_rect("trophy", 28, HollowayThemeScript.ACCENT_PRIMARY)
+	badge_row.add_child(_badge_icon)
+
 	_badge_lbl = Label.new()
+	_badge_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_badge_lbl.add_theme_font_size_override("font_size", 25)
-	vbox.add_child(_badge_lbl)
+	badge_row.add_child(_badge_lbl)
 
 	_title_lbl = Label.new()
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -139,8 +149,13 @@ func show_ending(record: Dictionary, era: int = 3) -> void:
 	var is_victory: bool = bool(record.get("is_victory", true))
 	var tint: Color = (pal["ok"] if is_victory else pal["danger"]) as Color
 
-	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 28, 26, 0.96, tint))
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 28, 26, 0.90, tint))
+	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
 
+	var b_icon_id: String = str(record.get("badge_icon", "trophy" if is_victory else "warning"))
+	if _badge_icon != null:
+		_badge_icon.texture = IconRegistryScript.get_icon(b_icon_id)
+		_badge_icon.modulate = tint
 	_badge_lbl.text = str(record.get("badge", "EPÍLOGO HISTÓRICO"))
 	_badge_lbl.add_theme_color_override("font_color", tint)
 	_title_lbl.text = str(record.get("title", "Desfecho da Nação"))
