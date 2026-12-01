@@ -292,8 +292,13 @@ func handle_drag_input(event: InputEvent) -> void:
 			if mb.pressed:
 				_idle_time = 0.0
 				_yaw_vel = 0.0
-	elif _mouse_dragging and event is InputEventMouseMotion:
+	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		if (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
+			_mouse_dragging = false
+			return
+		if not _mouse_dragging:
+			return
 		_yaw += mm.relative.x * 0.012
 		_yaw_vel = clampf(mm.relative.x * 0.14, -4.5, 4.5)
 		_pitch = clampf(_pitch + mm.relative.y * 0.004, 0.22, 0.62)

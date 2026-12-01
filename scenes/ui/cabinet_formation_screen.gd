@@ -35,6 +35,7 @@ const FLAG_PATHS: Dictionary = {
 }
 
 var _safe_margin: MarginContainer
+var _scroll: ScrollContainer
 var _content: VBoxContainer
 var _confirm_btn: Button
 
@@ -69,15 +70,15 @@ func _ready() -> void:
 	outer.add_theme_constant_override("separation", 14)
 	_safe_margin.add_child(outer)
 
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	outer.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	UIFxScript.configure_mobile_scroll(_scroll, 14)
+	outer.add_child(_scroll)
 
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 14)
-	scroll.add_child(_content)
+	_scroll.add_child(_content)
 
 	_confirm_btn = Button.new()
 	_confirm_btn.name = "ConfirmCabinetFormationButton"
@@ -397,6 +398,7 @@ func _rebuild_ui() -> void:
 		UIFxScript.style_secondary(_confirm_btn, era, HollowayThemeScript.BORDER_DIM, HollowayThemeScript.TEXT_DISABLED, 24, 18, 16)
 		_confirm_btn.icon = null
 	UIFxScript.bind_button(_confirm_btn, _audio_mgr, "turn_advance", false)
+	UIFxScript.enable_touch_scroll_passthrough(_content)
 
 
 func _advance_to_next_empty_ministry() -> void:

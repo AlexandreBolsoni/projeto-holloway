@@ -133,7 +133,7 @@ func _ready() -> void:
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 440)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIFxScript.configure_mobile_scroll(scroll, 14)
 	vbox.add_child(scroll)
 
 	_choices_box = VBoxContainer.new()

@@ -74,6 +74,7 @@ var _world_map_dirty: bool = true
 var _last_applied_theme_era: int = -1
 var _perf_zero_copy_glass: bool = false
 var _perf_low_proc_idle: bool = false
+var _perf_skip_shader_warmup: bool = false
 var _map_wake_timer_sec: float = 1.6
 var _shader_warmup_done: bool = false
 
@@ -477,6 +478,9 @@ func _warmup_shaders_once() -> void:
 	if _shader_warmup_done or DisplayServer.get_name() == "headless":
 		return
 	_shader_warmup_done = true
+	# Em aparelhos Ultra-Leve / Econômico (2–4 GB RAM / Zero-Copy), não compila shaders pesados não usados!
+	if _perf_skip_shader_warmup or _perf_zero_copy_glass:
+		return
 	# Pre-compile GLES3 shaders on 4x4 off-screen quads during TitleScreen to eliminate post-election stall!
 	var holder: Control = Control.new()
 	holder.name = "ShaderWarmupHolder"
@@ -702,8 +706,8 @@ func _get_effective_speed() -> int:
 
 
 func _process(delta: float) -> void:
-	# Dynamic anti-stutter FPS governor (real mobile/desktop hardware only)
-	if _perf_mgr != null and DisplayServer.get_name() != "headless" and _game_shell != null and _game_shell.visible:
+	# Governador dinâmico anti-travamento ativo em TODAS as telas (inclusive Menus, Candidatura e Gabinete!)
+	if _perf_mgr != null and DisplayServer.get_name() != "headless":
 		var downgraded: Dictionary = _perf_mgr.call("record_frame_delta", delta) as Dictionary
 		if not downgraded.is_empty():
 			_apply_performance_specs(downgraded)
@@ -971,10 +975,16 @@ func _apply_performance_specs(specs: Dictionary) -> void:
 	var mini_fps: int = int(specs.get("mini_fps_cap", 60))
 	var hangar_segs: int = int(specs.get("hangar_segments", 32))
 	var max_fps: int = int(specs.get("max_fps", 60))
+	var disable_tweens: bool = bool(specs.get("disable_ui_tweens", false))
+	var disable_pan: bool = bool(specs.get("disable_title_pan", false))
+	_perf_skip_shader_warmup = bool(specs.get("skip_shader_warmup", false))
 
 	_perf_zero_copy_glass = zero_copy
 	_perf_low_proc_idle = bool(specs.get("low_processor_idle", false))
 
+	UIFxScript.set_animations_enabled(not disable_tweens)
+	if _title_screen != null and _title_screen.has_method("set_low_power_mode"):
+		_title_screen.call("set_low_power_mode", disable_pan)
 	HollowayThemeScript.set_liquid_glass_quality(glass_q, glass_blur, zero_copy)
 	HollowayThemeScript.set_grain_enabled(grain_on, get_tree())
 	_sync_glass_backbuffer()
@@ -1270,7 +1280,10 @@ func _on_country_selected(country_id: String) -> void:
 	selected_country_id = country_id
 	if _audio_mgr != null:
 		_audio_mgr.play_sfx("click")
+	if _world_map != null:
+		_world_map.call("reset_camera_input")
 	_world_map.refresh_state(catalog, state)
+	_map_tab.set_sheet_expanded(false)
 	_map_tab.set_collapsed(false)
 	_map_tab.refresh(state, catalog, selected_country_id, _audio_mgr)
 
@@ -1302,8 +1315,11 @@ func _refresh_tab_if_dirty(tab_id: String) -> void:
 
 
 func _on_tab_selected(tab_id: String) -> void:
+	var t0_ms: int = Time.get_ticks_msec()
 	var changed: bool = (active_tab != tab_id)
 	active_tab = tab_id
+	if _world_map != null:
+		_world_map.call("reset_camera_input")
 	_bottom_nav.set_active_tab(tab_id)
 	_viewport_container.visible = true
 	_map_overlay_vbox.visible = (tab_id == "map")
@@ -1325,6 +1341,12 @@ func _on_tab_selected(tab_id: String) -> void:
 			UIFxScript.animate_tab_enter(_map_overlay_vbox)
 
 	_layout_game_shell()
+
+	if _perf_mgr != null and DisplayServer.get_name() != "headless":
+		var elapsed_ms: float = float(Time.get_ticks_msec() - t0_ms)
+		var step_specs: Dictionary = _perf_mgr.call("record_transition_duration_ms", elapsed_ms) as Dictionary
+		if not step_specs.is_empty():
+			_apply_performance_specs(step_specs)
 
 	if _game_shell.visible and _advisor_overlay != null:
 		var era_id: int = state.era if state != null else 1

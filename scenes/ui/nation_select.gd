@@ -284,7 +284,7 @@ func _ready() -> void:
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIFxScript.configure_mobile_scroll(scroll, 14)
 	root_vbox.add_child(scroll)
 
 	_cards_box = VBoxContainer.new()
@@ -439,6 +439,7 @@ func _rebuild_accordion() -> void:
 	for c_var: Variant in _catalog_ref.countries:
 		var c: Dictionary = c_var as Dictionary
 		_cards_box.add_child(_build_country_dossier(c, disp_f, mono_f))
+	UIFxScript.enable_touch_scroll_passthrough(_cards_box)
 
 
 func _build_country_dossier(country: Dictionary, disp_f: Font, mono_f: Font) -> PanelContainer:

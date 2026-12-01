@@ -46,7 +46,12 @@ const FLAG_PATHS: Dictionary = {
 }
 
 var is_collapsed: bool = false
+var is_expanded_half: bool = false
+var _last_stage_height: float = 1280.0
+var _header_drag_active: bool = false
+var _header_drag_start_y: float = 0.0
 var _outer_vbox: VBoxContainer
+var _handle_bar: Control
 var _header_row: HBoxContainer
 var _flag_rect: TextureRect
 var _title_lbl: Label
@@ -60,16 +65,42 @@ var _audio_mgr: RefCounted
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var disp_f: Font = HollowayThemeScript.get_font_display(1)
 	add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(1, 22, 24, 18, 0.86))
 	HollowayThemeScript.apply_liquid_glass(self, 1, "chrome")
 
 	_outer_vbox = VBoxContainer.new()
-	_outer_vbox.add_theme_constant_override("separation", 12)
+	_outer_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_outer_vbox.add_theme_constant_override("separation", 10)
 	add_child(_outer_vbox)
 
+	# Native Mobile Bottom-Sheet Drag Handle Pill (arraste para cima = 50% da tela, para baixo = compacto/recolhido)
+	var handle_center: CenterContainer = CenterContainer.new()
+	handle_center.name = "SheetDragHandleZone"
+	handle_center.custom_minimum_size = Vector2(0, 18)
+	handle_center.mouse_filter = Control.MOUSE_FILTER_STOP
+	handle_center.gui_input.connect(_on_header_drag_input)
+	_outer_vbox.add_child(handle_center)
+
+	var handle_pill: PanelContainer = PanelContainer.new()
+	handle_pill.custom_minimum_size = Vector2(76, 6)
+	handle_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill_sb: StyleBoxFlat = StyleBoxFlat.new()
+	pill_sb.bg_color = Color(1.0, 1.0, 1.0, 0.28)
+	pill_sb.corner_radius_top_left = 3
+	pill_sb.corner_radius_top_right = 3
+	pill_sb.corner_radius_bottom_left = 3
+	pill_sb.corner_radius_bottom_right = 3
+	handle_pill.add_theme_stylebox_override("panel", pill_sb)
+	handle_center.add_child(handle_pill)
+	_handle_bar = handle_center
+
 	_header_row = HBoxContainer.new()
+	_header_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_header_row.add_theme_constant_override("separation", 8)
+	_header_row.gui_input.connect(_on_header_drag_input)
 	_outer_vbox.add_child(_header_row)
 
 	_flag_rect = TextureRect.new()
@@ -123,8 +154,10 @@ func _ready() -> void:
 	_outer_vbox.add_child(hair)
 
 	_body_scroll = ScrollContainer.new()
+	_body_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIFxScript.configure_mobile_scroll(_body_scroll, 14)
+	_body_scroll.get_v_scroll_bar().value_changed.connect(_on_body_scroll_changed)
 	_outer_vbox.add_child(_body_scroll)
 
 	_content = VBoxContainer.new()
@@ -151,26 +184,112 @@ func _make_hdr_tool_btn(symbol: String, tip: String) -> Button:
 	return b
 
 
+func is_sheet_expanded() -> bool:
+	return is_expanded_half and not is_collapsed
+
+
+func set_sheet_expanded(expanded: bool) -> void:
+	if is_collapsed and expanded:
+		is_collapsed = false
+		if _body_scroll != null:
+			_body_scroll.visible = true
+	if is_expanded_half == expanded:
+		return
+	is_expanded_half = expanded
+	if _collapse_btn != null:
+		_collapse_btn.text = "▾" if not is_collapsed else "▴"
+	apply_responsive_height(_last_stage_height)
+	collapse_toggled.emit(is_collapsed)
+
+
 func set_collapsed(collapsed_state: bool) -> void:
+	if collapsed_state:
+		is_expanded_half = false
 	if is_collapsed == collapsed_state:
 		return
 	is_collapsed = collapsed_state
 	if _body_scroll != null:
 		_body_scroll.visible = not is_collapsed
+		if not is_collapsed:
+			_body_scroll.scroll_vertical = 0
 	if _collapse_btn != null:
 		_collapse_btn.text = "▴" if is_collapsed else "▾"
+	apply_responsive_height(_last_stage_height)
 	collapse_toggled.emit(is_collapsed)
 
 
 func _on_toggle_collapse() -> void:
-	set_collapsed(not is_collapsed)
+	if is_collapsed:
+		set_collapsed(false)
+	elif is_expanded_half:
+		set_sheet_expanded(false)
+	else:
+		set_collapsed(true)
+
+
+func _on_body_scroll_changed(new_val: float) -> void:
+	if is_collapsed:
+		return
+	# Ao rolar para baixo nas ações do país, expande automaticamente a gaveta para ~50% da tela!
+	if new_val >= 28.0 and not is_expanded_half:
+		set_sheet_expanded(true)
+	elif new_val <= 2.0 and is_expanded_half and _header_drag_active:
+		set_sheet_expanded(false)
+
+
+func _on_header_drag_input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:
+		var st: InputEventScreenTouch = ev as InputEventScreenTouch
+		if st.pressed:
+			_header_drag_active = true
+			_header_drag_start_y = st.position.y
+		else:
+			_header_drag_active = false
+	elif ev is InputEventScreenDrag and _header_drag_active:
+		var sd: InputEventScreenDrag = ev as InputEventScreenDrag
+		_handle_sheet_vertical_swipe(sd.position.y - _header_drag_start_y)
+	elif ev is InputEventMouseButton:
+		var mb: InputEventMouseButton = ev as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_header_drag_active = true
+				_header_drag_start_y = mb.position.y
+			else:
+				_header_drag_active = false
+	elif ev is InputEventMouseMotion and _header_drag_active:
+		var mm: InputEventMouseMotion = ev as InputEventMouseMotion
+		if (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
+			_header_drag_active = false
+			return
+		_handle_sheet_vertical_swipe(mm.position.y - _header_drag_start_y)
+
+
+func _handle_sheet_vertical_swipe(dy: float) -> void:
+	if dy <= -32.0:
+		_header_drag_active = false
+		if is_collapsed:
+			set_collapsed(false)
+		else:
+			set_sheet_expanded(true)
+	elif dy >= 36.0:
+		_header_drag_active = false
+		if is_expanded_half:
+			set_sheet_expanded(false)
+		else:
+			set_collapsed(true)
 
 
 func apply_responsive_height(stage_height: float) -> void:
+	if stage_height > 100.0:
+		_last_stage_height = stage_height
 	if is_collapsed:
-		custom_minimum_size = Vector2(0, 108)
+		custom_minimum_size = Vector2(0, 118)
+	elif is_expanded_half:
+		# Ocupa metade da tela útil (~54% do Stage) com rolagem livre para ver todas as ações com folga!
+		var exp_h: float = clampf(_last_stage_height * 0.56, 480.0, 820.0)
+		custom_minimum_size = Vector2(0, exp_h)
 	else:
-		var target_h: float = clampf(stage_height * 0.35, 310.0, 470.0)
+		var target_h: float = clampf(_last_stage_height * 0.34, 310.0, 460.0)
 		custom_minimum_size = Vector2(0, target_h)
 
 
@@ -287,6 +406,7 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 	_content.add_child(info)
 
 	var actions_row: HBoxContainer = HBoxContainer.new()
+	actions_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions_row.add_theme_constant_override("separation", 12)
 	_content.add_child(actions_row)
 
@@ -295,6 +415,7 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 	mob_btn.text = "RECRUTAR +1 DIVISÃO · $ 20M\n+Defesa e Ataque nas Frentes"
 	mob_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	mob_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mob_btn.clip_text = true
 	mob_btn.custom_minimum_size = Vector2(0, 114)
 	mob_btn.add_theme_font_size_override("font_size", 26)
 	UIFxScript.style_secondary(mob_btn, era, era_accent)
@@ -304,17 +425,24 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 	actions_row.add_child(mob_btn)
 
 	if is_player:
+		# 2ª linha dedicada para Auto-Recrutar + Meta (elimina estouro horizontal > 1080px que arrastava a gaveta à direita!)
+		var auto_row: HBoxContainer = HBoxContainer.new()
+		auto_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		auto_row.add_theme_constant_override("separation", 12)
+		_content.add_child(auto_row)
+
 		var ar_cfg: Dictionary = state.auto_recruit_config
 		var ar_on: bool = bool(ar_cfg.get("enabled", false))
 		var ar_tgt: int = clampi(int(ar_cfg.get("target_divisions", 12)), 2, 60)
 
 		var ar_btn: Button = Button.new()
 		ar_btn.name = "AutoRecruitToggleBtn"
-		ar_btn.text = ("AUTO-RECRUTAR: ON\nMeta %d Div. (Caixa +)" % ar_tgt) if ar_on else "AUTO-RECRUTAR: OFF\nAtivar se saldo positivo"
+		ar_btn.text = ("AUTO-RECRUTAR: ON · Meta %d Div." % ar_tgt) if ar_on else "AUTO-RECRUTAR: OFF · Ativar se saldo +"
 		ar_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		ar_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ar_btn.custom_minimum_size = Vector2(0, 114)
-		ar_btn.add_theme_font_size_override("font_size", 23)
+		ar_btn.clip_text = true
+		ar_btn.custom_minimum_size = Vector2(0, 102)
+		ar_btn.add_theme_font_size_override("font_size", 24)
 		if ar_on:
 			UIFxScript.style_primary(ar_btn, era, pal["ok"] as Color, true, 14, 10, 14)
 			IconRegistryScript.apply_button_icon(ar_btn, "auto_cycle", Color("#0D1014"))
@@ -323,12 +451,12 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 			IconRegistryScript.apply_button_icon(ar_btn, "auto_cycle", sec_accent)
 		ar_btn.pressed.connect(func() -> void: auto_recruit_changed.emit(not ar_on, ar_tgt))
 		UIFxScript.bind_button(ar_btn, _audio_mgr, "click")
-		actions_row.add_child(ar_btn)
+		auto_row.add_child(ar_btn)
 
 		var ar_step_btn: Button = Button.new()
 		ar_step_btn.name = "AutoRecruitTargetBtn"
 		ar_step_btn.text = "META\n%d DIV" % ar_tgt
-		ar_step_btn.custom_minimum_size = Vector2(142, 114)
+		ar_step_btn.custom_minimum_size = Vector2(150, 102)
 		ar_step_btn.add_theme_font_size_override("font_size", 23)
 		UIFxScript.style_secondary(ar_step_btn, era, era_accent)
 		ar_step_btn.pressed.connect(func() -> void:
@@ -336,7 +464,7 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 			auto_recruit_changed.emit(ar_on, next_t)
 		)
 		UIFxScript.bind_button(ar_step_btn, _audio_mgr, "click")
-		actions_row.add_child(ar_step_btn)
+		auto_row.add_child(ar_step_btn)
 
 	if not is_player:
 		var at_war_with_target: bool = DiplomacySystemScript.has_active_front_against(state, target_id)
@@ -347,8 +475,9 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 		dip_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		dip_btn.disabled = has_active_mission or at_war_with_target
 		dip_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dip_btn.clip_text = true
 		dip_btn.custom_minimum_size = Vector2(0, 114)
-		dip_btn.add_theme_font_size_override("font_size", 26)
+		dip_btn.add_theme_font_size_override("font_size", 25)
 		UIFxScript.style_secondary(dip_btn, era, sec_accent)
 		IconRegistryScript.apply_button_icon(dip_btn, "diplomacy_plane", sec_accent)
 		dip_btn.pressed.connect(func() -> void: diplomacy_requested.emit(target_id))
@@ -359,16 +488,20 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 			var spy_btn: Button = Button.new()
 			spy_btn.text = "ESPIONAGEM\n$ 16M (+14 P&D)"
 			spy_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			spy_btn.custom_minimum_size = Vector2(216, 114)
-			spy_btn.add_theme_font_size_override("font_size", 25)
+			spy_btn.clip_text = true
+			spy_btn.custom_minimum_size = Vector2(204, 114)
+			spy_btn.add_theme_font_size_override("font_size", 23)
 			UIFxScript.style_secondary(spy_btn, era, HollowayThemeScript.STATUS_INTEL)
 			IconRegistryScript.apply_button_icon(spy_btn, "spy", HollowayThemeScript.STATUS_INTEL)
 			spy_btn.pressed.connect(func() -> void: espionage_requested.emit(target_id))
 			UIFxScript.bind_button(spy_btn, _audio_mgr, "click")
 			actions_row.add_child(spy_btn)
 
-		var realpolitik_row: HBoxContainer = HBoxContainer.new()
-		realpolitik_row.add_theme_constant_override("separation", 12)
+		var realpolitik_row: GridContainer = GridContainer.new()
+		realpolitik_row.columns = 2
+		realpolitik_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		realpolitik_row.add_theme_constant_override("h_separation", 12)
+		realpolitik_row.add_theme_constant_override("v_separation", 10)
 		_content.add_child(realpolitik_row)
 
 		var ai_sel: Dictionary = state.ai_nations.get(target_id, {}) as Dictionary
@@ -381,11 +514,12 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 			var reinf_btn: Button = Button.new()
 			reinf_btn.name = "SendAlliedReinforcementsButton"
 			var in_war_urgent: bool = not BlocAIScript.find_active_ai_war_for(state, target_id).is_empty() or bool(ai_sel.get("under_attack", false))
-			reinf_btn.text = "ENVIAR REFORÇO (1 DIV) · +MATERIAIS"
+			reinf_btn.text = "REFORÇO (1 DIV) · +MATERIAIS"
 			reinf_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			reinf_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			reinf_btn.custom_minimum_size = Vector2(0, 110)
-			reinf_btn.add_theme_font_size_override("font_size", 25)
+			reinf_btn.clip_text = true
+			reinf_btn.custom_minimum_size = Vector2(0, 106)
+			reinf_btn.add_theme_font_size_override("font_size", 23)
 			UIFxScript.style_secondary(reinf_btn, era, pal["ok"] as Color)
 			IconRegistryScript.apply_button_icon(reinf_btn, "star" if in_war_urgent else "shield", pal["ok"] as Color)
 			reinf_btn.pressed.connect(func() -> void: send_allied_reinforcements_requested.emit(target_id))
@@ -398,8 +532,9 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 				def_aid_btn.text = "PEDIR SOCORRO DEFENSIVO"
 				def_aid_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 				def_aid_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				def_aid_btn.custom_minimum_size = Vector2(0, 110)
-				def_aid_btn.add_theme_font_size_override("font_size", 25)
+				def_aid_btn.clip_text = true
+				def_aid_btn.custom_minimum_size = Vector2(0, 106)
+				def_aid_btn.add_theme_font_size_override("font_size", 23)
 				UIFxScript.style_secondary(def_aid_btn, era, era_accent)
 				IconRegistryScript.apply_button_icon(def_aid_btn, "megaphone", era_accent)
 				def_aid_btn.pressed.connect(func() -> void: request_allied_defense_requested.emit(target_id))
@@ -418,8 +553,9 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 				sec_btn.text = "ACORDO SECRETO · $ 14M"
 			sec_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			sec_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			sec_btn.custom_minimum_size = Vector2(0, 110)
-			sec_btn.add_theme_font_size_override("font_size", 26)
+			sec_btn.clip_text = true
+			sec_btn.custom_minimum_size = Vector2(0, 106)
+			sec_btn.add_theme_font_size_override("font_size", 24)
 			UIFxScript.style_secondary(sec_btn, era, sec_accent)
 			IconRegistryScript.apply_button_icon(sec_btn, "check" if already_secret else ("star" if refused_open else "spy"), sec_accent)
 			sec_btn.pressed.connect(func() -> void: secret_pact_requested.emit(target_id))
@@ -432,8 +568,9 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 			war_btn.text = "INVADIR NEUTRO" if is_target_neutral else "DECLARAR GUERRA"
 			war_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			war_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			war_btn.custom_minimum_size = Vector2(0, 110)
-			war_btn.add_theme_font_size_override("font_size", 26)
+			war_btn.clip_text = true
+			war_btn.custom_minimum_size = Vector2(0, 106)
+			war_btn.add_theme_font_size_override("font_size", 24)
 			UIFxScript.style_secondary(war_btn, era, pal["danger"] as Color)
 			IconRegistryScript.apply_button_icon(war_btn, "sword", pal["danger"] as Color)
 			war_btn.pressed.connect(func() -> void: declare_war_requested.emit(target_id))
@@ -675,6 +812,8 @@ func refresh(state: RefCounted, catalog: RefCounted, selected_country_id: String
 			off_b.pressed.connect(func() -> void: front_offensive_requested.emit(fid))
 			UIFxScript.bind_button(off_b, _audio_mgr, "turn_advance")
 			f_btns.add_child(off_b)
+
+	UIFxScript.enable_touch_scroll_passthrough(_content)
 
 
 static func _dynamic_bloc_button_label(state: RefCounted, catalog: RefCounted, bloc_id: String) -> String:

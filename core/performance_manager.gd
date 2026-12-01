@@ -34,7 +34,8 @@ const VALID_SETTINGS: Array[String] = [
 const ULTRA_LIGHT_GPU_TOKENS: Array[String] = [
 	"mali-4", "mali-t", "mali-g31", "powervr ge8100", "powervr ge8300", "powervr ge8320",
 	"adreno 3", "adreno 4", "adreno 504", "adreno 505", "adreno 506",
-	"vivante", "tegra 3", "tegra 4", "swiftshader", "llvmpipe"
+	"vivante", "tegra 3", "tegra 4", "swiftshader", "llvmpipe", "lavapipe",
+	"android emulator", "goldfish", "ranchu", "virgl", "software"
 ]
 
 const LOW_END_GPU_TOKENS: Array[String] = [
@@ -47,16 +48,22 @@ const HIGH_END_GPU_TOKENS: Array[String] = [
 	"immortalis", "mali-g715", "mali-g720", "xclipse"
 ]
 
-const RAM_ULTRA_LIGHT_THRESHOLD_MB: int = 2600 # Dispositivos de 2 GB RAM (físico reportado ~1800–2100 MB)
+const RAM_ULTRA_LIGHT_THRESHOLD_MB: int = 2800 # Dispositivos de 2 GB RAM (físico reportado ~1800–2500 MB)
 const RAM_ECO_THRESHOLD_MB: int = 4600         # Dispositivos de 3–4 GB RAM (físico reportado ~2800–4100 MB)
 const RAM_HIGH_MIN_MB: int = 6000              # Mínimo de 6 GB+ RAM para auto-promover a High
 
 const FRAME_BUDGET_MS: float = 22.0 # < ~45 FPS
 const DOWNGRADE_HOLD_SEC: float = 2.5
+const HITCH_SPIKE_SEC: float = 0.14        # Engasgo perceptível (>= 140 ms)
+const SEVERE_FREEZE_SEC: float = 0.45      # Travamento severo (>= 450 ms, conta como 2 engasgos)
+const HITCH_DOWNGRADE_THRESHOLD: int = 3   # 3 engasgos acumulados -> reduz 1 nível gráfico progressivamente
+const HITCH_DECAY_WINDOW_SEC: float = 8.0
 
 var active_tier: String = PRESET_BALANCED
 var _avg_frame_ms: float = 16.6
 var _slow_accum_sec: float = 0.0
+var _hitch_count: int = 0
+var _hitch_calm_sec: float = 0.0
 var _governor_downgrades: int = 0
 
 
@@ -129,19 +136,22 @@ static func get_tier_specs(tier: String) -> Dictionary:
 		PRESET_ULTRA_LIGHT:
 			return {
 				"tier": PRESET_ULTRA_LIGHT,
-				"scale": 0.65,
+				"scale": 0.60,
 				"msaa": 0,
 				"glass_quality": 0,
 				"glass_zero_copy": true,
 				"glass_blur_radius": 0.0,
 				"secondary_shadows": false,
 				"grain_enabled": false,
+				"disable_ui_tweens": true,
+				"disable_title_pan": true,
+				"skip_shader_warmup": true,
 				"mini_stretch_shrink": 2,
-				"mini_fps_cap": 24,
+				"mini_fps_cap": 15,
 				"low_processor_idle": true,
-				"hangar_segments": 12,
+				"hangar_segments": 10,
 				"max_fps": 30,
-				"ram_budget_mb": 160,
+				"ram_budget_mb": 145,
 				"label": "Ultra-Leve (2 GB RAM · Zero-Copy)"
 			}
 		PRESET_ECO:
@@ -154,12 +164,15 @@ static func get_tier_specs(tier: String) -> Dictionary:
 				"glass_blur_radius": 0.0,
 				"secondary_shadows": false,
 				"grain_enabled": false,
+				"disable_ui_tweens": false,
+				"disable_title_pan": true,
+				"skip_shader_warmup": true,
 				"mini_stretch_shrink": 2,
 				"mini_fps_cap": 30,
 				"low_processor_idle": true,
 				"hangar_segments": 16,
 				"max_fps": 60,
-				"ram_budget_mb": 230,
+				"ram_budget_mb": 220,
 				"label": "Econômico (3–4 GB RAM · 60 FPS)"
 			}
 		PRESET_HIGH:
@@ -172,6 +185,9 @@ static func get_tier_specs(tier: String) -> Dictionary:
 				"glass_blur_radius": 2.4,
 				"secondary_shadows": true,
 				"grain_enabled": true,
+				"disable_ui_tweens": false,
+				"disable_title_pan": false,
+				"skip_shader_warmup": false,
 				"mini_stretch_shrink": 1,
 				"mini_fps_cap": 60,
 				"low_processor_idle": false,
@@ -190,6 +206,9 @@ static func get_tier_specs(tier: String) -> Dictionary:
 				"glass_blur_radius": 3.0,
 				"secondary_shadows": true,
 				"grain_enabled": true,
+				"disable_ui_tweens": false,
+				"disable_title_pan": false,
+				"skip_shader_warmup": false,
 				"mini_stretch_shrink": 1,
 				"mini_fps_cap": 120,
 				"low_processor_idle": false,
@@ -208,6 +227,9 @@ static func get_tier_specs(tier: String) -> Dictionary:
 				"glass_blur_radius": 1.6,
 				"secondary_shadows": true,
 				"grain_enabled": true,
+				"disable_ui_tweens": false,
+				"disable_title_pan": false,
+				"skip_shader_warmup": false,
 				"mini_stretch_shrink": 1,
 				"mini_fps_cap": 60,
 				"low_processor_idle": false,
@@ -253,6 +275,8 @@ func configure_from_setting(
 	active_tier = str(specs.get("tier", PRESET_BALANCED))
 	_avg_frame_ms = 16.6
 	_slow_accum_sec = 0.0
+	_hitch_count = 0
+	_hitch_calm_sec = 0.0
 	_governor_downgrades = 0
 	return specs
 
@@ -269,24 +293,57 @@ func get_downgrade_count() -> int:
 	return _governor_downgrades
 
 
-## Atualiza a média móvel exponencial de tempo de quadro.
+## Reporta lentidão direta em transições de tela/aba (>= 220 ms) para degradação progressiva imediata!
+func record_transition_duration_ms(elapsed_ms: float) -> Dictionary:
+	if elapsed_ms < 220.0:
+		return {}
+	_hitch_count += 2 if elapsed_ms >= 500.0 else 1
+	_hitch_calm_sec = 0.0
+	if _hitch_count >= HITCH_DOWNGRADE_THRESHOLD:
+		return _step_down_tier()
+	return {}
+
+
+## Atualiza média móvel de tempo de quadro + detector de travamentos/engasgos (inclusive freezes > 1s!).
 ## Retorna um dicionário de novas specs caso o governador decida baixar 1 nível; caso contrário {}.
 func record_frame_delta(delta_sec: float) -> Dictionary:
-	if delta_sec <= 0.0 or delta_sec > 1.0:
+	if delta_sec <= 0.0 or delta_sec > 6.0:
 		return {}
-	var frame_ms: float = delta_sec * 1000.0
+
+	# 1. Detector progressivo de engasgos e congelamentos (até 6s; antes >1s era descartado!)
+	if delta_sec >= HITCH_SPIKE_SEC:
+		_hitch_count += 2 if delta_sec >= SEVERE_FREEZE_SEC else 1
+		_hitch_calm_sec = 0.0
+		if _hitch_count >= HITCH_DOWNGRADE_THRESHOLD:
+			return _step_down_tier()
+	else:
+		_hitch_calm_sec += delta_sec
+		if _hitch_calm_sec >= HITCH_DECAY_WINDOW_SEC:
+			_hitch_calm_sec = 0.0
+			_hitch_count = maxi(0, _hitch_count - 1)
+
+	# 2. Média móvel sustentada (< 45 FPS contínuos por 2,5 s)
+	var clamped_delta: float = minf(delta_sec, 0.25)
+	var frame_ms: float = clamped_delta * 1000.0
 	_avg_frame_ms = lerpf(_avg_frame_ms, frame_ms, 0.12)
 
 	if _avg_frame_ms > FRAME_BUDGET_MS:
-		_slow_accum_sec += delta_sec
+		_slow_accum_sec += clamped_delta
 		if _slow_accum_sec >= DOWNGRADE_HOLD_SEC:
-			_slow_accum_sec = 0.0
-			var idx: int = TIER_ORDER.find(active_tier)
-			if idx > 0:
-				active_tier = TIER_ORDER[idx - 1]
-				_governor_downgrades += 1
-				_avg_frame_ms = 16.6
-				return get_tier_specs(active_tier)
+			return _step_down_tier()
 	else:
-		_slow_accum_sec = maxf(0.0, _slow_accum_sec - delta_sec * 0.5)
+		_slow_accum_sec = maxf(0.0, _slow_accum_sec - clamped_delta * 0.5)
+	return {}
+
+
+func _step_down_tier() -> Dictionary:
+	_slow_accum_sec = 0.0
+	_hitch_count = 0
+	_hitch_calm_sec = 0.0
+	var idx: int = TIER_ORDER.find(active_tier)
+	if idx > 0:
+		active_tier = TIER_ORDER[idx - 1]
+		_governor_downgrades += 1
+		_avg_frame_ms = 16.6
+		return get_tier_specs(active_tier)
 	return {}

@@ -74,7 +74,7 @@ func _ready() -> void:
 	vbox.add_child(_title_lbl)
 
 	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIFxScript.configure_mobile_scroll(_scroll, 14)
 	_scroll.custom_minimum_size = Vector2(0, 440)
 	vbox.add_child(_scroll)
 
@@ -151,6 +151,7 @@ func open(title_text: String, items: Array) -> void:
 	var desired_scroll_h: float = clampf(float(items.size()) * 185.0, 320.0, vp_h * 0.60)
 	_scroll.custom_minimum_size = Vector2(0, desired_scroll_h)
 	_scroll.scroll_vertical = 0
+	UIFxScript.enable_touch_scroll_passthrough(_items_box)
 
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP

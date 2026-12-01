@@ -3,6 +3,12 @@ extends RefCounted
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 
+static var animations_enabled: bool = true
+
+
+static func set_animations_enabled(enabled: bool) -> void:
+	animations_enabled = enabled
+
 
 static func bind_button(btn: Button, audio_mgr: RefCounted = null, sfx_key: String = "click", allow_scroll_pass: bool = true) -> void:
 	if btn == null:
@@ -16,7 +22,7 @@ static func bind_button(btn: Button, audio_mgr: RefCounted = null, sfx_key: Stri
 	btn.set_meta("_uifx_bound", true)
 
 	btn.button_down.connect(func() -> void:
-		if DisplayServer.get_name() == "headless":
+		if DisplayServer.get_name() == "headless" or not animations_enabled:
 			return
 		btn.pivot_offset = btn.size * 0.5
 		var tw: Tween = btn.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -27,7 +33,8 @@ static func bind_button(btn: Button, audio_mgr: RefCounted = null, sfx_key: Stri
 		var key: String = str(btn.get_meta("_uifx_sfx", "click"))
 		if mgr != null:
 			(mgr as RefCounted).call("play_sfx", key)
-		if DisplayServer.get_name() == "headless":
+		if DisplayServer.get_name() == "headless" or not animations_enabled:
+			btn.scale = Vector2.ONE
 			return
 		btn.pivot_offset = btn.size * 0.5
 		var tw: Tween = btn.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -82,20 +89,23 @@ static func style_tertiary(btn: Button, text_col: Color = Color(0, 0, 0, 0), pad
 
 
 static func animate_tab_enter(target: CanvasItem) -> void:
-	if target == null or DisplayServer.get_name() == "headless":
+	if target == null or DisplayServer.get_name() == "headless" or not animations_enabled:
+		if target != null:
+			target.modulate.a = 1.0
 		return
 	target.modulate.a = 0.0
 	var tw: Tween = target.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(target, "modulate:a", 1.0, 0.14)
 
 
-static func configure_mobile_scroll(scroll: ScrollContainer, deadzone_px: int = 12) -> void:
+static func configure_mobile_scroll(scroll: ScrollContainer, deadzone_px: int = 14) -> void:
 	if scroll == null:
 		return
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	# Oculta a barra lateral visualmente mantendo rolagem fluida por toque/arrasto direto na tela!
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroll.follow_focus = false
-	scroll.scroll_deadzone = clampi(deadzone_px, 6, 28)
+	scroll.scroll_deadzone = clampi(deadzone_px, 8, 28)
 
 
 ## Garante que PanelContainers, botões e rótulos dentro de ScrollContainer passem arrastos touch
@@ -109,7 +119,8 @@ static func enable_touch_scroll_passthrough(root_ctrl: Control, preserve_stop: A
 		if nd is Control:
 			var ctrl: Control = nd as Control
 			var keep_stop: bool = (
-				ctrl is Slider
+				ctrl is ScrollContainer
+				or ctrl is Slider
 				or ctrl is ScrollBar
 				or ctrl is LineEdit
 				or ctrl is TextEdit

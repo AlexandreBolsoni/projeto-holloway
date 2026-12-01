@@ -115,7 +115,7 @@ func _ready() -> void:
 
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIFxScript.configure_mobile_scroll(_scroll, 14)
 	vbox.add_child(_scroll)
 
 	_content_box = VBoxContainer.new()

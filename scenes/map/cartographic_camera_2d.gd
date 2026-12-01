@@ -33,6 +33,14 @@ func is_user_dragging() -> bool:
 	return (not _touches.is_empty()) or _mouse_down
 
 
+func reset_input_state() -> void:
+	_touches.clear()
+	_mouse_down = false
+	_moved = false
+	_drag_notified = false
+	_last_pinch = 0.0
+
+
 func _ready() -> void:
 	enabled = true
 	enforce_bounds_immediate()
@@ -186,8 +194,11 @@ func handle_input(event: InputEvent, local_pos: Vector2) -> void:
 			if _touches.size() < 2:
 				_last_pinch = 0.0
 	elif event is InputEventScreenDrag:
-		_last_touch_ms = Time.get_ticks_msec()
 		var sd: InputEventScreenDrag = event as InputEventScreenDrag
+		# Protege contra eventos de hover/arrasto órfãos em emuladores Android sem toque pressionado ativo!
+		if not _touches.has(sd.index):
+			return
+		_last_touch_ms = Time.get_ticks_msec()
 		_touches[sd.index] = sd.position
 		if _touches.size() == 1:
 			if sd.position.distance_to(_press_pos) > DRAG_THRESHOLD:
@@ -230,8 +241,14 @@ func handle_input(event: InputEvent, local_pos: Vector2) -> void:
 				if _mouse_down and not _moved:
 					map_tapped.emit(_screen_to_map(local_pos))
 				_mouse_down = false
-	elif _touches.is_empty() and (Time.get_ticks_msec() - _last_touch_ms > 220) and _mouse_down and event is InputEventMouseMotion:
+	elif _touches.is_empty() and (Time.get_ticks_msec() - _last_touch_ms > 220) and event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		# Nunca arrastar ao passar o mouse sem botão esquerdo pressionado (corrige hover em emuladores!)
+		if (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
+			_mouse_down = false
+			return
+		if not _mouse_down:
+			return
 		if local_pos.distance_to(_press_pos) > DRAG_THRESHOLD:
 			_moved = true
 			if not _drag_notified:

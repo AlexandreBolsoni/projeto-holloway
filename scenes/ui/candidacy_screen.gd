@@ -59,7 +59,7 @@ func _ready() -> void:
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIFxScript.configure_mobile_scroll(scroll, 14)
 	add_child(scroll)
 
 	_safe_margin = MarginContainer.new()

@@ -29,6 +29,10 @@ const WeeklyChallengeModalScript = preload("res://scenes/ui/weekly_challenge_mod
 const EndingEpilogueModalScript = preload("res://scenes/ui/ending_epilogue_modal.gd")
 const NationSelectScript = preload("res://scenes/ui/nation_select.gd")
 const TitleScreenScript = preload("res://scenes/ui/title_screen.gd")
+const CabinetFormationScreenScript = preload("res://scenes/ui/cabinet_formation_screen.gd")
+const MapTabScript = preload("res://scenes/ui/map_tab.gd")
+const CartographicCameraScript = preload("res://scenes/map/cartographic_camera_2d.gd")
+const PerformanceManagerScript = preload("res://core/performance_manager.gd")
 
 const TEST_LEGACY_PATH: String = "user://test_profile_legacy_v10.json"
 const TEST_SAVE_PATH: String = "user://test_autosave_recap_v10.json"
@@ -263,16 +267,76 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	var footer: Control = title_v.find_child("TitleCreditsFooter", true, false) as Control
 	t.assert_true(footer != null and footer.get_global_rect().end.y <= 1922.0, "Rodapé da TitleScreen v1.0 deve caber perfeitamente em 9:16 (1080x1920), end.y=%.1f" % (footer.get_global_rect().end.y if footer != null else -1.0))
 
+	# =========================================================================
+	# 5C. v1.0.1 DEVICE REGRESSION CHECKS (SCROLL, HOVER, MAPTAB 50% & 2GB RAM)
+	# =========================================================================
+	# (A) CabinetFormationScreen: scrollbar hidden + touch passthrough on all cards
+	var cab_form: Control = CabinetFormationScreenScript.new()
+	cab_form.size = Vector2(1080.0, 1920.0)
+	host.add_child(cab_form)
+	cab_form.call("start_for_state", gs, catalog, null)
+	await tree.process_frame
+	var cab_scroll: ScrollContainer = cab_form.find_child("*Scroll*", true, false) as ScrollContainer
+	if cab_scroll == null:
+		for ch_c: Node in cab_form.find_children("*", "ScrollContainer", true, false):
+			cab_scroll = ch_c as ScrollContainer
+			break
+	t.assert_true(cab_scroll != null and cab_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_SHOW_NEVER, "Formação do Gabinete deve ocultar a barra lateral (SCROLL_MODE_SHOW_NEVER) permitindo rolagem direta na tela")
+	var ctx_p: Control = cab_form.find_child("GlobalContextPanel", true, false) as Control
+	t.assert_true(ctx_p != null and ctx_p.mouse_filter == Control.MOUSE_FILTER_PASS, "Cartões da Formação do Gabinete devem usar MOUSE_FILTER_PASS para rolar ao arrastar a tela")
+
+	# (B) MapTab: zero horizontal overflow (< 1032px) + hidden scrollbar + 50% expandable sheet
+	var mt: PanelContainer = MapTabScript.new()
+	mt.size = Vector2(1032.0, 420.0)
+	host.add_child(mt)
+	mt.call("apply_responsive_height", 1420.0)
+	mt.call("refresh", gs, catalog, "bra", null)
+	await tree.process_frame
+	t.assert_true(mt.get_combined_minimum_size().x <= 1032.0, "MapTab do país do jogador não pode estourar 1032px nem arrastar para a direita (min_x=%.1f)" % mt.get_combined_minimum_size().x)
+	var compact_h: float = mt.custom_minimum_size.y
+	mt.call("set_sheet_expanded", true)
+	t.assert_true(bool(mt.call("is_sheet_expanded")) and mt.custom_minimum_size.y > compact_h + 120.0, "Gaveta MapTab expandida deve ocupar ~50%% da tela (compact=%.0f, expanded=%.0f)" % [compact_h, mt.custom_minimum_size.y])
+	mt.call("set_sheet_expanded", false)
+	t.assert_false(bool(mt.call("is_sheet_expanded")), "Gaveta MapTab deve retornar ao modo compacto corretamente")
+
+	# (C) CartographicCamera2D: mouse hover (button_mask=0) & orphan screen drag NEVER pan map
+	var cam: Camera2D = CartographicCameraScript.new()
+	host.add_child(cam)
+	cam.call("set_viewport_size_hint", Vector2(1080.0, 1920.0))
+	var pos_before: Vector2 = cam.position
+	var hover_ev: InputEventMouseMotion = InputEventMouseMotion.new()
+	hover_ev.relative = Vector2(180.0, -90.0)
+	hover_ev.button_mask = 0
+	cam.call("handle_input", hover_ev, Vector2(540.0, 960.0))
+	var orphan_drag: InputEventScreenDrag = InputEventScreenDrag.new()
+	orphan_drag.index = 0
+	orphan_drag.position = Vector2(400.0, 700.0)
+	orphan_drag.relative = Vector2(120.0, 80.0)
+	cam.call("handle_input", orphan_drag, Vector2(400.0, 700.0))
+	t.assert_true(cam.position.distance_to(pos_before) < 0.01, "Hover de mouse (sem clique) ou drag órfão nunca podem arrastar o mapa")
+
+	# (D) PerformanceManager: Android Emulator detection + progressive anti-freeze hitch downgrade (> 1s freeze!)
+	t.assert_eq(PerformanceManagerScript.detect_hardware_tier("Android Emulator OpenGL ES Translator", 4, 2048), "ultra_light", "Emulador Android 2 GB deve detectar automaticamente Ultra-Leve")
+	var pm_hitch: RefCounted = PerformanceManagerScript.new()
+	pm_hitch.configure_from_setting("balanced")
+	pm_hitch.record_frame_delta(1.25) # Travamento severo > 1s (conta como 2 engasgos)
+	var step1: Dictionary = pm_hitch.record_frame_delta(0.25) # +1 engasgo -> total 3 -> reduz para eco!
+	t.assert_eq(str(step1.get("tier", "")), "eco", "Governador anti-travamento deve reduzir progressivamente de balanced para eco após freezes")
+	var step2: Dictionary = pm_hitch.record_transition_duration_ms(520.0)
+	if step2.is_empty():
+		step2 = pm_hitch.record_transition_duration_ms(260.0)
+	t.assert_eq(str(step2.get("tier", "")), "ultra_light", "Transições lentas sucessivas devem degradar progressivamente até ultra_light")
+
 	host.queue_free()
 	await tree.process_frame
 
 	# =========================================================================
-	# 6. BOOT SPLASH AUTORAL & MANIFESTO ANDROID v1.0.0 100% OFFLINE
+	# 6. BOOT SPLASH AUTORAL & MANIFESTO ANDROID v1.0.1 100% OFFLINE
 	# =========================================================================
 	var proj_txt: String = FileAccess.get_file_as_string("res://project.godot")
 	t.assert_contains(proj_txt, "boot_splash/show_image=false", "project.godot deve ocultar a splash padrão da logo Godot")
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
-	t.assert_contains(exp_txt, "version/name=\"1.0.0\"", "export_presets.cfg deve estar configurado para versão 1.0.0")
+	t.assert_contains(exp_txt, "version/name=\"1.0.1\"", "export_presets.cfg deve estar configurado para versão 1.0.1")
 	t.assert_contains(exp_txt, "permissions/internet=false", "APK deve manter permissions/internet=false (100% offline)")
 
 	_cleanup_test_files()

@@ -82,7 +82,7 @@ func _ready() -> void:
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size = Vector2(0, 620)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIFxScript.configure_mobile_scroll(scroll, 14)
 	outer_v.add_child(scroll)
 
 	_content = VBoxContainer.new()
@@ -99,6 +99,7 @@ func open_for_category(category: String, state: RefCounted, catalog: RefCounted,
 		_audio_mgr = audio_mgr
 	visible = true
 	_rebuild_ui()
+	UIFxScript.enable_touch_scroll_passthrough(_content)
 
 
 func refresh_if_open(state: RefCounted, catalog: RefCounted) -> void:
@@ -106,6 +107,7 @@ func refresh_if_open(state: RefCounted, catalog: RefCounted) -> void:
 	_catalog_ref = catalog
 	if visible:
 		_rebuild_ui()
+		UIFxScript.enable_touch_scroll_passthrough(_content)
 
 
 func close_drawer() -> void:

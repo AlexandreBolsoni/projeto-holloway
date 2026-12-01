@@ -109,6 +109,11 @@ func is_camera_moving() -> bool:
 	return moved
 
 
+func reset_camera_input() -> void:
+	if _camera_2d != null and _camera_2d.has_method("reset_input_state"):
+		_camera_2d.call("reset_input_state")
+
+
 func set_rendering_active(active: bool) -> void:
 	if _rendering_active == active and _mini_subviewport != null:
 		return

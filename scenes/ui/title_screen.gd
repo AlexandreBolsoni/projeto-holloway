@@ -17,7 +17,7 @@ const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
-const APP_VERSION_LABEL: String = "v1.0.0"
+const APP_VERSION_LABEL: String = "v1.0.1"
 const DEVELOPER_CREDITS: String = "Desenvolvido por Alexandre Hackbart Bolsoni"
 
 const EMBLEM_PATH: String = "res://assets/icon.png"
@@ -42,6 +42,7 @@ var _safe_margin: MarginContainer
 var _map_tex_a: TextureRect
 var _map_borders_a: TextureRect
 var _pan_offset: float = 0.0
+var _low_power_mode: bool = false
 
 var _continue_btn: Button
 var _new_career_btn: Button
@@ -367,8 +368,13 @@ func _apply_safe_area() -> void:
 	_safe_margin.add_theme_constant_override("margin_bottom", 28 + bot_in)
 
 
+func set_low_power_mode(enabled: bool) -> void:
+	_low_power_mode = enabled
+	set_process(not enabled)
+
+
 func _process(delta: float) -> void:
-	if not visible or _map_tex_a == null or DisplayServer.get_name() == "headless":
+	if _low_power_mode or not visible or _map_tex_a == null or DisplayServer.get_name() == "headless":
 		return
 	_pan_offset = fmod(_pan_offset + delta * 14.0, 960.0)
 	var x_pos: float = -260.0 - sin(_pan_offset / 960.0 * PI) * 440.0

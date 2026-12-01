@@ -72,7 +72,7 @@ func _ready() -> void:
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIFxScript.configure_mobile_scroll(scroll, 14)
 	outer_vbox.add_child(scroll)
 
 	_content_box = VBoxContainer.new()
@@ -312,6 +312,7 @@ func _rebuild_controls() -> void:
 	)
 	UIFxScript.bind_button(_delete_btn, _audio_mgr, "click")
 	_content_box.add_child(_delete_btn)
+	UIFxScript.enable_touch_scroll_passthrough(_content_box)
 
 	_confirm_delete_box = PanelContainer.new()
 	_confirm_delete_box.name = "ConfirmDeleteBox"
