@@ -112,13 +112,7 @@ func _ready() -> void:
 	_help_btn.custom_minimum_size = Vector2(68, 68)
 	_help_btn.add_theme_font_size_override("font_size", 28)
 	UIFxScript.style_tertiary(_help_btn, HollowayThemeScript.ACCENT_PRIMARY, 10, 8, 14)
-	var htex: Texture2D = ResourceCacheScript.get_texture(ICON_HELP)
-	if htex != null:
-		_help_btn.text = ""
-		_help_btn.icon = htex
-		_help_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_help_btn.expand_icon = true
-		_help_btn.add_theme_color_override("icon_normal_color", HollowayThemeScript.ACCENT_PRIMARY)
+	IconRegistryScript.apply_button_icon(_help_btn, "help", HollowayThemeScript.ACCENT_PRIMARY, true, 34)
 	_help_btn.pressed.connect(func() -> void: help_requested.emit("map", []))
 	UIFxScript.bind_button(_help_btn, null, "click", false)
 	_header_row.add_child(_help_btn)

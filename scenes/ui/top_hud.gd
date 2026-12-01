@@ -284,7 +284,10 @@ func refresh_weekly_in_place(state: RefCounted) -> void:
 	var dng_col: Color = pal["danger"] as Color
 	var txt_pri: Color = pal["text_primary"] as Color
 
-	_turn_lbl.text = "T%02d/%d · %s" % [state.turn, state.max_turns_in_era, state.get_date_label()]
+	if state.is_endgame_infinite or state.max_turns_in_era <= 0:
+		_turn_lbl.text = "T%02d/∞ · %s" % [state.turn, state.get_date_label()]
+	else:
+		_turn_lbl.text = "T%02d/%d · %s" % [state.turn, state.max_turns_in_era, state.get_date_label()]
 	var t_col: Color = dng_col if state.global_tension >= 75.0 else (warn_col if state.global_tension >= 55.0 else ok_col)
 	_tension_val_lbl.text = "%.0f" % state.global_tension
 	_tension_val_lbl.add_theme_color_override("font_color", t_col)
@@ -405,7 +408,9 @@ func refresh(state: RefCounted, catalog: RefCounted) -> void:
 	if ftex != null:
 		_flag_rect.texture = ftex
 
-	_title_lbl.text = "%s · %s" % [str(country.get("name", "")).to_upper(), str(pal["era_short"])]
+	var phase_meta: Dictionary = state.PHASE_TABLE.get(state.phase_index, {}) as Dictionary
+	var phase_short: String = str(phase_meta.get("short_label", str(pal["era_short"])))
+	_title_lbl.text = "%s · %s" % [str(country.get("name", "")).to_upper(), phase_short]
 	_title_lbl.add_theme_color_override("font_color", era_accent)
 	if disp_f != null:
 		_title_lbl.add_theme_font_override("font", disp_f)

@@ -160,13 +160,7 @@ func refresh(state: RefCounted, catalog: RefCounted, audio_mgr: RefCounted = nul
 	help_btn.custom_minimum_size = Vector2(100, 100)
 	help_btn.add_theme_font_size_override("font_size", 34)
 	UIFxScript.style_tertiary(help_btn, era_accent, 14, 12, 18)
-	var help_tex: Texture2D = _load_icon(ICON_HELP)
-	if help_tex != null:
-		help_btn.text = ""
-		help_btn.icon = help_tex
-		help_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		help_btn.expand_icon = true
-		help_btn.add_theme_color_override("icon_normal_color", era_accent)
+	IconRegistryScript.apply_button_icon(help_btn, "help", era_accent, true, 36)
 	help_btn.pressed.connect(_open_cabinet_help)
 	UIFxScript.bind_button(help_btn, _audio_mgr, "click")
 	hdr_row.add_child(help_btn)
@@ -291,6 +285,16 @@ func _build_minister_card(
 	doc_lbl.add_theme_font_size_override("font_size", 26)
 	doc_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
 	name_col.add_child(doc_lbl)
+
+	var gen_bio: String = str(active_min.get("bio", ""))
+	if not gen_bio.is_empty():
+		var gen_bio_lbl: Label = Label.new()
+		gen_bio_lbl.name = "MinisterBio_%s" % ministry_id
+		gen_bio_lbl.text = gen_bio
+		gen_bio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		gen_bio_lbl.add_theme_font_size_override("font_size", 23)
+		gen_bio_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+		name_col.add_child(gen_bio_lbl)
 
 	var right_col: VBoxContainer = VBoxContainer.new()
 	right_col.alignment = BoxContainer.ALIGNMENT_CENTER

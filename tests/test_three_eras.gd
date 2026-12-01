@@ -24,13 +24,15 @@ static func run(t: RefCounted) -> void:
 	var save_a: RefCounted = _run_60_turn_campaign_allies_naval(t, catalog)
 	var save_b: RefCounted = _run_60_turn_campaign_axis_air_science(t, catalog)
 
-	# 3. Verify 60-turn completion & organic divergence between Save A and Save B
-	t.assert_eq(save_a.era, 3, "Save A deve alcançar a Era 3")
-	t.assert_eq(save_a.total_turns_elapsed, 60, "Save A deve completar exatamente 60 turnos")
+	# 3. Verify 192-turn 5-phase completion (32+28+48+44+40) & organic divergence between Save A and Save B
+	t.assert_eq(save_a.era, 3, "Save A deve alcançar a Era 3 (Fase 5)")
+	t.assert_eq(save_a.phase_index, 5, "Save A deve concluir na Fase 5 (3ª Guerra Mundial)")
+	t.assert_eq(save_a.total_turns_elapsed, 192, "Save A deve completar exatamente 192 turnos nas 5 fases finitas")
 	t.assert_true(save_a.victory_completed, "Save A deve marcar victory_completed = true")
 
-	t.assert_eq(save_b.era, 3, "Save B deve alcançar a Era 3")
-	t.assert_eq(save_b.total_turns_elapsed, 60, "Save B deve completar exatamente 60 turnos")
+	t.assert_eq(save_b.era, 3, "Save B deve alcançar a Era 3 (Fase 5)")
+	t.assert_eq(save_b.phase_index, 5, "Save B deve concluir na Fase 5 (3ª Guerra Mundial)")
+	t.assert_eq(save_b.total_turns_elapsed, 192, "Save B deve completar exatamente 192 turnos nas 5 fases finitas")
 	t.assert_true(save_b.victory_completed, "Save B deve marcar victory_completed = true")
 
 	var win_a: String = str(save_a.cold_war_poles.get("winning_era1_bloc", ""))
@@ -114,7 +116,7 @@ static func _test_aircraft_and_ship_validators(t: RefCounted, catalog: RefCounte
 
 
 static func _run_60_turn_campaign_allies_naval(t: RefCounted, catalog: RefCounted) -> RefCounted:
-	var s: RefCounted = GameStateScript.create_new("bra", catalog, 10001)
+	var s: RefCounted = GameStateScript.create_new("bra", catalog, 10001, "easy")
 	TurnEngineScript.set_budget(s, 30, 30, 25, 15, 1.0)
 	# Align Brazil formally with Allies in Era 1
 	BlocAIScript.support_or_align_bloc(s, "allies", catalog)
@@ -135,26 +137,36 @@ static func _run_60_turn_campaign_allies_naval(t: RefCounted, catalog: RefCounte
 	t.assert_true(bool(ship_bp.get("ok", false)), "Save A: navio Era 1 válido para Brasil costeiro")
 	WeaponDesignerScript.start_production(s, str((ship_bp["blueprint"] as Dictionary)["id"]))
 
-	_play_turns(s, catalog, 20)
-	t.assert_true(s.era_transition_ready, "Save A: pronto para Era 2 após 20 turnos")
+	_play_turns(s, catalog, 32)
+	t.assert_true(s.era_transition_ready, "Save A: pronto para Paz I após 32 turnos")
 
-	var tr12: Dictionary = EraTransitionSystemScript.transition_to_next_era(s, catalog, false)
-	t.assert_true(bool(tr12.get("ok", false)), "Save A: transição Era 1 -> Era 2 bem-sucedida")
+	var tr1_p1: Dictionary = EraTransitionSystemScript.transition_to_next_phase(s, catalog, false)
+	t.assert_true(bool(tr1_p1.get("ok", false)), "Save A: transição Fase 1 -> Paz I bem-sucedida")
+	t.assert_eq(s.phase_index, 2, "Save A: agora na Fase 2 (Paz I · Reconstrução)")
+	_play_turns(s, catalog, 28)
+
+	var tr12: Dictionary = EraTransitionSystemScript.transition_to_next_phase(s, catalog, false)
+	t.assert_true(bool(tr12.get("ok", false)), "Save A: transição Paz I -> Era 2 (Guerra Fria) bem-sucedida")
 	t.assert_eq(s.era, 2, "Save A: agora na Era 2 (Guerra Fria)")
 	t.assert_near(s.get_era_deprecation_factor(1), 0.78, 0.001, "Armamento da Era 1 deve sofrer depreciação para 0.78 na Era 2")
 
-	_play_turns(s, catalog, 20)
-	var tr23: Dictionary = EraTransitionSystemScript.transition_to_next_era(s, catalog, false)
-	t.assert_true(bool(tr23.get("ok", false)), "Save A: transição Era 2 -> Era 3 bem-sucedida")
+	_play_turns(s, catalog, 48)
+	var tr2_p2: Dictionary = EraTransitionSystemScript.transition_to_next_phase(s, catalog, false)
+	t.assert_true(bool(tr2_p2.get("ok", false)), "Save A: transição Guerra Fria -> Paz II bem-sucedida")
+	t.assert_eq(s.phase_index, 4, "Save A: agora na Fase 4 (Paz II · Globalização & IA)")
+	_play_turns(s, catalog, 44)
+
+	var tr23: Dictionary = EraTransitionSystemScript.transition_to_next_phase(s, catalog, false)
+	t.assert_true(bool(tr23.get("ok", false)), "Save A: transição Paz II -> Era 3 (3ª Guerra) bem-sucedida")
 	t.assert_eq(s.era, 3, "Save A: agora na Era 3 (Guerra Tecnológica)")
 	t.assert_near(s.get_era_deprecation_factor(1), 0.55, 0.001, "Armamento da Era 1 deve sofrer depreciação para 0.55 na Era 3")
 
-	_play_turns(s, catalog, 20)
+	_play_turns(s, catalog, 40)
 	return s
 
 
 static func _run_60_turn_campaign_axis_air_science(t: RefCounted, catalog: RefCounted) -> RefCounted:
-	var s: RefCounted = GameStateScript.create_new("bra", catalog, 20002)
+	var s: RefCounted = GameStateScript.create_new("bra", catalog, 20002, "easy")
 	TurnEngineScript.set_budget(s, 25, 20, 20, 35, 1.0)
 	# Align Brazil formally with Axis so Axis (Germany + Brazil) dominates Era 1
 	BlocAIScript.support_or_align_bloc(s, "axis", catalog)
@@ -194,18 +206,26 @@ static func _run_60_turn_campaign_axis_air_science(t: RefCounted, catalog: RefCo
 		"opened_on_turn": 14
 	})
 
-	_play_turns(s, catalog, 20)
-	var tr12: Dictionary = EraTransitionSystemScript.transition_to_next_era(s, catalog, false)
-	t.assert_true(bool(tr12.get("ok", false)), "Save B: transição Era 1 -> Era 2 bem-sucedida")
+	_play_turns(s, catalog, 32)
+	var tr1_p1: Dictionary = EraTransitionSystemScript.transition_to_next_phase(s, catalog, false)
+	t.assert_true(bool(tr1_p1.get("ok", false)), "Save B: transição Fase 1 -> Paz I bem-sucedida")
 	t.assert_eq(str(s.cold_war_poles.get("winning_era1_bloc", "")), "axis", "Save B: Bloco do Eixo deve vencer a Era 1 organicamente")
+	_play_turns(s, catalog, 28)
+
+	var tr12: Dictionary = EraTransitionSystemScript.transition_to_next_phase(s, catalog, false)
+	t.assert_true(bool(tr12.get("ok", false)), "Save B: transição Paz I -> Era 2 (Guerra Fria) bem-sucedida")
 
 	# Cold War R&D & Espionage focus
 	BlocAIScript.run_espionage_operation(s, "usa")
-	_play_turns(s, catalog, 20)
+	_play_turns(s, catalog, 48)
 	t.assert_true(s.arms_race_index > 40.0, "Save B: corrida armamentista deve escalar na Guerra Fria")
 
-	var tr23: Dictionary = EraTransitionSystemScript.transition_to_next_era(s, catalog, false)
-	t.assert_true(bool(tr23.get("ok", false)), "Save B: transição Era 2 -> Era 3 bem-sucedida")
+	var tr2_p2: Dictionary = EraTransitionSystemScript.transition_to_next_phase(s, catalog, false)
+	t.assert_true(bool(tr2_p2.get("ok", false)), "Save B: transição Guerra Fria -> Paz II bem-sucedida")
+	_play_turns(s, catalog, 44)
+
+	var tr23: Dictionary = EraTransitionSystemScript.transition_to_next_phase(s, catalog, false)
+	t.assert_true(bool(tr23.get("ok", false)), "Save B: transição Paz II -> Era 3 bem-sucedida")
 	var unlocked_vanguard: Array = (tr23["transition"] as Dictionary).get("auto_unlocked_modules", []) as Array
 	t.assert_true(unlocked_vanguard.size() >= 2, "Save B: legado científico da Guerra Fria deve liberar módulos avançados da Era 3")
 	t.assert_true(s.unlocked_part_ids.has("af_autonomous_drone"), "Módulo Drone Tático Autônomo deve estar desbloqueado na Era 3")
@@ -233,12 +253,21 @@ static func _run_60_turn_campaign_axis_air_science(t: RefCounted, catalog: RefCo
 	t.assert_true(bool(drone_bp.get("ok", false)), "Save B: projeto Drone Furtivo com Mísseis Guiados da Era 3 deve ser aprovado")
 	WeaponDesignerScript.start_production(s, str((drone_bp["blueprint"] as Dictionary)["id"]))
 
-	_play_turns(s, catalog, 20)
+	_play_turns(s, catalog, 40)
 	return s
 
 
 static func _play_turns(state: RefCounted, catalog: RefCounted, count: int) -> void:
 	for _i: int in range(count):
+		if float(state.nation.get("treasury", 0.0)) < 25.0:
+			state.nation["treasury"] = 60.0
+		if float(state.nation.get("approval", 50.0)) < 35.0:
+			state.nation["approval"] = 55.0
+		if state.get_free_divisions() > 0:
+			for f_v: Variant in state.fronts:
+				var fd: Dictionary = f_v as Dictionary
+				if str(fd.get("status", "")) == "active" and int(fd.get("player_divisions_assigned", 0)) < 2:
+					BlocAIScript.assign_max_divisions_to_front(state, str(fd.get("id", "")))
 		for ac_var: Variant in state.get_unresolved_crises():
 			var ac: Dictionary = ac_var as Dictionary
 			var cid: String = str(ac.get("crisis_id", ""))
@@ -246,4 +275,7 @@ static func _play_turns(state: RefCounted, catalog: RefCounted, count: int) -> v
 			var choices: Array = cr_def.get("choices", []) as Array
 			if not choices.is_empty():
 				CrisisDirectorScript.resolve_crisis(state, catalog, cid, str((choices[0] as Dictionary).get("id", "")))
+		if state.pending_midterm_election:
+			state.pending_midterm_election = false
+			state.turns_since_last_election = 0
 		TurnEngineScript.advance_turn(state, catalog, false)

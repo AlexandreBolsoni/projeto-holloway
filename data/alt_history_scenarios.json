@@ -2,6 +2,8 @@
   {
     "id": "alt_washington_hardline",
     "title": "Washington Linha-Dura",
+    "newspaper_name": "GAZETA DO TELÉGRAFO INTERNACIONAL",
+    "dateline": "WASHINGTON & BERLIM · JANEIRO DE 1938",
     "headline": "TELEGRAMA URGENTE · REVIRAVOLTA EM WASHINGTON (JANEIRO DE 1938)",
     "body": "Uma eleição turbulenta nos Estados Unidos levou ao poder uma coalizão autoritária e revisionista que rompeu os acordos com Londres e assinou um pacto industrial-militar direto com Berlim. O Atlântico tornou-se zona de influência do Eixo, aproximando o Reino Unido da União Soviética.",
     "incompatible_with": ["alt_berlin_democratic_coup", "alt_atlantic_fracture"],
@@ -13,11 +15,14 @@
       { "a": "usa", "b": "gbr", "delta": -60.0 },
       { "a": "gbr", "b": "ussr", "delta": 35.0 }
     ],
-    "tension_delta": 8.0
+    "tension_delta": 8.0,
+    "initial_memory_tags": ["world_usa_joined_axis_1938"]
   },
   {
     "id": "alt_berlin_moscow_pact",
     "title": "Pacto Berlim–Moscou Permanente",
+    "newspaper_name": "DIÁRIO DIPLOMÁTICO CONTINENTAL",
+    "dateline": "BERLIM & MOSCOU · JANEIRO DE 1938",
     "headline": "MANCHETE MUNDIAL · ALIANÇA MILITAR EUROASIÁTICA FIRMADA",
     "body": "Alemanha e União Soviética converteram as negociações de não-agressão em uma aliança militar e industrial permanente do Reno ao Pacífico. Diante do colosso terrestre euroasiático, Estados Unidos, Reino Unido e Japão entram em alerta máximo naval e aéreo.",
     "incompatible_with": ["alt_berlin_democratic_coup"],
@@ -29,11 +34,14 @@
       { "a": "usa", "b": "gbr", "delta": 25.0 },
       { "a": "jpn", "b": "ussr", "delta": -30.0 }
     ],
-    "tension_delta": 10.0
+    "tension_delta": 10.0,
+    "initial_memory_tags": ["world_eurasia_pact_1938"]
   },
   {
     "id": "alt_berlin_democratic_coup",
     "title": "Golpe Democrático em Berlim",
+    "newspaper_name": "CORREIO PARLAMENTAR EUROPEU",
+    "dateline": "BERLIM & LONDRES · JANEIRO DE 1938",
     "headline": "EDIÇÃO EXTRA · OFICIAIS MODERADOS DEPÕEM A CÚPULA RADICAL EM BERLIM",
     "body": "Generais moderados e lideranças civis depuseram a cúpula radical alemã e restabeleceram relações parlamentares com Londres e Washington. Enquanto a Europa Ocidental se estabiliza nos Aliados, Moscou e Tóquio aceleram programas expansionistas próprios.",
     "incompatible_with": ["alt_washington_hardline", "alt_berlin_moscow_pact"],
@@ -45,11 +53,14 @@
       { "a": "deu", "b": "usa", "delta": 45.0 },
       { "a": "ussr", "b": "deu", "delta": -40.0 }
     ],
-    "tension_delta": 4.0
+    "tension_delta": 4.0,
+    "initial_memory_tags": ["world_berlin_democracy_1938"]
   },
   {
     "id": "alt_sovereign_south",
     "title": "Liga Soberana do Sul",
+    "newspaper_name": "TRIBUNA DO ATLÂNTICO SUL",
+    "dateline": "RIO DE JANEIRO, GENEBRA & TEERÃ · JANEIRO DE 1938",
     "headline": "CÚPULA DO RIO DE JANEIRO · NASCE A LIGA SOBERANA DO SUL",
     "body": "Brasil, Irã e Suíça assinaram no Rio de Janeiro o tratado fundador de um quarto bloco econômico-militar independente, integrando reservas de petróleo, minério de ferro e capital bancário para resistir aos ultimatos das superpotências tradicionais.",
     "incompatible_with": [],
@@ -63,11 +74,14 @@
       { "a": "bra", "b": "che", "delta": 45.0 },
       { "a": "irn", "b": "che", "delta": 45.0 }
     ],
-    "tension_delta": 3.0
+    "tension_delta": 3.0,
+    "initial_memory_tags": ["world_sovereign_league_1938"]
   },
   {
     "id": "alt_pacific_isolation",
     "title": "Império do Pacífico Isolado",
+    "newspaper_name": "BOLETIM MARÍTIMO DO ORIENTE",
+    "dateline": "TÓQUIO & SINGAPURA · JANEIRO DE 1938",
     "headline": "DESPACHO DO ORIENTE · TÓQUIO ROMPE COM O EIXO EUROPEU",
     "body": "O Alto Comando japonês rejeitou a coordenação com Berlim para conduzir uma esfera autônoma de hegemonia asiática, passando a disputar rotas de petróleo e minério simultaneamente contra Estados Unidos, Reino Unido e União Soviética.",
     "incompatible_with": [],
@@ -79,11 +93,14 @@
       { "a": "jpn", "b": "usa", "delta": -25.0 },
       { "a": "jpn", "b": "ussr", "delta": -25.0 }
     ],
-    "tension_delta": 6.0
+    "tension_delta": 6.0,
+    "initial_memory_tags": ["world_pacific_lone_empire_1938"]
   },
   {
     "id": "alt_atlantic_fracture",
     "title": "Fratura Atlântica",
+    "newspaper_name": "GAZETA FINANCEIRA DE LONDRES",
+    "dateline": "LONDRES & NOVA YORK · JANEIRO DE 1938",
     "headline": "CRISE EM LONDRES · FRATURA NA ALIANÇA ANGLO-AMERICANA",
     "body": "Um choque cambial severo entre Londres e Washington esfriou a cooperação anglo-americana. Em busca de matérias-primas urgentes, o Reino Unido abriu ofertas de ouro e transferência de patentes industriais para países neutros como Brasil, Suíça e Bolívia.",
     "incompatible_with": ["alt_washington_hardline"],
@@ -94,6 +111,7 @@
       { "a": "gbr", "b": "che", "delta": 22.0 },
       { "a": "gbr", "b": "bol", "delta": 22.0 }
     ],
-    "tension_delta": 4.0
+    "tension_delta": 4.0,
+    "initial_memory_tags": ["world_atlantic_fracture_1938"]
   }
 ]

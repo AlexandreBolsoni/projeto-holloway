@@ -28,12 +28,27 @@ var shadows_root: Node3D
 var tanks_root: Node3D
 var arcs_root: Node3D
 var diplomacy_root: Node3D
+var inbound_diplomacy_root: Node3D
+var flashpoint_root: Node3D
 
 var _dip_plane_node: Node3D
 var _dip_shadow_node: Node3D
 var _dip_summit_badge: Sprite3D
 var _dip_route_arc: MeshInstance3D
 var _dip_arc_key: String = ""
+
+var _inb_route_arc: MeshInstance3D
+var _inb_shadow_node: Node3D
+var _inb_plane_node: Node3D
+var _inb_arc_key: String = ""
+
+var _fp_route_arc: MeshInstance3D
+var _fp_convoy_ship: Node3D
+var _fp_sub_node: Node3D
+var _fp_intruder_plane: Node3D
+var _fp_intruder_tank: Node3D
+var _fp_blast_ring: MeshInstance3D
+var _fp_arc_key: String = ""
 
 var _ship_agents: Array = []
 var _air_orbits: Array = []
@@ -113,6 +128,16 @@ func _ready() -> void:
 	add_child(diplomacy_root)
 	_setup_diplomatic_actors()
 
+	inbound_diplomacy_root = Node3D.new()
+	inbound_diplomacy_root.name = "InboundDiplomacyRoot"
+	add_child(inbound_diplomacy_root)
+	_setup_inbound_diplomatic_actors()
+
+	flashpoint_root = Node3D.new()
+	flashpoint_root.name = "FlashpointRoot"
+	add_child(flashpoint_root)
+	_setup_flashpoint_actors()
+
 
 static func lonlat_to_logical_px(lon: float, lat: float) -> Vector2:
 	var clat: float = clampf(lat, LAT_MIN, LAT_MAX)
@@ -161,6 +186,65 @@ func _setup_diplomatic_actors() -> void:
 	diplomacy_root.add_child(_dip_summit_badge)
 
 
+func _setup_inbound_diplomatic_actors() -> void:
+	_inb_route_arc = MeshInstance3D.new()
+	_inb_route_arc.name = "InboundRouteArc"
+	_inb_route_arc.visible = false
+	inbound_diplomacy_root.add_child(_inb_route_arc)
+
+	_inb_shadow_node = _create_shadow_sprite(TEX_AIR_DIPLOMAT, 0.00142)
+	_inb_shadow_node.name = "InboundShadow"
+	_inb_shadow_node.visible = false
+	inbound_diplomacy_root.add_child(_inb_shadow_node)
+
+	_inb_plane_node = _create_aircraft_sprite(Color("#9CD6FF"), 0, true)
+	_inb_plane_node.name = "InboundPlane"
+	_inb_plane_node.visible = false
+	inbound_diplomacy_root.add_child(_inb_plane_node)
+
+
+func _setup_flashpoint_actors() -> void:
+	_fp_route_arc = MeshInstance3D.new()
+	_fp_route_arc.name = "FlashpointRouteArc"
+	_fp_route_arc.visible = false
+	flashpoint_root.add_child(_fp_route_arc)
+
+	var convoy_bundle: Dictionary = _create_ship_actor(HollowayThemeScript.ACCENT_HOVER)
+	_fp_convoy_ship = convoy_bundle["root"] as Node3D
+	_fp_convoy_ship.name = "FlashpointConvoyShip"
+	_fp_convoy_ship.visible = false
+	flashpoint_root.add_child(_fp_convoy_ship)
+
+	var sub_bundle: Dictionary = _create_ship_actor(HollowayThemeScript.STATUS_DANGER.darkened(0.28))
+	_fp_sub_node = sub_bundle["root"] as Node3D
+	_fp_sub_node.name = "FlashpointSubmarine"
+	_fp_sub_node.scale = Vector3(0.86, 0.86, 0.86)
+	_fp_sub_node.visible = false
+	flashpoint_root.add_child(_fp_sub_node)
+
+	_fp_intruder_plane = _create_aircraft_sprite(HollowayThemeScript.STATUS_DANGER.lightened(0.14), 1, false)
+	_fp_intruder_plane.name = "FlashpointIntruderPlane"
+	_fp_intruder_plane.visible = false
+	flashpoint_root.add_child(_fp_intruder_plane)
+
+	_fp_intruder_tank = _create_tank_sprite(HollowayThemeScript.STATUS_WARN)
+	_fp_intruder_tank.name = "FlashpointIntruderTank"
+	_fp_intruder_tank.visible = false
+	flashpoint_root.add_child(_fp_intruder_tank)
+
+	_fp_blast_ring = MeshInstance3D.new()
+	_fp_blast_ring.name = "FlashpointBlastRing"
+	_fp_blast_ring.mesh = _build_ring_mesh(0.12, 0.22, 28)
+	var bmat: StandardMaterial3D = StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bmat.albedo_color = Color(1.0, 0.36, 0.22, 0.85)
+	_fp_blast_ring.material_override = bmat
+	_fp_blast_ring.visible = false
+	flashpoint_root.add_child(_fp_blast_ring)
+
+
 func rebuild_miniatures(state: RefCounted, catalog: RefCounted, anchors: Dictionary) -> void:
 	_state_ref = state
 	_anchors_ref = anchors
@@ -168,12 +252,16 @@ func rebuild_miniatures(state: RefCounted, catalog: RefCounted, anchors: Diction
 		_last_signature = ""
 		_clear_all_units()
 		_update_diplomatic_mission_visuals()
+		_update_inbound_diplomatic_visuals()
+		_update_flashpoint_visuals()
 		return
 
 	# Preserve live ship/aircraft positions unless structural unit/front topology actually changed!
 	var sig: String = _compute_topology_signature(state)
 	if sig == _last_signature and ships_root.get_child_count() > 0:
 		_update_diplomatic_mission_visuals()
+		_update_inbound_diplomatic_visuals()
+		_update_flashpoint_visuals()
 		return
 	_last_signature = sig
 
@@ -361,6 +449,8 @@ func rebuild_miniatures(state: RefCounted, catalog: RefCounted, anchors: Diction
 
 	_process(0.0)
 	_update_diplomatic_mission_visuals()
+	_update_inbound_diplomatic_visuals()
+	_update_flashpoint_visuals()
 
 
 func _process(raw_delta: float) -> void:
@@ -461,6 +551,10 @@ func _process(raw_delta: float) -> void:
 
 	# 5. Live Diplomatic Mission Continuous Flight & Summit Icon (Zero Teleport!)
 	_update_diplomatic_mission_visuals()
+
+	# 6. AI-Initiated Inbound Diplomatic Flight & Neutrality Flashpoint 3D Actors
+	_update_inbound_diplomatic_visuals()
+	_update_flashpoint_visuals()
 
 
 func _update_diplomatic_mission_visuals() -> void:
@@ -608,6 +702,209 @@ func _rebuild_diplomatic_arc(start_pt: Vector3, end_pt: Vector3) -> void:
 	var acc: Color = HollowayThemeScript.ACCENT_PRIMARY
 	mat.albedo_color = Color(acc.r, acc.g, acc.b, 0.88)
 	_dip_route_arc.material_override = mat
+
+
+static func _build_ring_mesh(inner_r: float, outer_r: float, segs: int = 28) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in range(segs):
+		var a0: float = (float(i) / float(segs)) * TAU
+		var a1: float = (float(i + 1) / float(segs)) * TAU
+		var i0: Vector3 = Vector3(cos(a0) * inner_r, 0.0, sin(a0) * inner_r)
+		var o0: Vector3 = Vector3(cos(a0) * outer_r, 0.0, sin(a0) * outer_r)
+		var i1: Vector3 = Vector3(cos(a1) * inner_r, 0.0, sin(a1) * inner_r)
+		var o1: Vector3 = Vector3(cos(a1) * outer_r, 0.0, sin(a1) * outer_r)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(i0)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(o0)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(o1)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(i0)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(o1)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(i1)
+	return st.commit()
+
+
+func _update_inbound_diplomatic_visuals() -> void:
+	if _inb_plane_node == null:
+		return
+	if _state_ref == null or typeof(_state_ref.active_inbound_diplomatic_mission) != TYPE_DICTIONARY or _anchors_ref.is_empty():
+		_inb_plane_node.visible = false
+		_inb_shadow_node.visible = false
+		_inb_route_arc.visible = false
+		_inb_arc_key = ""
+		return
+
+	var mission: Dictionary = _state_ref.active_inbound_diplomatic_mission as Dictionary
+	var sender_id: String = str(mission.get("sender_country_id", ""))
+	var player_id: String = _state_ref.player_country_id
+	if not _anchors_ref.has(sender_id) or not _anchors_ref.has(player_id):
+		_inb_plane_node.visible = false
+		_inb_shadow_node.visible = false
+		_inb_route_arc.visible = false
+		return
+
+	var s_px: Dictionary = (_anchors_ref[sender_id] as Dictionary).get("pixel", {}) as Dictionary
+	var p_px: Dictionary = (_anchors_ref[player_id] as Dictionary).get("pixel", {}) as Dictionary
+	var start_3d: Vector3 = _px_to_3d(Vector2(float(s_px.get("x", 1024.0)), float(s_px.get("y", 512.0))), 0.28)
+	var home_3d: Vector3 = _px_to_3d(Vector2(float(p_px.get("x", 1024.0)), float(p_px.get("y", 512.0))), 0.28)
+	var sender_bloc: String = str(mission.get("sender_bloc", "non_aligned"))
+	var b_col: Color = HollowayThemeScript.get_bloc_color(sender_bloc).lightened(0.24)
+
+	var arc_k: String = "%s=>%s:%s" % [sender_id, player_id, sender_bloc]
+	if _inb_arc_key != arc_k:
+		_inb_arc_key = arc_k
+		_inb_route_arc.mesh = _build_ribbon_arc_mesh(start_3d, home_3d, 0.36, 0.016, 28)
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.albedo_color = Color(b_col.r, b_col.g, b_col.b, 0.85)
+		_inb_route_arc.material_override = mat
+	_inb_route_arc.visible = true
+
+	var t: float = clampf(float(mission.get("progress", 0.0)), 0.0, 1.0)
+	var alt: float = sin(t * PI) * 0.36
+	var pos: Vector3 = start_3d.lerp(home_3d, t) + Vector3(0.0, alt, 0.0)
+	var look_to: Vector3 = Vector3(home_3d.x, pos.y, home_3d.z)
+	_inb_plane_node.visible = true
+	if pos.distance_to(look_to) > 0.003:
+		_inb_plane_node.look_at_from_position(pos, look_to, Vector3.UP)
+	else:
+		_inb_plane_node.position = pos
+
+	_inb_shadow_node.visible = _secondary_shadows_enabled
+	if _secondary_shadows_enabled:
+		var off: float = 0.06 + alt * 0.16
+		var sh_p: Vector3 = Vector3(pos.x + off, 0.015, pos.z + off * 1.1)
+		var sh_t: Vector3 = Vector3(home_3d.x + off, 0.015, home_3d.z + off * 1.1)
+		if sh_p.distance_to(sh_t) > 0.003:
+			_inb_shadow_node.look_at_from_position(sh_p, sh_t, Vector3.UP)
+		else:
+			_inb_shadow_node.position = sh_p
+
+
+func _update_flashpoint_visuals() -> void:
+	if _fp_convoy_ship == null:
+		return
+	if _state_ref == null or typeof(_state_ref.active_flashpoint) != TYPE_DICTIONARY:
+		_fp_route_arc.visible = false
+		_fp_convoy_ship.visible = false
+		_fp_sub_node.visible = false
+		_fp_intruder_plane.visible = false
+		_fp_intruder_tank.visible = false
+		_fp_blast_ring.visible = false
+		_fp_arc_key = ""
+		return
+
+	var fp: Dictionary = _state_ref.active_flashpoint as Dictionary
+	var anim_type: String = str(fp.get("anim_type", "naval_convoy_torpedo"))
+	var prog: float = clampf(float(fp.get("anim_progress", fp.get("progress", 0.0))), 0.0, 1.0)
+	var orig_d: Dictionary = fp.get("origin_px", {"x": 1024.0, "y": 512.0}) as Dictionary
+	var inter_d: Dictionary = fp.get("intercept_px", {"x": 1024.0, "y": 512.0}) as Dictionary
+	var dest_d: Dictionary = fp.get("dest_px", {"x": 1024.0, "y": 512.0}) as Dictionary
+	var agg_d: Dictionary = fp.get("aggressor_px", {"x": 1024.0, "y": 512.0}) as Dictionary
+
+	var orig_3d: Vector3 = _px_to_3d(Vector2(float(orig_d.get("x", 1024.0)), float(orig_d.get("y", 512.0))), 0.045)
+	var inter_3d: Vector3 = _px_to_3d(Vector2(float(inter_d.get("x", 1024.0)), float(inter_d.get("y", 512.0))), 0.045)
+	var dest_3d: Vector3 = _px_to_3d(Vector2(float(dest_d.get("x", 1024.0)), float(dest_d.get("y", 512.0))), 0.045)
+	var agg_3d: Vector3 = _px_to_3d(Vector2(float(agg_d.get("x", 1024.0)), float(agg_d.get("y", 512.0))), 0.045)
+
+	_fp_convoy_ship.visible = false
+	_fp_sub_node.visible = false
+	_fp_intruder_plane.visible = false
+	_fp_intruder_tank.visible = false
+	_fp_route_arc.visible = false
+	_fp_blast_ring.visible = false
+
+	var fp_key: String = "%s:%s" % [str(fp.get("id", "")), anim_type]
+	if anim_type == "naval_convoy_torpedo" or anim_type == "port_blockade":
+		if _fp_arc_key != fp_key:
+			_fp_arc_key = fp_key
+			_fp_route_arc.mesh = _build_ribbon_arc_mesh(orig_3d + Vector3(0.0, 0.04, 0.0), dest_3d + Vector3(0.0, 0.04, 0.0), 0.04, 0.014, 24)
+			var rmat: StandardMaterial3D = StandardMaterial3D.new()
+			rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			rmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			rmat.albedo_color = Color(0.95, 0.72, 0.25, 0.72)
+			_fp_route_arc.material_override = rmat
+		_fp_route_arc.visible = true
+
+		var ship_t: float = clampf(prog / 0.65, 0.0, 1.0)
+		var ship_pos: Vector3 = orig_3d.lerp(inter_3d, ship_t)
+		_fp_convoy_ship.visible = true
+		if ship_pos.distance_to(dest_3d) > 0.004:
+			_fp_convoy_ship.look_at_from_position(ship_pos, dest_3d, Vector3.UP)
+		else:
+			_fp_convoy_ship.position = ship_pos
+
+		var sub_dir: Vector3 = (agg_3d - inter_3d)
+		if sub_dir.length_squared() < 0.0001:
+			sub_dir = Vector3(1.0, 0.0, 0.4)
+		var sub_start: Vector3 = inter_3d + sub_dir.normalized() * 0.95
+		var sub_t: float = clampf((prog - 0.14) / 0.51, 0.0, 1.0)
+		var sub_pos: Vector3 = sub_start.lerp(inter_3d + sub_dir.normalized() * 0.14, sub_t)
+		_fp_sub_node.visible = (prog >= 0.12)
+		if sub_pos.distance_to(inter_3d) > 0.004:
+			_fp_sub_node.look_at_from_position(sub_pos, inter_3d, Vector3.UP)
+		else:
+			_fp_sub_node.position = sub_pos
+
+		if prog >= 0.62:
+			_show_flashpoint_blast_ring(inter_3d, (prog - 0.62) / 0.38, Color(1.0, 0.38, 0.18, 0.90))
+	elif anim_type == "airspace_intrusion":
+		var air_start: Vector3 = Vector3(agg_3d.x, 0.28, agg_3d.z)
+		var air_end: Vector3 = Vector3(inter_3d.x, 0.28, inter_3d.z)
+		if _fp_arc_key != fp_key:
+			_fp_arc_key = fp_key
+			_fp_route_arc.mesh = _build_ribbon_arc_mesh(air_start, air_end, 0.26, 0.015, 22)
+			var amat: StandardMaterial3D = StandardMaterial3D.new()
+			amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			amat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			amat.albedo_color = Color(0.95, 0.30, 0.28, 0.80)
+			_fp_route_arc.material_override = amat
+		_fp_route_arc.visible = true
+
+		var air_t: float = clampf(prog / 0.72, 0.0, 1.0)
+		var air_pos: Vector3 = air_start.lerp(air_end, air_t) + Vector3(0.0, sin(air_t * PI) * 0.24, 0.0)
+		_fp_intruder_plane.visible = true
+		var flat_air_end: Vector3 = Vector3(air_end.x, air_pos.y, air_end.z)
+		if air_pos.distance_to(flat_air_end) > 0.004:
+			_fp_intruder_plane.look_at_from_position(air_pos, flat_air_end, Vector3.UP)
+		else:
+			_fp_intruder_plane.position = air_pos
+		if prog >= 0.55:
+			_show_flashpoint_blast_ring(inter_3d, (prog - 0.55) / 0.45, Color(1.0, 0.55, 0.18, 0.88))
+	else:
+		# border_armor_buildup / capital_counterintel
+		var tk_dir: Vector3 = (agg_3d - inter_3d)
+		if tk_dir.length_squared() < 0.0001:
+			tk_dir = Vector3(1.0, 0.0, 0.0)
+		var tk_start: Vector3 = inter_3d + tk_dir.normalized() * 0.70
+		var tk_t: float = clampf(prog / 0.65, 0.0, 1.0)
+		var tk_pos: Vector3 = tk_start.lerp(inter_3d, tk_t)
+		_fp_intruder_tank.visible = true
+		if tk_pos.distance_to(inter_3d) > 0.004:
+			_fp_intruder_tank.look_at_from_position(tk_pos, inter_3d, Vector3.UP)
+		else:
+			_fp_intruder_tank.position = tk_pos
+		if prog >= 0.52:
+			_show_flashpoint_blast_ring(inter_3d, (prog - 0.52) / 0.48, Color(0.95, 0.42, 0.24, 0.88))
+
+
+func _show_flashpoint_blast_ring(center_3d: Vector3, local_t: float, ring_col: Color) -> void:
+	_fp_blast_ring.visible = true
+	_fp_blast_ring.position = Vector3(center_3d.x, 0.09, center_3d.z)
+	var pulse: float = 0.45 + clampf(local_t, 0.0, 1.0) * 1.45 + 0.18 * sin(_anim_time * 7.5)
+	_fp_blast_ring.scale = Vector3(pulse, 1.0, pulse)
+	var mat: StandardMaterial3D = _fp_blast_ring.material_override as StandardMaterial3D
+	if mat != null:
+		mat.albedo_color = Color(ring_col.r, ring_col.g, ring_col.b, clampf(0.92 - local_t * 0.30, 0.42, 0.92))
 
 
 static func _position_ship_at_progress(node: Node3D, wps: Array, prog: float) -> void:

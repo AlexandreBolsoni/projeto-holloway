@@ -76,6 +76,31 @@ static func _is_compatible_with_all(
 	return true
 
 
+static func build_preview_bulletins(
+	catalog: RefCounted,
+	scenario_ids: Array
+) -> Array:
+	var out: Array = []
+	if catalog == null:
+		return out
+	for raw_id: Variant in scenario_ids:
+		var sid: String = str(raw_id)
+		var scen: Dictionary = catalog.get_alt_scenario(sid)
+		if scen.is_empty():
+			continue
+		var bloc_changes: Dictionary = scen.get("bloc_changes", {}) as Dictionary
+		out.append({
+			"id": sid,
+			"newspaper_name": str(scen.get("newspaper_name", "DIÁRIO DO ESTADO")),
+			"dateline": str(scen.get("dateline", "EDIÇÃO EXTRAORDINÁRIA · JANEIRO DE 1938")),
+			"title": str(scen.get("title", "")),
+			"headline": str(scen.get("headline", "BOLETIM EXTRAORDINÁRIO · 1938")),
+			"body": str(scen.get("body", "")),
+			"bloc_changes": bloc_changes.duplicate(true)
+		})
+	return out
+
+
 static func apply_timeline_setup(
 	state: RefCounted,
 	catalog: RefCounted,
@@ -134,8 +159,30 @@ static func apply_timeline_setup(
 
 		total_tension_delta += float(scen.get("tension_delta", 0.0))
 
+		for raw_tag: Variant in (scen.get("initial_memory_tags", []) as Array):
+			var t_str: String = str(raw_tag).strip_edges()
+			if not t_str.is_empty() and not state.memory_tags.has(t_str):
+				state.memory_tags.append(t_str)
+				if not state.memory_ledger.has(t_str):
+					var def_slot: Dictionary = state.cabinet.get("defense", {}) as Dictionary
+					var def_m: Dictionary = catalog.get_minister_for_era(str(def_slot.get("minister_id", "")), 1)
+					state.memory_ledger[t_str] = {
+						"tag": t_str,
+						"era_recorded": 1,
+						"phase_recorded": 1,
+						"year": 1938,
+						"quarter": 1,
+						"recorded_date": "1938 T1",
+						"ministry": "defense",
+						"minister_id": str(def_slot.get("minister_id", "")),
+						"minister_name": str(def_m.get("name", "Chancelaria de 1938")),
+						"treaty_name": str(scen.get("title", "Virada Geopolítica de 1938"))
+					}
+
 		bulletins.append({
 			"id": sid,
+			"newspaper_name": str(scen.get("newspaper_name", "DIÁRIO DO ESTADO")),
+			"dateline": str(scen.get("dateline", "EDIÇÃO EXTRAORDINÁRIA · JANEIRO DE 1938")),
 			"title": str(scen.get("title", "")),
 			"headline": str(scen.get("headline", "BOLETIM EXTRAORDINÁRIO · 1938")),
 			"body": str(scen.get("body", "")),

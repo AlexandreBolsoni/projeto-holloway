@@ -3,6 +3,7 @@ extends RefCounted
 
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
+const MegaprojectSystemScript = preload("res://core/megaproject_system.gd")
 
 const OIL_INDUSTRY_TIERS: Array = [
 	{
@@ -145,11 +146,13 @@ static func _compute_turn_core(
 	var m_science: float = float(multipliers.get("science", 1.0))
 	var cabinet_salary: float = float(multipliers.get("total_salary", 28.0))
 
-	# 1. Resource collection (including Domestic Oil & Synthetic Fuel Industry Program)
+	# 1. Resource collection (including Domestic Oil Program + Completed Megaproject permanent bonuses)
+	var mp_bonuses: Dictionary = MegaprojectSystemScript.compute_permanent_bonuses(state, catalog)
+	var mp_active_upkeep: Dictionary = MegaprojectSystemScript.get_active_upkeep_preview(state)
 	var domestic_oil_bonus: float = get_oil_industry_bonus(int(state.oil_industry_level))
-	var ore_gain: float = float(resource_output.get("ore", 10.0)) * (0.70 + 0.006 * industry)
-	var oil_gain: float = float(resource_output.get("oil", 6.0)) * (0.80 + 0.004 * industry) + domestic_oil_bonus
-	var food_gain: float = float(resource_output.get("food", 10.0)) * (0.75 + 0.005 * sanitation)
+	var ore_gain: float = float(resource_output.get("ore", 10.0)) * (0.70 + 0.006 * industry) + float(mp_bonuses.get("ore_per_turn", 0.0))
+	var oil_gain: float = float(resource_output.get("oil", 6.0)) * (0.80 + 0.004 * industry) + domestic_oil_bonus + float(mp_bonuses.get("oil_per_turn", 0.0))
+	var food_gain: float = float(resource_output.get("food", 10.0)) * (0.75 + 0.005 * sanitation) + float(mp_bonuses.get("food_per_turn", 0.0))
 
 	# Bloc logistical support bonus (Era 1 blocs + Alternate History blocs + Era 2/3 Cold War poles)
 	var support_level: int = int(state.bloc_alignment_support.get("level", 0))
@@ -200,16 +203,32 @@ static func _compute_turn_core(
 			if str(trib.get("doctrine", "cooperative")) == "extractive":
 				extractive_count += 1
 
+	var eff_params: Dictionary = DifficultyConfigScript.get_effective_params(state.difficulty_mode, int(state.mastery_level))
+	var weekly_mod_id: String = ""
+	if typeof(state.weekly_challenge_meta) == TYPE_DICTIONARY:
+		weekly_mod_id = str((state.weekly_challenge_meta as Dictionary).get("modifier_id", ""))
+
+	# Anti-Snowball Brake #2: Empire Overextension (administrative cost + garrison pacification requirement)
+	var occupied_total: int = state.conquered_tributes.size()
+	var overext_discount: float = float(mp_bonuses.get("overextension_discount", 0.0))
+	var overext_mastery_mult: float = float(eff_params.get("overextension_mult", 1.0))
+	var overextension_cost: float = 0.0
+	if occupied_total > 0:
+		var extra_occ: float = maxf(0.0, float(occupied_total - 1))
+		overextension_cost = (1.0 - overext_discount) * overext_mastery_mult * (6.0 * float(occupied_total) + 2.5 * extra_occ * extra_occ)
+
+	var cooperative_count: int = maxi(0, occupied_total - extractive_count)
+	var required_garrisons: int = extractive_count + maxi(0, cooperative_count - 1)
 	var occupation_unrest_cost: float = 0.0
 	var occupation_unrest_count: int = 0
-	if extractive_count > 0:
+	if required_garrisons > 0:
 		var free_garrisons: int = state.get_free_divisions()
-		if free_garrisons < extractive_count:
-			occupation_unrest_count = extractive_count - free_garrisons
-			approval = clampf(approval - 4.0 * float(occupation_unrest_count), 0.0, 100.0)
+		if free_garrisons < required_garrisons:
+			occupation_unrest_count = mini(occupied_total, required_garrisons - free_garrisons)
+			approval = clampf(approval - 3.5 * float(occupation_unrest_count), 0.0, 100.0)
 			if mutate_state:
 				state.nation["approval"] = approval
-			occupation_unrest_cost = 6.0 * float(occupation_unrest_count)
+			occupation_unrest_cost = 5.5 * float(occupation_unrest_count)
 
 	# Fuel & food consumption across Tanks, Aircraft, and Ships
 	var fleet_fuel_use: float = 0.0
@@ -219,6 +238,7 @@ static func _compute_turn_core(
 		var stats: Dictionary = bp.get("stats", {}) as Dictionary
 		fleet_fuel_use += float(units) * float(stats.get("fuel_use", 2.0))
 
+	var prod_cost_mult: float = float(eff_params.get("project_prod_cost_mult", 1.0))
 	var active_prod_orders: int = 0
 	var production_cost: float = 0.0
 	for order_var: Variant in state.production_queue:
@@ -226,11 +246,15 @@ static func _compute_turn_core(
 		if bool(order.get("paused", false)):
 			continue
 		active_prod_orders += 1
-		production_cost += float(order.get("cost_per_turn", 0.0))
+		production_cost += float(order.get("cost_per_turn", 0.0)) * prod_cost_mult
 
+	var mp_ore_preview: float = 0.0 if mutate_state else float(mp_active_upkeep.get("ore", 0.0))
+	var mp_tr_preview: float = 0.0 if mutate_state else float(mp_active_upkeep.get("treasury", 0.0))
 	var oil_use: float = fleet_fuel_use + float(divisions) * 0.45 + float(state.get_active_fronts_count()) * 1.5
+	if weekly_mod_id == "consumo_petroleo_dobrado":
+		oil_use *= 1.60
 	var food_use: float = float(divisions) * 0.60 + pop_index * 0.14
-	var ore_use: float = industry * 0.10 + float(active_prod_orders) * 4.0
+	var ore_use: float = industry * 0.10 + float(active_prod_orders) * 4.0 + mp_ore_preview
 
 	var new_ore: float = maxf(0.0, float(stockpile.get("ore", 0.0)) + ore_gain - ore_use)
 	var new_oil: float = maxf(0.0, float(stockpile.get("oil", 0.0)) + oil_gain - oil_use)
@@ -242,15 +266,26 @@ static func _compute_turn_core(
 		stockpile["food"] = roundf(new_food * 10.0) / 10.0
 		state.nation["stockpile"] = stockpile
 
-	# 2. Fiscal calculation (calibrated by DifficultyConfig: 1.20x Easy, 1.00x Medium, 0.88x Hard)
-	var rev_mult: float = float(DifficultyConfigScript.get_params(state.difficulty_mode).get("revenue_mult", 1.0))
+	# 2. Fiscal calculation — Anti-Snowball Brake #1 (calibrated Easy/Medium/Hard + Mastery M10 + Weekly Mod)
+	var rev_mult: float = float(eff_params.get("revenue_mult", 0.82))
+	if weekly_mod_id == "orcamento_austero":
+		rev_mult *= 0.88
+	var mil_upkeep_mult: float = float(eff_params.get("military_upkeep_mult", 1.0))
 	var base_tax_revenue: float = (22.0 + 1.35 * industry + 0.45 * pop_index) * (0.65 + 0.005 * approval) * m_econ * rev_mult
-	var gross_revenue: float = base_tax_revenue + bloc_treasury_aid + tribute_treasury
+	var mp_treasury_bonus: float = float(mp_bonuses.get("treasury_per_turn", 0.0))
+	var gross_revenue: float = base_tax_revenue + bloc_treasury_aid + tribute_treasury + mp_treasury_bonus
+	var civil_upkeep: float = (
+		10.5
+		+ 0.16 * (health + sanitation)
+		+ 0.22 * industry
+		+ 0.0032 * industry * industry
+		+ 0.12 * pop_index
+	)
 	var upkeep: float = (
-		0.9 * float(divisions)
-		+ 1.8 * float(units_in_service)
-		+ 0.22 * (health + sanitation)
+		civil_upkeep
+		+ (1.05 * float(divisions) + 1.9 * float(units_in_service)) * mil_upkeep_mult
 		+ cabinet_salary
+		+ overextension_cost
 	)
 
 	var spending_rate: float = float(eff_budget.get("spending_rate", 1.0))
@@ -260,19 +295,22 @@ static func _compute_turn_core(
 	var b_industry: float = operational_budget * (float(eff_budget.get("industry", 25)) / 100.0)
 	var b_science: float = operational_budget * (float(eff_budget.get("science", 25)) / 100.0)
 
-	# 3. Pillars evolution (Era 2 Cold War gives 1.25x R&D boost; Era 3 gives 1.35x + cyber growth)
+	# 3. Pillars evolution (recalibrated to match 0.82x baseline + Peace Phase R&D/infrastructure focus)
 	var fronts_penalty: float = 0.8 * float(state.get_active_fronts_count())
-	var delta_health: float = ((b_health / 15.0) - 2.1) * m_health - fronts_penalty
-	var delta_sanitation: float = ((b_health / 17.0) - 1.8) * m_health
+	var peace_infra_mult: float = 1.15 if state.is_peace_phase else 1.0
+	var delta_health: float = ((b_health / 12.6) - 1.52) * m_health - fronts_penalty
+	var delta_sanitation: float = ((b_health / 14.2) - 1.32) * m_health
 
 	var ore_factor: float = 1.0 if new_ore >= 4.0 else 0.5
-	var delta_industry: float = ((b_industry / 20.0) - 1.4) * m_econ * ore_factor
-	var era_rd_mult: float = 1.0 if state.era == 1 else (1.25 if state.era == 2 else 1.35)
-	var delta_research: float = ((b_science / 18.0) - 1.1) * m_science * (1.0 if state.era == 1 else 1.15)
-	var research_points_gain: float = float(floori(maxf(0.0, b_science * 0.95 * m_science * era_rd_mult)))
+	var delta_industry: float = ((b_industry / 16.5) - 1.12) * m_econ * ore_factor * peace_infra_mult
+	var era_rd_mult: float = (1.0 if state.era == 1 else (1.25 if state.era == 2 else 1.35)) * (1.0 + float(mp_bonuses.get("rd_gain_mult", 0.0)))
+	if weekly_mod_id == "pd_acelerado":
+		era_rd_mult *= 1.45
+	var delta_research: float = ((b_science / 15.0) - 0.92) * m_science * (1.0 if state.era == 1 else 1.15)
+	var research_points_gain: float = float(floori(maxf(0.0, b_science * 1.08 * m_science * era_rd_mult)))
 
 	var extra_spend_cost: float = (spending_rate - 1.0) * gross_revenue * 0.90
-	var net_treasury: float = gross_revenue - upkeep - extra_spend_cost - production_cost - secret_pact_fees - occupation_unrest_cost
+	var net_treasury: float = gross_revenue - upkeep - extra_spend_cost - production_cost - secret_pact_fees - occupation_unrest_cost - mp_tr_preview
 
 	if mutate_state:
 		state.nation["health"] = clampf(health + delta_health, 0.0, 100.0)
@@ -280,14 +318,18 @@ static func _compute_turn_core(
 		state.nation["industry"] = clampf(industry + delta_industry, 0.0, 100.0)
 		state.nation["research"] = clampf(research + delta_research, 0.0, 100.0)
 		state.nation["research_points"] = float(state.nation.get("research_points", 0.0)) + research_points_gain
-		if state.era >= 3 and b_science >= 22.0:
+		if state.era >= 3 and b_science >= 18.0:
 			state.cyber_defense_level = clampf(state.cyber_defense_level + 1.8, 0.0, 100.0)
 		state.nation["treasury"] = roundf((float(state.nation.get("treasury", 0.0)) + net_treasury) * 10.0) / 10.0
 
 	var supply_ok: bool = new_oil >= 2.0 and new_food >= 4.0
+	var base_shortage_pen: float = 0.35 * (1.0 - float(mp_bonuses.get("supply_shortage_mitigation", 0.0)))
 	return {
 		"gross_revenue": roundf(gross_revenue * 10.0) / 10.0,
 		"upkeep": roundf(upkeep * 10.0) / 10.0,
+		"overextension_cost": roundf(overextension_cost * 10.0) / 10.0,
+		"megaproject_upkeep": roundf(mp_tr_preview * 10.0) / 10.0,
+		"megaproject_treasury_bonus": roundf(mp_treasury_bonus * 10.0) / 10.0,
 		"production_cost": roundf(production_cost * 10.0) / 10.0,
 		"net_treasury": roundf(net_treasury * 10.0) / 10.0,
 		"occupation_unrest": occupation_unrest_count,
@@ -300,5 +342,47 @@ static func _compute_turn_core(
 		"ore_delta": roundf((ore_gain - ore_use) * 10.0) / 10.0,
 		"oil_delta": roundf((oil_gain - oil_use) * 10.0) / 10.0,
 		"food_delta": roundf((food_gain - food_use) * 10.0) / 10.0,
-		"supply_factor": 1.0 if supply_ok else 0.65
+		"supply_factor": 1.0 if supply_ok else roundf((1.0 - base_shortage_pen) * 100.0) / 100.0
+	}
+
+
+## Anti-Snowball Brake #3: Fadiga de Guerra progressiva após 8 turnos contínuos em conflito (com aviso prévio em T7–T8).
+static func apply_war_fatigue_step(state: RefCounted) -> Dictionary:
+	if state == null:
+		return {"war_turns": 0, "approval_penalty": 0.0, "approval_delta": 0.0, "warning": "", "message": ""}
+	var active_fronts: int = state.get_active_fronts_count()
+	if active_fronts > 0:
+		state.war_exhaustion_turns += 1
+	else:
+		state.war_exhaustion_turns = maxi(0, state.war_exhaustion_turns - 2)
+
+	var eff_p: Dictionary = DifficultyConfigScript.get_effective_params(state.difficulty_mode, int(state.mastery_level))
+	var warn_turn: int = int(eff_p.get("war_fatigue_warn_turn", 7))
+	var pen_turn: int = int(eff_p.get("war_fatigue_penalty_turn", 9))
+
+	var wt: int = state.war_exhaustion_turns
+	if active_fronts <= 0 or wt < warn_turn:
+		return {"war_turns": wt, "approval_penalty": 0.0, "approval_delta": 0.0, "warning": "", "message": ""}
+
+	if wt < pen_turn:
+		var lead_left: int = pen_turn - wt
+		var warn_msg: String = "ALERTA DE FADIGA DE GUERRA: %d trimestres contínuos em combate! Encerre ou negocie armistício em %dT para evitar queda progressiva de Aprovação." % [wt, lead_left]
+		return {
+			"war_turns": wt,
+			"approval_penalty": 0.0,
+			"approval_delta": 0.0,
+			"warning": warn_msg,
+			"message": warn_msg
+		}
+
+	var penalty: float = clampf(1.5 + 0.25 * float(wt - pen_turn), 1.5, 3.0)
+	var cur_app: float = float(state.nation.get("approval", 50.0))
+	state.nation["approval"] = clampf(roundf((cur_app - penalty) * 10.0) / 10.0, 0.0, 100.0)
+	var active_msg: String = "FADIGA DE GUERRA ATIVA (%dT em guerra): desgaste social reduziu Aprovação em -%.1f%% neste trimestre." % [wt, penalty]
+	return {
+		"war_turns": wt,
+		"approval_penalty": penalty,
+		"approval_delta": -penalty,
+		"warning": active_msg,
+		"message": active_msg
 	}

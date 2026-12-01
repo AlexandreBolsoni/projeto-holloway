@@ -191,7 +191,14 @@ func set_active_tab(tab_id: String) -> void:
 		btn.add_theme_stylebox_override("pressed", tab_sb)
 
 
-func set_turn_button_state(era_ready: bool, unresolved_crises: int, current_era: int = 1, victory_completed: bool = false) -> void:
+func set_turn_button_state(
+	era_ready: bool,
+	unresolved_crises: int,
+	current_era: int = 1,
+	victory_completed: bool = false,
+	phase_index: int = 1,
+	pending_election: bool = false
+) -> void:
 	_current_era = clampi(current_era, 1, 3)
 	_apply_bar_chrome(_current_era)
 	apply_safe_area_inset()
@@ -203,14 +210,32 @@ func set_turn_button_state(era_ready: bool, unresolved_crises: int, current_era:
 		_next_turn_btn.add_theme_font_override("font", disp_f)
 
 	if victory_completed:
-		_next_turn_btn.text = "VER LEGADO\nDAS 3 ERAS"
+		_next_turn_btn.text = "VER EPÍLOGO\n2035+"
 		UIFxScript.style_primary(_next_turn_btn, _current_era, pal["accent_secondary"] as Color, true, 16, 12, 16)
 		IconRegistryScript.apply_button_icon(_next_turn_btn, "trophy", Color("#0D1014"))
 	elif era_ready:
-		var next_tag: String = "ERA II" if _current_era == 1 else "ERA III"
-		_next_turn_btn.text = "SALTAR PARA\n%s" % next_tag
+		var next_lbl: String = "AVANÇAR\nFASE"
+		var next_icon: String = "rocket"
+		match phase_index:
+			1:
+				next_lbl = "INICIAR PAZ I\nRECONSTRUÇÃO"
+				next_icon = "dove"
+			2:
+				next_lbl = "SALTAR PARA\nGUERRA FRIA"
+				next_icon = "rocket"
+			3:
+				next_lbl = "INICIAR PAZ II\nCHIPS & IA"
+				next_icon = "dove"
+			4:
+				next_lbl = "SALTAR PARA\n3ª GUERRA"
+				next_icon = "rocket"
+		_next_turn_btn.text = next_lbl
 		UIFxScript.style_primary(_next_turn_btn, _current_era, pal["accent_secondary"] as Color, true, 16, 12, 16)
-		IconRegistryScript.apply_button_icon(_next_turn_btn, "rocket", Color("#0D1014"))
+		IconRegistryScript.apply_button_icon(_next_turn_btn, next_icon, Color("#0D1014"))
+	elif pending_election:
+		_next_turn_btn.text = "ABRIR URNAS\nELEIÇÃO"
+		UIFxScript.style_primary(_next_turn_btn, _current_era, pal["accent_secondary"] as Color, true, 16, 12, 16)
+		IconRegistryScript.apply_button_icon(_next_turn_btn, "megaphone", Color("#0D1014"))
 	elif unresolved_crises > 0:
 		_next_turn_btn.text = "RESOLVER\n%d CRISE(S)" % unresolved_crises
 		UIFxScript.style_primary(_next_turn_btn, _current_era, pal["danger"] as Color, false, 16, 12, 16)

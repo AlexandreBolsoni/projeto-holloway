@@ -1,0 +1,304 @@
+[
+  {
+    "id": "fp_convoy_torpedoed",
+    "kind": "neutrality_flashpoint",
+    "anim_type": "naval_convoy_torpedo",
+    "icon": "ship",
+    "requires_coastal": true,
+    "min_tension": 44.0,
+    "title": "Comboio Mercante Torpedeado no Oceano",
+    "map_tag": "COMBOIO ATINGIDO",
+    "description": "Um cargueiro mercante de bandeira nacional que transportava minério estratégico rumo a {partner_country} foi interceptado e torpedeado sem aviso prévio por um submarino de {aggressor_country} em alto-mar! O país inteiro aguarda o pronunciamento do Alto Comando.",
+    "choices": [
+      {
+        "id": "enter_war",
+        "label": "Declarar Guerra Imediata contra {aggressor_country}",
+        "description": "Honra a soberania marítima abrindo Frente Militar contra o agressor (+6% Aprovação, +18 Relação com rivais do agressor).",
+        "effects": { "open_war_aggressor": 1, "approval": 6.0, "rival_of_aggressor_rel": 18.0 }
+      },
+      {
+        "id": "escort_reparation",
+        "label": "Armar Escolta Naval e Exigir Reparação Oficial",
+        "description": "Mobiliza contratorpedeiros (-$ 14M, -3 Petróleo), mantém a independência (+4% Aprovação) e endurece postura (-15 Relação com {aggressor_country}).",
+        "effects": { "treasury": -14.0, "oil": -3.0, "approval": 4.0, "aggressor_rel": -15.0, "global_tension": 4.0 }
+      },
+      {
+        "id": "absorb_neutrality",
+        "label": "Manter Neutralidade Estrita e Absorver a Perda",
+        "description": "Evita ser arrastado para a guerra mundial (-3 Tensão), mas perde a carga de exportação (-8 Minério, -6% Aprovação).",
+        "effects": { "ore": -8.0, "approval": -6.0, "global_tension": -3.0 }
+      }
+    ]
+  },
+  {
+    "id": "fp_airspace_violation",
+    "kind": "neutrality_flashpoint",
+    "anim_type": "airspace_intrusion",
+    "icon": "aircraft",
+    "requires_coastal": false,
+    "min_tension": 46.0,
+    "title": "Violação Armada do Espaço Aéreo Soberano",
+    "map_tag": "INTRUSÃO AÉREA",
+    "description": "Esquadrilhas de longo alcance de {aggressor_country} cruzaram nossas fronteiras sem autorização para fotografar bases industriais e cortar rotas aéreas com {partner_country}. Baterias antiaéreas aguardam ordem de fogo.",
+    "choices": [
+      {
+        "id": "enter_war",
+        "label": "Abater Invasores e Entrar em Guerra contra {aggressor_country}",
+        "description": "Abre Frente Militar imediata em defesa dos céus nacionais (+6% Aprovação, +16 Relação com o bloco oposto).",
+        "effects": { "open_war_aggressor": 1, "approval": 6.0, "rival_of_aggressor_rel": 16.0 }
+      },
+      {
+        "id": "escort_reparation",
+        "label": "Interceptar com Caças e Intimar Embaixador",
+        "description": "Patrulha aérea permanente (-$ 12M, -3 Petróleo), expulsa intrusos (+4% Aprovação, -14 Relação com {aggressor_country}).",
+        "effects": { "treasury": -12.0, "oil": -3.0, "approval": 4.0, "aggressor_rel": -14.0, "global_tension": 3.0 }
+      },
+      {
+        "id": "absorb_neutrality",
+        "label": "Apenas Registrar Protesto Formal na Chancelaria",
+        "description": "Preserva a paz imediata (-2 Tensão), porém transmite fraqueza (-6% Aprovação, -4 Lealdade do Gabinete).",
+        "effects": { "approval": -6.0, "cabinet_loyalty": -4.0, "global_tension": -2.0 }
+      }
+    ]
+  },
+  {
+    "id": "fp_port_blockade",
+    "kind": "neutrality_flashpoint",
+    "anim_type": "port_blockade",
+    "icon": "ship",
+    "requires_coastal": true,
+    "min_tension": 50.0,
+    "title": "Cerco e Inspeção Forçada de Porto Nacional",
+    "map_tag": "BLOQUEIO PORTUÁRIO",
+    "description": "Cruzadores de guerra de {aggressor_country} fundearam no limite das águas territoriais para vistoriar à força qualquer navio mercante que zarpe com destino a {partner_country}.",
+    "choices": [
+      {
+        "id": "enter_war",
+        "label": "Romper o Bloqueio à Força (Guerra contra {aggressor_country})",
+        "description": "Ordena fogo costeiro e abre Frente Ativa contra {aggressor_country} (+7% Aprovação, +18 Relação com rivais).",
+        "effects": { "open_war_aggressor": 1, "approval": 7.0, "rival_of_aggressor_rel": 18.0 }
+      },
+      {
+        "id": "escort_reparation",
+        "label": "Furar o Cerco sob Escolta e Cobrar Indenização",
+        "description": "Custa -$ 15M e -4 Petróleo em manobras navais, mas garante soberania (+5% Aprovação, -16 Relação com {aggressor_country}).",
+        "effects": { "treasury": -15.0, "oil": -4.0, "approval": 5.0, "aggressor_rel": -16.0, "global_tension": 4.0 }
+      },
+      {
+        "id": "absorb_neutrality",
+        "label": "Aceitar Inspeção para Evitar Confronto Naval",
+        "description": "Evita tiros no litoral (-3 Tensão), mas paralisa alfândegas (-$ 14M no Caixa, -5% Aprovação).",
+        "effects": { "treasury": -14.0, "approval": -5.0, "global_tension": -3.0 }
+      }
+    ]
+  },
+  {
+    "id": "fp_troop_transit_ultimatum",
+    "kind": "neutrality_flashpoint",
+    "anim_type": "border_armor_buildup",
+    "icon": "tank",
+    "requires_coastal": false,
+    "min_tension": 52.0,
+    "title": "Ultimato por Passagem Terrestre de Tropas",
+    "map_tag": "PRESSÃO NA FRONTEIRA",
+    "description": "Colunas blindadas de {aggressor_country} alinharam-se junto aos marcos de fronteira exigindo direito de trânsito ferroviário pelo nosso território para flanquear forças ligadas a {partner_country}.",
+    "choices": [
+      {
+        "id": "enter_war",
+        "label": "Rechaçar Ultimato e Mobilizar Guerra Defensiva",
+        "description": "Abre Frente Militar imediata contra {aggressor_country} (+7% Aprovação, +18 Relação com o bloco oposto).",
+        "effects": { "open_war_aggressor": 1, "approval": 7.0, "rival_of_aggressor_rel": 18.0 }
+      },
+      {
+        "id": "escort_reparation",
+        "label": "Fortificar Fronteira e Negar Passagem",
+        "description": "Desloca guarnições e engenharia (-$ 14M, -5 Minério), barra o trânsito (+5% Aprovação, -16 Relação com {aggressor_country}).",
+        "effects": { "treasury": -14.0, "ore": -5.0, "approval": 5.0, "aggressor_rel": -16.0, "global_tension": 4.0 }
+      },
+      {
+        "id": "absorb_neutrality",
+        "label": "Conceder Trânsito Limitado de Suprimentos Não-Letais",
+        "description": "Evita invasão (-4 Tensão), mas desgasta severamente a imagem soberana (-7% Aprovação, -12 Relação com {partner_country}).",
+        "effects": { "approval": -7.0, "partner_rel": -12.0, "global_tension": -4.0 }
+      }
+    ]
+  },
+  {
+    "id": "fp_foreign_spy_ring",
+    "kind": "neutrality_flashpoint",
+    "anim_type": "capital_counterintel",
+    "icon": "spy",
+    "requires_coastal": false,
+    "min_tension": 42.0,
+    "title": "Rede Clandestina de Sabotadores na Capital",
+    "map_tag": "CONTRA-ESPIONAGEM",
+    "description": "Agentes operacionais financiados por {aggressor_country} foram flagrados tentando sabotar depósitos ferroviários que abastecem nossos contratos com {partner_country}.",
+    "choices": [
+      {
+        "id": "enter_war",
+        "label": "Considerar Ato de Guerra e Romper com {aggressor_country}",
+        "description": "Abre Frente Militar contra {aggressor_country} (+5% Aprovação, +6 Espionagem).",
+        "effects": { "open_war_aggressor": 1, "approval": 5.0, "espionage_level": 6.0 }
+      },
+      {
+        "id": "escort_reparation",
+        "label": "Julgar Espiões Publicamente e Cobrar Multa Pesada",
+        "description": "Reforça contra-inteligência (-$ 8M, +8 Espionagem, +4% Aprovação, -15 Relação com {aggressor_country}).",
+        "effects": { "treasury": -8.0, "espionage_level": 8.0, "approval": 4.0, "aggressor_rel": -15.0, "global_tension": 3.0 }
+      },
+      {
+        "id": "absorb_neutrality",
+        "label": "Deportar Agentes em Sigilo para Evitar Crise",
+        "description": "Abafa o incidente (-2 Tensão), mas a sabotagem parcial custa -6 Minério e -4% Aprovação.",
+        "effects": { "ore": -6.0, "approval": -4.0, "global_tension": -2.0 }
+      }
+    ]
+  },
+  {
+    "id": "fp_embargo_ultimatum",
+    "kind": "neutrality_flashpoint",
+    "anim_type": "embargo_ultimatum",
+    "icon": "market",
+    "requires_coastal": false,
+    "min_tension": 45.0,
+    "title": "Ultimato de Embargo Econômico Total",
+    "map_tag": "ULTIMATO COMERCIAL",
+    "description": "{aggressor_country} enviou ultimato formal exigindo que nosso governo encerre todo comércio com {partner_country}, ameaçando bloquear nossas compras externas no Mercado Global.",
+    "choices": [
+      {
+        "id": "enter_war",
+        "label": "Responder ao Ultimato com Mobilização de Guerra",
+        "description": "Recusa chantagem econômica abrindo Frente Militar contra {aggressor_country} (+6% Aprovação, +14 Relação com {partner_country}).",
+        "effects": { "open_war_aggressor": 1, "approval": 6.0, "partner_rel": 14.0 }
+      },
+      {
+        "id": "escort_reparation",
+        "label": "Rejeitar Ultimato e Proteger Livre Comércio",
+        "description": "Mantém parceria com {partner_country} (+10 Relação, +5% Aprovação), mas {aggressor_country} impõe embargo comercial contra nós!",
+        "effects": { "impose_aggressor_embargo": 1, "approval": 5.0, "partner_rel": 10.0, "aggressor_rel": -18.0 }
+      },
+      {
+        "id": "absorb_neutrality",
+        "label": "Suspender Remessas Temporariamente",
+        "description": "Evita bloqueio de {aggressor_country} (-2 Tensão), mas perde -$ 14M em receitas de exportação e -10 Relação com {partner_country}.",
+        "effects": { "treasury": -14.0, "partner_rel": -10.0, "approval": -4.0, "global_tension": -2.0 }
+      }
+    ]
+  },
+  {
+    "id": "cf_naval_fog_strike",
+    "kind": "clarification_dispatch",
+    "icon": "ship",
+    "requires_coastal": true,
+    "min_tension": 52.0,
+    "title": "Fogo Acidental contra Navio de {target_country}",
+    "description": "Durante patrulha noturna sob denso nevoeiro marítimo, uma corveta nacional abriu fogo por engano contra um cargueiro auxiliar de {target_country}. A chancelaria estrangeira exige esclarecimentos oficiais imediatos!",
+    "choices": [
+      {
+        "id": "indemnify_apologize",
+        "label": "Indenizar Tripulação e Emitir Desculpas Oficiais",
+        "description": "Paga -$ 16M de reparação e pacifica a crise (+12 Relação com {target_country}, -4 Tensão, -3% Aprovação interna).",
+        "effects": { "treasury": -16.0, "approval": -3.0, "target_rel": 12.0, "global_tension": -4.0 }
+      },
+      {
+        "id": "claim_nav_error",
+        "label": "Alegar Erro de Navegação em Zona Restrita",
+        "description": "Preserva o Caixa ($ 0), mas esfria relações diplomáticas (-10 Relação com {target_country}, +2 Tensão).",
+        "effects": { "target_rel": -10.0, "global_tension": 2.0 }
+      },
+      {
+        "id": "hostile_stance",
+        "label": "Assumir Postura Dura e Acusar Espionagem Naval",
+        "description": "Inflama orgulho nacionalista (+5% Aprovação), mas derruba relação (-26 Relação com {target_country}, +7 Tensão).",
+        "effects": { "approval": 5.0, "target_rel": -26.0, "global_tension": 7.0 }
+      }
+    ]
+  },
+  {
+    "id": "cf_air_patrol_intercept",
+    "kind": "clarification_dispatch",
+    "icon": "aircraft",
+    "requires_coastal": false,
+    "min_tension": 54.0,
+    "title": "Incidente de Interceptação com Aeronave de {target_country}",
+    "description": "Caças nacionais em alerta máximo dispararam rajadas de advertência que avariaram a asa de um avião diplomático-postal de {target_country}, forçando pouso de emergência. O embaixador aguarda explicações.",
+    "choices": [
+      {
+        "id": "indemnify_apologize",
+        "label": "Custear Reparos e Pedir Desculpas Formais",
+        "description": "Desembolsa -$ 14M, reduz atrito (+12 Relação com {target_country}, -4 Tensão, -2% Aprovação).",
+        "effects": { "treasury": -14.0, "approval": -2.0, "target_rel": 12.0, "global_tension": -4.0 }
+      },
+      {
+        "id": "claim_nav_error",
+        "label": "Culpar Falha de Rádio e Desvio de Rota",
+        "description": "Sem custo financeiro, porém gera desconfiança (-9 Relação com {target_country}, +2 Tensão).",
+        "effects": { "target_rel": -9.0, "global_tension": 2.0 }
+      },
+      {
+        "id": "hostile_stance",
+        "label": "Sustentar Ação dos Pilotos e Advertir {target_country}",
+        "description": "Agradece à Força Aérea (+5% Aprovação), agravando crise bilateral (-25 Relação, +6 Tensão).",
+        "effects": { "approval": 5.0, "target_rel": -25.0, "global_tension": 6.0 }
+      }
+    ]
+  },
+  {
+    "id": "cf_artillery_radar_misfire",
+    "kind": "clarification_dispatch",
+    "icon": "warning",
+    "requires_coastal": false,
+    "min_tension": 56.0,
+    "title": "Disparo Acidental de Bateria de Fronteira",
+    "description": "Um falso eco nos radares de vigilância levou uma bateria de artilharia nacional a atingir um posto de observação pertencente a {target_country}. O incidente ganhou as manchetes mundiais.",
+    "choices": [
+      {
+        "id": "indemnify_apologize",
+        "label": "Afastar Comandante Local e Indenizar {target_country}",
+        "description": "Custa -$ 15M e -3 Lealdade, mas restaura confiança (+14 Relação com {target_country}, -4 Tensão).",
+        "effects": { "treasury": -15.0, "cabinet_loyalty": -3.0, "target_rel": 14.0, "global_tension": -4.0 }
+      },
+      {
+        "id": "claim_nav_error",
+        "label": "Propor Comissão Mista de Inquérito Técnico",
+        "description": "Ganha tempo com custo simbólico (-$ 4M), mas deixa mal-estar (-8 Relação, +2 Tensão).",
+        "effects": { "treasury": -4.0, "target_rel": -8.0, "global_tension": 2.0 }
+      },
+      {
+        "id": "hostile_stance",
+        "label": "Culpar Manobras Provocativas de {target_country}",
+        "description": "Une linha-dura (+4% Aprovação), levando a relação bilateral à beira de ruptura (-26 Relação, +7 Tensão).",
+        "effects": { "approval": 4.0, "target_rel": -26.0, "global_tension": 7.0 }
+      }
+    ]
+  },
+  {
+    "id": "cf_submarine_sonar_collision",
+    "kind": "clarification_dispatch",
+    "icon": "ship",
+    "requires_coastal": true,
+    "min_tension": 58.0,
+    "title": "Colisão Naval em Rota Internacional com {target_country}",
+    "description": "Em manobra evasiva de patrulha oceânica, uma belonave nacional abalroou um navio oceanográfico de {target_country}. Notas diplomáticas urgentes chegaram ao palácio presidencial.",
+    "choices": [
+      {
+        "id": "indemnify_apologize",
+        "label": "Prestar Socorro Total e Ressarcir {target_country}",
+        "description": "Custa -$ 15M, demonstra boa-fé internacional (+13 Relação com {target_country}, -4 Tensão).",
+        "effects": { "treasury": -15.0, "target_rel": 13.0, "global_tension": -4.0 }
+      },
+      {
+        "id": "claim_nav_error",
+        "label": "Alegar Águas Internacionais Sem Prioridade",
+        "description": "Sem desembolso em Caixa, mas deteriora relações (-10 Relação com {target_country}, +2 Tensão).",
+        "effects": { "target_rel": -10.0, "global_tension": 2.0 }
+      },
+      {
+        "id": "hostile_stance",
+        "label": "Denunciar Coleta Ilegal de Dados Acústicos",
+        "description": "Ganha apoio militar (+4% Aprovação, +4 Espionagem), mas provoca hostilidade severa (-24 Relação, +6 Tensão).",
+        "effects": { "approval": 4.0, "espionage_level": 4.0, "target_rel": -24.0, "global_tension": 6.0 }
+      }
+    ]
+  }
+]

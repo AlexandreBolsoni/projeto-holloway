@@ -5,6 +5,7 @@ const GameStateScript = preload("res://core/game_state.gd")
 const SeededRngScript = preload("res://core/seeded_rng.gd")
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
 const AlternateHistoryDirectorScript = preload("res://core/alternate_history_director.gd")
+const LegacyProfileManagerScript = preload("res://core/legacy_profile_manager.gd")
 
 const CAMPAIGN_DAYS: Array[int] = [1, 4, 7, 10, 14]
 const BASE_PILLARS: Array[String] = ["health", "industry", "defense", "science", "diplomacy"]
@@ -18,7 +19,9 @@ static func start_candidacy(
 	enable_expanded_pool: bool = false,
 	active_scenarios: Array = [],
 	difficulty_mode: String = "medium",
-	timeline_mode: String = "historical"
+	timeline_mode: String = "historical",
+	mastery_level: int = 0,
+	legacy_dossier_id: String = ""
 ) -> Dictionary:
 	var country: Dictionary = catalog.get_country(country_id)
 	var stats: Dictionary = country.get("starting_stats", {}) as Dictionary
@@ -60,12 +63,21 @@ static func start_candidacy(
 			var picked_deb: Dictionary = bucket[pick_idx] as Dictionary
 			selected_ids.append(str(picked_deb.get("id", "")))
 
+	var alt_bulletins: Array = []
+	if norm_timeline == AlternateHistoryDirectorScript.TIMELINE_DIVERGENT and not resolved_scenarios.is_empty():
+		alt_bulletins = AlternateHistoryDirectorScript.build_preview_bulletins(catalog, resolved_scenarios)
+
 	return {
 		"country_id": country_id,
 		"campaign_seed": campaign_seed,
 		"difficulty_mode": DifficultyConfigScript.normalize_mode(difficulty_mode),
 		"timeline_mode": norm_timeline,
+		"mastery_level": clampi(mastery_level, 0, DifficultyConfigScript.MAX_MASTERY_LEVEL),
+		"legacy_dossier_id": legacy_dossier_id.strip_edges(),
 		"active_scenarios": resolved_scenarios,
+		"alt_bulletins": alt_bulletins,
+		"bulletin_acknowledged": alt_bulletins.is_empty(),
+		"prologue_memory_tags": [],
 		"debate_index": 0,
 		"day": CAMPAIGN_DAYS[0],
 		"total_days": 14,
@@ -80,6 +92,10 @@ static func start_candidacy(
 		"start_bonuses": {"treasury": 0.0, "research_points": 0.0, "ore": 0.0, "oil": 0.0, "food": 0.0, "health": 0.0, "tension_delta": 0.0},
 		"history": []
 	}
+
+
+static func acknowledge_bulletin(session: Dictionary) -> void:
+	session["bulletin_acknowledged"] = true
 
 
 static func get_current_debate(session: Dictionary, catalog: RefCounted) -> Dictionary:
@@ -172,6 +188,12 @@ static func answer_debate(session: Dictionary, catalog: RefCounted, choice_id: S
 		prom["status"] = "active"
 		(session["promises"] as Array).append(prom)
 
+	var mem_var: Variant = chosen.get("memory_tag_add", null)
+	if typeof(mem_var) == TYPE_DICTIONARY:
+		if not session.has("prologue_memory_tags"):
+			session["prologue_memory_tags"] = []
+		(session["prologue_memory_tags"] as Array).append((mem_var as Dictionary).duplicate(true))
+
 	var cur_idx: int = int(session.get("debate_index", 0))
 	var cur_pillar: String = str(debate.get("pillar", ""))
 	var chosen_stance: String = str(chosen.get("stance", "balanced"))
@@ -193,7 +215,7 @@ static func answer_debate(session: Dictionary, catalog: RefCounted, choice_id: S
 
 	if next_idx >= total_count:
 		session["completed"] = true
-		session["day"] = 14
+		session["day"] = int(session.get("total_days", 14))
 		session["pending_repercussion"] = {}
 	else:
 		session["day"] = CAMPAIGN_DAYS[mini(next_idx, CAMPAIGN_DAYS.size() - 1)]
@@ -361,10 +383,19 @@ static func _collect_priority_debates(
 ) -> Dictionary:
 	var prio: Dictionary = {}
 	# First priority: debates reacting directly to active 1938 Alternate History scenarios
+	var c_def_p: Dictionary = catalog.get_country(country_id) if not country_id.is_empty() else {}
+	var is_coastal_p: bool = bool(c_def_p.get("is_coastal", true))
 	for d_var: Variant in catalog.candidacy_debates:
 		var d: Dictionary = d_var as Dictionary
+		if bool(d.get("coastal_req", false)) and not is_coastal_p:
+			continue
 		var s_req: String = str(d.get("scenario_req", ""))
-		if not s_req.is_empty() and active_scenarios.has(s_req):
+		var aff_hit: bool = false
+		for aff_v: Variant in (d.get("alt_scenarios_affinity", []) as Array):
+			if active_scenarios.has(str(aff_v)):
+				aff_hit = true
+				break
+		if (not s_req.is_empty() and active_scenarios.has(s_req)) or aff_hit:
 			var pil: String = str(d.get("pillar", ""))
 			if not prio.has(pil):
 				prio[pil] = d
@@ -393,14 +424,20 @@ static func finalize_into_game_state(
 	campaign_seed: int = 193801,
 	difficulty_mode: String = "",
 	timeline_mode: String = "",
-	forced_scenarios: Array = []
+	forced_scenarios: Array = [],
+	mastery_level: int = -1,
+	legacy_dossier_id: String = ""
 ) -> RefCounted:
 	var cid: String = str(session.get("country_id", "bra"))
 	var eff_diff: String = difficulty_mode if not difficulty_mode.is_empty() else str(session.get("difficulty_mode", "medium"))
 	var eff_timeline: String = timeline_mode if not timeline_mode.is_empty() else str(session.get("timeline_mode", "historical"))
 	var eff_scenarios: Array = forced_scenarios if not forced_scenarios.is_empty() else (session.get("active_scenarios", []) as Array)
+	var eff_mastery: int = mastery_level if mastery_level >= 0 else int(session.get("mastery_level", 0))
+	var eff_dossier: String = legacy_dossier_id.strip_edges() if not legacy_dossier_id.strip_edges().is_empty() else str(session.get("legacy_dossier_id", "")).strip_edges()
 
-	var gs: RefCounted = GameStateScript.create_new(cid, catalog, campaign_seed, eff_diff, eff_timeline, eff_scenarios)
+	var gs: RefCounted = GameStateScript.create_new(cid, catalog, campaign_seed, eff_diff, eff_timeline, eff_scenarios, eff_mastery)
+	if not eff_dossier.is_empty():
+		LegacyProfileManagerScript.apply_legacy_directive(gs, eff_dossier)
 
 	var polling: float = float(session.get("polling_pct", 50.0))
 	var base_app: float = float(gs.nation.get("approval", 60.0))
@@ -424,6 +461,32 @@ static func finalize_into_game_state(
 	gs.nation["stockpile"] = stock
 
 	gs.campaign_promises = (session.get("promises", []) as Array).duplicate(true)
+	gs.alt_bulletin_acknowledged = bool(session.get("bulletin_acknowledged", false))
+
+	for raw_mem: Variant in (session.get("prologue_memory_tags", []) as Array):
+		if typeof(raw_mem) != TYPE_DICTIONARY:
+			continue
+		var md: Dictionary = raw_mem as Dictionary
+		var t_key: String = str(md.get("tag", "")).strip_edges()
+		if t_key.is_empty():
+			continue
+		if not gs.memory_tags.has(t_key):
+			gs.memory_tags.append(t_key)
+		var min_k: String = str(md.get("ministry", "defense"))
+		var slot_d: Dictionary = gs.cabinet.get(min_k, {}) as Dictionary
+		var min_def: Dictionary = catalog.get_minister_for_era(str(slot_d.get("minister_id", "")), 1)
+		gs.memory_ledger[t_key] = {
+			"tag": t_key,
+			"era_recorded": 1,
+			"phase_recorded": 1,
+			"year": 1938,
+			"quarter": 1,
+			"recorded_date": "1938 T1",
+			"ministry": min_k,
+			"minister_id": str(slot_d.get("minister_id", "")),
+			"minister_name": str(min_def.get("name", "Conselho de Estado")),
+			"treaty_name": str(md.get("treaty_name", t_key))
+		}
 	return gs
 
 
@@ -442,6 +505,8 @@ static func evaluate_promises_for_turn(state: RefCounted) -> Array:
 		var deadline: int = int(p.get("deadline_turn", 4))
 		var cur_val: float = _read_promise_metric(state, metric)
 		var met: bool = (cur_val >= target) if str(p.get("operator", ">=")) == ">=" else (cur_val <= target)
+		var use_total: bool = bool(p.get("use_total_turns", false))
+		var expired: bool = (state.total_turns_elapsed >= deadline) if use_total else (state.turn >= deadline and state.phase_index == 1)
 
 		if met:
 			p["status"] = "fulfilled"
@@ -453,7 +518,7 @@ static func evaluate_promises_for_turn(state: RefCounted) -> Array:
 				"title": str(p.get("title", "")),
 				"message": "Promessa cumprida ('%s'): +8%% Aprovação e +$ 20M de credibilidade!" % str(p.get("title", ""))
 			})
-		elif state.turn >= deadline and state.era == 1:
+		elif expired:
 			p["status"] = "broken"
 			state.nation["approval"] = clampf(float(state.nation.get("approval", 50.0)) - 10.0, 0.0, 100.0)
 			events.append({
@@ -465,6 +530,130 @@ static func evaluate_promises_for_turn(state: RefCounted) -> Array:
 		state.campaign_promises[i] = p
 
 	return events
+
+
+## Inicia Eleição Periódica de Meio de Mandato / Período de Paz (3 debates rápidos cobrando situação real e promessas).
+static func start_midterm_election(state: RefCounted, catalog: RefCounted) -> Dictionary:
+	var cid: String = state.player_country_id
+	var app: float = float(state.nation.get("approval", 55.0))
+	var tr: float = float(state.nation.get("treasury", 50.0))
+	var fulfilled_cnt: int = 0
+	var broken_cnt: int = 0
+	for p_v: Variant in state.campaign_promises:
+		var pd: Dictionary = p_v as Dictionary
+		if str(pd.get("status", "")) == "fulfilled":
+			fulfilled_cnt += 1
+		elif str(pd.get("status", "")) == "broken":
+			broken_cnt += 1
+
+	var init_poll: float = 46.0 + (app - 50.0) * 0.32 + float(fulfilled_cnt) * 3.5 - float(broken_cnt) * 4.5
+	if tr < 0.0:
+		init_poll -= 4.0
+	init_poll = clampf(roundf(init_poll * 10.0) / 10.0, 34.0, 64.0)
+
+	# Rank pillars from weakest to strongest so the 3 debates confront real governance bottlenecks!
+	var pillar_scores: Array = [
+		{"p": "health", "v": float(state.nation.get("health", 50.0))},
+		{"p": "industry", "v": float(state.nation.get("industry", 40.0))},
+		{"p": "science", "v": float(state.nation.get("research", 35.0))},
+		{"p": "defense", "v": float(state.nation.get("divisions", 4)) * 7.0},
+		{"p": "diplomacy", "v": 100.0 - state.global_tension}
+	]
+	pillar_scores.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["v"]) < float(b["v"]))
+
+	var rng: RefCounted = SeededRngScript.new(state.seed + state.total_turns_elapsed * 97 + 13)
+	var by_pillar: Dictionary = _group_debates_by_pillar(catalog, true, cid, state.active_alt_scenarios)
+	var chosen_pillars: Array[String] = []
+	var selected_ids: Array[String] = []
+	for i: int in range(mini(3, pillar_scores.size())):
+		var pil: String = str((pillar_scores[i] as Dictionary)["p"])
+		var bucket: Array = by_pillar.get(pil, []) as Array
+		if not bucket.is_empty():
+			chosen_pillars.append(pil)
+			var pick_idx: int = rng.next_range_int(0, bucket.size() - 1)
+			selected_ids.append(str((bucket[pick_idx] as Dictionary).get("id", "")))
+
+	return {
+		"mode": "midterm",
+		"country_id": cid,
+		"campaign_seed": state.seed,
+		"difficulty_mode": state.difficulty_mode,
+		"timeline_mode": state.timeline_mode,
+		"active_scenarios": state.active_alt_scenarios.duplicate(true),
+		"year_label": state.get_date_label(),
+		"phase_name": state.get_phase_display_name(),
+		"debate_index": 0,
+		"day": 1,
+		"total_days": 7,
+		"total_debates": selected_ids.size(),
+		"pillar_sequence": chosen_pillars,
+		"selected_debate_ids": selected_ids,
+		"pending_repercussion": {},
+		"polling_pct": init_poll,
+		"completed": false,
+		"promises": [],
+		"budget_weights": {
+			"defense": int(state.budget.get("defense", 25)),
+			"industry": int(state.budget.get("industry", 25)),
+			"health": int(state.budget.get("health", 25)),
+			"science": int(state.budget.get("science", 25))
+		},
+		"start_bonuses": {"treasury": 0.0, "research_points": 0.0, "ore": 0.0, "oil": 0.0, "food": 0.0, "health": 0.0, "tension_delta": 0.0},
+		"history": []
+	}
+
+
+## Aplica o resultado da Eleição Periódica diretamente no GameState vivo (sem reiniciar o save!).
+static func apply_midterm_election_to_state(state: RefCounted, session: Dictionary) -> Dictionary:
+	if state == null:
+		return {"ok": false, "message": "Estado indisponível."}
+	var polling: float = float(session.get("polling_pct", 50.0))
+	var app_shift: float = roundf((polling - 48.0) * 0.42 * 10.0) / 10.0
+	state.nation["approval"] = clampf(roundf((float(state.nation.get("approval", 50.0)) + app_shift) * 10.0) / 10.0, 20.0, 96.0)
+
+	var bw: Dictionary = session.get("budget_weights", {}) as Dictionary
+	if not bw.is_empty():
+		var norm_b: Dictionary = _normalize_budget_100(bw)
+		for k: String in ["defense", "industry", "health", "science"]:
+			state.budget[k] = int(norm_b[k])
+
+	var sb: Dictionary = session.get("start_bonuses", {}) as Dictionary
+	state.nation["treasury"] = roundf((float(state.nation.get("treasury", 0.0)) + float(sb.get("treasury", 0.0)) * 0.65) * 10.0) / 10.0
+	state.nation["research_points"] = float(state.nation.get("research_points", 0.0)) + float(sb.get("research_points", 0.0))
+	state.global_tension = clampf(state.global_tension + float(sb.get("tension_delta", 0.0)), 0.0, 100.0)
+
+	var new_promises: Array = session.get("promises", []) as Array
+	var added_promises: int = 0
+	for p_v: Variant in new_promises:
+		if added_promises >= 2:
+			break
+		var p: Dictionary = (p_v as Dictionary).duplicate(true)
+		var metric: String = str(p.get("metric", ""))
+		var cur_m: float = _read_promise_metric(state, metric)
+		# Calibrate promise target relative to live national state (+8 points or +2 divisions)
+		if metric in ["health", "sanitation", "industry", "research", "approval"]:
+			p["target"] = minf(92.0, maxf(float(p.get("target", 55.0)), roundf(cur_m + 6.0)))
+		elif metric == "divisions":
+			p["target"] = cur_m + 2.0
+		p["deadline_turn"] = state.total_turns_elapsed + 12
+		p["use_total_turns"] = true
+		p["status"] = "active"
+		state.campaign_promises.append(p)
+		added_promises += 1
+
+	state.turns_since_last_election = 0
+	state.pending_midterm_election = false
+	return {
+		"ok": true,
+		"polling_pct": polling,
+		"approval_delta": app_shift,
+		"new_promises_count": added_promises,
+		"message": "Mandato renovado com %.1f%% dos votos (%+.1f%% Aprovação, %d nova(s) meta(s) de mandato)!" % [
+			polling,
+			app_shift,
+			added_promises
+		]
+	}
 
 
 static func _read_promise_metric(state: RefCounted, metric: String) -> float:

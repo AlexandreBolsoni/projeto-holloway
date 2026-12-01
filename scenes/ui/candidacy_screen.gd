@@ -6,6 +6,7 @@ extends Control
 ## - Ao concluir os 5 debates, abre um Pop-up/Modal Tático Centralizado elegante sobre backdrop escurecido!
 
 signal candidacy_finished(final_state: RefCounted)
+signal midterm_election_completed(session: Dictionary)
 signal back_requested()
 signal help_requested(title: String, items: Array)
 
@@ -38,8 +39,10 @@ var _poll_num_lbl: Label
 var _poll_status_lbl: Label
 var _body_box: VBoxContainer
 var _inauguration_modal_backdrop: ColorRect
+var _newspaper_modal_backdrop: ColorRect
 
 var _session: Dictionary = {}
+var _live_state_ref: RefCounted
 var _catalog: RefCounted
 var _audio_mgr: RefCounted
 
@@ -83,6 +86,15 @@ func _ready() -> void:
 	_inauguration_modal_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_inauguration_modal_backdrop)
 
+	# Fullscreen Pre-Election 1938 Newspaper Headline Overlay (Divergent Mode before Debate 1!)
+	_newspaper_modal_backdrop = ColorRect.new()
+	_newspaper_modal_backdrop.name = "Newspaper1938Backdrop"
+	_newspaper_modal_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_newspaper_modal_backdrop.color = Color(0.03, 0.04, 0.06, 0.90)
+	_newspaper_modal_backdrop.visible = false
+	_newspaper_modal_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_newspaper_modal_backdrop)
+
 	_apply_safe_area()
 	resized.connect(_apply_safe_area)
 
@@ -104,14 +116,30 @@ func start_for_country(
 	audio_mgr: RefCounted = null,
 	custom_seed: int = -1,
 	difficulty_mode: String = "medium",
-	timeline_mode: String = "historical"
+	timeline_mode: String = "historical",
+	mastery_level: int = 0,
+	legacy_dossier_id: String = ""
 ) -> void:
 	_catalog = catalog
 	_audio_mgr = audio_mgr
+	_live_state_ref = null
 	var seed_val: int = custom_seed
 	if seed_val <= 0:
 		seed_val = int(absi(int(Time.get_ticks_usec()) ^ int(Time.get_unix_time_from_system() * 1000.0)) % 2000000000) + 1001
-	_session = CandidacySystemScript.start_candidacy(country_id, catalog, seed_val, true, [], difficulty_mode, timeline_mode)
+	_session = CandidacySystemScript.start_candidacy(country_id, catalog, seed_val, true, [], difficulty_mode, timeline_mode, mastery_level, legacy_dossier_id)
+	_build_shell_once()
+	_refresh_view(false)
+
+
+func start_midterm_for_state(
+	live_state: RefCounted,
+	catalog: RefCounted,
+	audio_mgr: RefCounted = null
+) -> void:
+	_catalog = catalog
+	_audio_mgr = audio_mgr
+	_live_state_ref = live_state
+	_session = CandidacySystemScript.start_midterm_election(live_state, catalog)
 	_build_shell_once()
 	_refresh_view(false)
 
@@ -121,8 +149,10 @@ func _build_shell_once() -> void:
 		_content.remove_child(child)
 		child.queue_free()
 
-	var pal: Dictionary = HollowayThemeScript.get_era_palette(1)
-	var disp_f: Font = HollowayThemeScript.get_font_display(1)
+	var is_midterm: bool = (str(_session.get("mode", "prologue")) == "midterm")
+	var era_idx: int = _live_state_ref.era if (is_midterm and _live_state_ref != null) else 1
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(era_idx)
+	var disp_f: Font = HollowayThemeScript.get_font_display(era_idx)
 	var mono_f: Font = HollowayThemeScript.get_font_mono()
 	var cid: String = str(_session.get("country_id", "bra"))
 	var country: Dictionary = _catalog.get_country(cid)
@@ -132,14 +162,15 @@ func _build_shell_once() -> void:
 	hdr_row.add_theme_constant_override("separation", 14)
 	_content.add_child(hdr_row)
 
-	var back_btn: Button = Button.new()
-	back_btn.text = "←"
-	back_btn.custom_minimum_size = Vector2(104, 104)
-	back_btn.add_theme_font_size_override("font_size", 38)
-	UIFxScript.style_tertiary(back_btn, pal["text_primary"] as Color, 14, 12, 18)
-	back_btn.pressed.connect(func() -> void: back_requested.emit())
-	UIFxScript.bind_button(back_btn, _audio_mgr, "click")
-	hdr_row.add_child(back_btn)
+	if not is_midterm:
+		var back_btn: Button = Button.new()
+		back_btn.text = "←"
+		back_btn.custom_minimum_size = Vector2(104, 104)
+		back_btn.add_theme_font_size_override("font_size", 38)
+		UIFxScript.style_tertiary(back_btn, pal["text_primary"] as Color, 14, 12, 18)
+		back_btn.pressed.connect(func() -> void: back_requested.emit())
+		UIFxScript.bind_button(back_btn, _audio_mgr, "click")
+		hdr_row.add_child(back_btn)
 
 	var title_col: VBoxContainer = VBoxContainer.new()
 	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -162,7 +193,10 @@ func _build_shell_once() -> void:
 		flag_title.add_child(fr)
 
 	var t_lbl: Label = Label.new()
-	t_lbl.text = "%s · PRÓLOGO ELEITORAL" % str(country.get("name", cid)).to_upper()
+	if is_midterm:
+		t_lbl.text = "%s · PLEITO NACIONAL (%s)" % [str(country.get("name", cid)).to_upper(), str(_session.get("year_label", ""))]
+	else:
+		t_lbl.text = "%s · PRÓLOGO ELEITORAL" % str(country.get("name", cid)).to_upper()
 	t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t_lbl.clip_text = true
 	t_lbl.add_theme_font_size_override("font_size", 42)
@@ -173,7 +207,9 @@ func _build_shell_once() -> void:
 
 	var sub_lbl: Label = Label.new()
 	var active_scens: Array = _session.get("active_scenarios", []) as Array
-	if str(_session.get("timeline_mode", "historical")) == "divergent" and not active_scens.is_empty():
+	if is_midterm:
+		sub_lbl.text = "%s · 3 debates estratégicos para renovar o mandato e calibrar metas." % str(_session.get("phase_name", "Período de Paz"))
+	elif str(_session.get("timeline_mode", "historical")) == "divergent" and not active_scens.is_empty():
 		var scen_titles: Array[String] = []
 		for sid_var: Variant in active_scens:
 			var s_def: Dictionary = _catalog.get_alt_scenario(str(sid_var))
@@ -193,13 +229,7 @@ func _build_shell_once() -> void:
 	help_btn.custom_minimum_size = Vector2(104, 104)
 	help_btn.add_theme_font_size_override("font_size", 34)
 	UIFxScript.style_tertiary(help_btn, pal["accent"] as Color, 14, 12, 18)
-	var htex: Texture2D = _load_tex(ICON_HELP)
-	if htex != null:
-		help_btn.text = ""
-		help_btn.icon = htex
-		help_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		help_btn.expand_icon = true
-		help_btn.add_theme_color_override("icon_normal_color", pal["accent"] as Color)
+	IconRegistryScript.apply_button_icon(help_btn, "help", pal["accent"] as Color, true, 36)
 	help_btn.pressed.connect(_open_candidacy_help)
 	UIFxScript.bind_button(help_btn, _audio_mgr, "click", false)
 	hdr_row.add_child(help_btn)
@@ -292,6 +322,11 @@ func _refresh_view(animate_poll: bool) -> void:
 	for child: Node in _inauguration_modal_backdrop.get_children():
 		_inauguration_modal_backdrop.remove_child(child)
 		child.queue_free()
+	if _newspaper_modal_backdrop != null:
+		for child: Node in _newspaper_modal_backdrop.get_children():
+			_newspaper_modal_backdrop.remove_child(child)
+			child.queue_free()
+		_newspaper_modal_backdrop.visible = false
 
 	if bool(_session.get("completed", false)):
 		_inauguration_modal_backdrop.visible = true
@@ -300,6 +335,121 @@ func _refresh_view(animate_poll: bool) -> void:
 	else:
 		_inauguration_modal_backdrop.visible = false
 		_build_active_debate(pal, disp_f, mono_f)
+		var alt_b: Array = _session.get("alt_bulletins", []) as Array
+		if not bool(_session.get("bulletin_acknowledged", true)) and not alt_b.is_empty():
+			_build_newspaper_1938_overlay(alt_b, pal, disp_f, mono_f)
+
+
+func _build_newspaper_1938_overlay(bulletins: Array, pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
+	if _newspaper_modal_backdrop == null or bulletins.is_empty():
+		return
+	_newspaper_modal_backdrop.visible = true
+
+	var m: MarginContainer = MarginContainer.new()
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var vp_h: float = HollowayThemeScript.get_viewport_height_for(self)
+	var top_in: int = int(roundf(HollowayThemeScript.get_safe_area_top_inset(vp_h)))
+	var bot_in: int = int(roundf(HollowayThemeScript.get_safe_area_bottom_inset(vp_h)))
+	m.add_theme_constant_override("margin_left", 24)
+	m.add_theme_constant_override("margin_right", 24)
+	m.add_theme_constant_override("margin_top", 36 + top_in)
+	m.add_theme_constant_override("margin_bottom", 36 + bot_in)
+	_newspaper_modal_backdrop.add_child(m)
+
+	var vcenter: VBoxContainer = VBoxContainer.new()
+	vcenter.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vcenter.alignment = BoxContainer.ALIGNMENT_CENTER
+	m.add_child(vcenter)
+
+	var card: PanelContainer = PanelContainer.new()
+	card.name = "Newspaper1938Card"
+	card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(1, 22, 26, 26, 0.96, pal["accent"] as Color))
+	vcenter.add_child(card)
+
+	var cv: VBoxContainer = VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 14)
+	card.add_child(cv)
+
+	var first_b: Dictionary = bulletins[0] as Dictionary
+	cv.add_child(IconRegistryScript.make_icon_label_row(
+		"document",
+		"%s  ·  %s" % [str(first_b.get("newspaper_name", "DIÁRIO DO ESTADO")).to_upper(), str(first_b.get("dateline", "JANEIRO DE 1938")).to_upper()],
+		pal["accent"] as Color,
+		pal["accent"] as Color,
+		24,
+		24,
+		mono_f,
+		10,
+		true
+	))
+
+	var hair: ColorRect = ColorRect.new()
+	hair.custom_minimum_size = Vector2(0, 2)
+	hair.color = Color((pal["accent"] as Color).r, (pal["accent"] as Color).g, (pal["accent"] as Color).b, 0.45)
+	cv.add_child(hair)
+
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 420)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UIFxScript.configure_mobile_scroll(scroll, 10)
+	cv.add_child(scroll)
+
+	var list_v: VBoxContainer = VBoxContainer.new()
+	list_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_v.add_theme_constant_override("separation", 16)
+	scroll.add_child(list_v)
+
+	for b_var: Variant in bulletins:
+		var b: Dictionary = b_var as Dictionary
+		var b_plate: PanelContainer = PanelContainer.new()
+		b_plate.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(1, false, 16, pal["accent_secondary"] as Color, 16))
+		list_v.add_child(b_plate)
+
+		var bv: VBoxContainer = VBoxContainer.new()
+		bv.add_theme_constant_override("separation", 8)
+		b_plate.add_child(bv)
+
+		var h_lbl: Label = Label.new()
+		h_lbl.name = "NewspaperHeadlineLabel"
+		h_lbl.text = str(b.get("headline", "BOLETIM EXTRAORDINÁRIO DE 1938"))
+		h_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		h_lbl.add_theme_font_size_override("font_size", 32)
+		h_lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
+		if disp_f != null:
+			h_lbl.add_theme_font_override("font", disp_f)
+		bv.add_child(h_lbl)
+
+		var body_lbl: Label = Label.new()
+		body_lbl.text = str(b.get("body", ""))
+		body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body_lbl.add_theme_font_size_override("font_size", 26)
+		body_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+		bv.add_child(body_lbl)
+
+	var note_lbl: Label = Label.new()
+	note_lbl.text = "Esta virada geopolítica alterou os blocos de 1938 e os debates da sua campanha."
+	note_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note_lbl.add_theme_font_size_override("font_size", 24)
+	note_lbl.add_theme_color_override("font_color", pal["accent_secondary"] as Color)
+	cv.add_child(note_lbl)
+
+	var proceed_btn: Button = Button.new()
+	proceed_btn.name = "ProceedToDebatesBtn"
+	proceed_btn.text = "PROSSEGUIR PARA OS DEBATES DE 1938"
+	proceed_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	proceed_btn.custom_minimum_size = Vector2(0, 120)
+	proceed_btn.add_theme_font_size_override("font_size", 27)
+	if disp_f != null:
+		proceed_btn.add_theme_font_override("font", disp_f)
+	UIFxScript.style_primary(proceed_btn, 1, pal["accent"] as Color, true, 20, 14, 16)
+	IconRegistryScript.apply_button_icon(proceed_btn, "chevron_right", Color("#0D1014"))
+	proceed_btn.pressed.connect(func() -> void:
+		CandidacySystemScript.acknowledge_bulletin(_session)
+		_refresh_view(false)
+	)
+	UIFxScript.bind_button(proceed_btn, _audio_mgr, "click")
+	cv.add_child(proceed_btn)
+	UIFxScript.enable_touch_scroll_passthrough(m)
 
 
 func _build_campaign_completed_backdrop_note(pal: Dictionary, disp_f: Font) -> void:
@@ -313,8 +463,9 @@ func _build_campaign_completed_backdrop_note(pal: Dictionary, disp_f: Font) -> v
 	center_box.add_theme_constant_override("separation", 10)
 	note_card.add_child(center_box)
 
+	var tot_d: int = maxi(1, int(_session.get("total_days", 14)))
 	var lbl: Label = Label.new()
-	lbl.text = "APURAÇÃO ELEITORAL CONCLUÍDA · DIA 14 DE 14"
+	lbl.text = "APURAÇÃO ELEITORAL CONCLUÍDA · DIA %d DE %d" % [tot_d, tot_d]
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", 32)
 	lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
@@ -343,8 +494,9 @@ func _build_active_debate(pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
 	sv.add_theme_constant_override("separation", 12)
 	stage_card.add_child(sv)
 
+	var tot_days: int = maxi(1, int(_session.get("total_days", 14)))
 	sv.add_child(TacticalDividerScript.new().setup(
-		"DIA %d DE 14 · DEBATE %d/%d · %s" % [day_num, deb_idx, total_deb, str(debate.get("pillar_label", "")).to_upper()],
+		"DIA %d DE %d · DEBATE %d/%d · %s" % [day_num, tot_days, deb_idx, total_deb, str(debate.get("pillar_label", "")).to_upper()],
 		1,
 		pal["accent"] as Color
 	))
@@ -567,9 +719,12 @@ func _build_decree_button(
 
 
 func _build_inauguration_popup_modal(pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
-	var preview_state: RefCounted = CandidacySystemScript.finalize_into_game_state(_session, _catalog, 193801)
+	var is_midterm: bool = (str(_session.get("mode", "prologue")) == "midterm")
 	var polling: float = float(_session.get("polling_pct", 50.0))
 	var majority: bool = (polling >= 50.0)
+	var preview_state: RefCounted = null
+	if not is_midterm:
+		preview_state = CandidacySystemScript.finalize_into_game_state(_session, _catalog, 193801)
 
 	var modal_margin: MarginContainer = MarginContainer.new()
 	modal_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -598,7 +753,7 @@ func _build_inauguration_popup_modal(pal: Dictionary, disp_f: Font, mono_f: Font
 	modal_card.add_child(sv)
 
 	var kicker: Label = Label.new()
-	kicker.text = "CERIMÔNIA DE POSSE · JANEIRO DE 1938"
+	kicker.text = "APURAÇÃO DO PLEITO NACIONAL · %s" % str(_session.get("year_label", "")) if is_midterm else "CERIMÔNIA DE POSSE · JANEIRO DE 1938"
 	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kicker.add_theme_font_size_override("font_size", 24)
 	kicker.add_theme_color_override("font_color", pal["accent"] as Color)
@@ -618,6 +773,42 @@ func _build_inauguration_popup_modal(pal: Dictionary, disp_f: Font, mono_f: Font
 
 	var mandate_bar: Control = GradientProgressBarScript.new().setup(polling, 100.0, "emerald" if majority else "amber", 0.50, 22.0)
 	sv.add_child(mandate_bar)
+
+	if is_midterm and _live_state_ref != null:
+		var app_shift: float = roundf((polling - 48.0) * 0.42 * 10.0) / 10.0
+		var proj_app: float = clampf(float(_live_state_ref.nation.get("approval", 50.0)) + app_shift, 20.0, 96.0)
+		var sb_m: Dictionary = _session.get("start_bonuses", {}) as Dictionary
+		var proj_tr: float = float(_live_state_ref.nation.get("treasury", 0.0)) + float(sb_m.get("treasury", 0.0)) * 0.65
+		var proj_rp: float = float(_live_state_ref.nation.get("research_points", 0.0)) + float(sb_m.get("research_points", 0.0))
+		var m_proms: Array = _session.get("promises", []) as Array
+
+		var m_grid: GridContainer = GridContainer.new()
+		m_grid.columns = 2
+		m_grid.add_theme_constant_override("h_separation", 14)
+		m_grid.add_theme_constant_override("v_separation", 14)
+		sv.add_child(m_grid)
+		m_grid.add_child(_make_modal_stat_box("NOVA APROVAÇÃO", "%.1f%% (%+.1f%%)" % [proj_app, app_shift], pal["ok"] as Color, mono_f))
+		m_grid.add_child(_make_modal_stat_box("CAIXA DO TESOURO", CurrencyFormatterScript.fmt(proj_tr), pal["accent"] as Color, mono_f))
+		m_grid.add_child(_make_modal_stat_box("PONTOS DE P&D", "%.0f" % proj_rp, pal["accent_secondary"] as Color, mono_f))
+		m_grid.add_child(_make_modal_stat_box("NOVAS METAS", "%d ASSUMIDA(S)" % mini(2, m_proms.size()), pal["text_primary"] as Color, mono_f))
+
+		var resume_btn: Button = Button.new()
+		resume_btn.name = "ResumeMandateButton"
+		resume_btn.text = "CONCLUIR APURAÇÃO · RETOMAR MANDATO (%s)" % str(_session.get("year_label", ""))
+		resume_btn.custom_minimum_size = Vector2(0, 128)
+		resume_btn.add_theme_font_size_override("font_size", 27)
+		if disp_f != null:
+			resume_btn.add_theme_font_override("font", disp_f)
+		UIFxScript.style_primary(resume_btn, _live_state_ref.era, Color(0, 0, 0, 0), true, 22, 18, 16)
+		IconRegistryScript.apply_button_icon(resume_btn, "check", Color("#0D1014"))
+		resume_btn.pressed.connect(func() -> void:
+			if _audio_mgr != null:
+				_audio_mgr.call("play_sfx", "turn_advance")
+			midterm_election_completed.emit(_session)
+		)
+		UIFxScript.bind_button(resume_btn, _audio_mgr, "turn_advance")
+		sv.add_child(resume_btn)
+		return
 
 	# Clean 2x2 Starting State Readout Grid inside Modal
 	var metrics_grid: GridContainer = GridContainer.new()

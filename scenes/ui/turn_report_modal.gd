@@ -107,6 +107,8 @@ func show_report(report: Dictionary, state: RefCounted) -> void:
 	var combat_reports: Array = report.get("combat_reports", []) as Array
 	var completed_tanks: Array = report.get("completed_tanks", []) as Array
 	var promise_events: Array = report.get("promise_events", []) as Array
+	var mp_rep: Dictionary = report.get("megaproject", {}) as Dictionary
+	var wf_rep: Dictionary = report.get("war_fatigue", {}) as Dictionary
 
 	_title_lbl.text = "RELATÓRIO DO TURNO %d · %s" % [int(report.get("turn", 1)), str(report.get("date_label", ""))]
 
@@ -139,6 +141,20 @@ func show_report(report: Dictionary, state: RefCounted) -> void:
 		lines.append("\nPRODUÇÃO DE ARMAMENTOS CONCLUÍDA")
 		for t_var: Variant in completed_tanks:
 			lines.append("• Novo esquadrão/batalhão entregue: %s" % str(t_var))
+
+	var mp_msg: String = str(mp_rep.get("message", ""))
+	if not mp_msg.is_empty():
+		lines.append("\nMEGAPROJETO NACIONAL")
+		lines.append("• %s" % mp_msg)
+
+	var wf_msg: String = str(wf_rep.get("message", ""))
+	if not wf_msg.is_empty():
+		lines.append("\nFADIGA DE GUERRA")
+		lines.append("• %s" % wf_msg)
+
+	if bool(report.get("election_triggered", false)):
+		lines.append("\nCONVOCAÇÃO ELEITORAL")
+		lines.append("• Urnas abertas para o Pleito Nacional Periódico (3 debates estratégicos)!")
 
 	lines.append("\nGEOPOLÍTICA & TENSÃO GLOBAL")
 	lines.append("• Tensão Global: %.1f/100 (%+.1f)" % [
@@ -188,9 +204,9 @@ func show_report(report: Dictionary, state: RefCounted) -> void:
 	if bool(report.get("era_transition_ready", false)) and typeof(state.era_legacy) == TYPE_DICTIONARY:
 		var leg: Dictionary = state.era_legacy as Dictionary
 		if bool(report.get("victory_completed", false)):
-			lines.append("\nCAMPANHA DAS 3 ERAS CONCLUÍDA (60 TURNOS)!")
+			lines.append("\nCAMPANHA HISTÓRICA CONCLUÍDA (%d TURNOS)!" % state.total_turns_elapsed)
 		else:
-			lines.append("\nERA %d CONCLUÍDA — PRONTO PARA TRANSIÇÃO DE ERA" % state.era)
+			lines.append("\nFASE %d CONCLUÍDA — PRONTO PARA A PRÓXIMA FASE HISTÓRICA" % state.phase_index)
 		lines.append("• Pontuação Nacional: %.1f | Doutrina: %s | Projetos Preservados: %d" % [
 			float(leg.get("final_score", 0.0)),
 			str(leg.get("dominant_doctrine", "")),
@@ -205,16 +221,25 @@ func show_report(report: Dictionary, state: RefCounted) -> void:
 func show_era_transition(transition_record: Dictionary, new_era: int) -> void:
 	_apply_era_theme(new_era)
 	var era_pal: Dictionary = HollowayThemeScript.get_era_palette(new_era)
-	_title_lbl.text = "TRANSIÇÃO HISTÓRICA · %s" % str(era_pal["era_name"]).to_upper()
+	var to_phase: int = int(transition_record.get("to_phase", 0))
+	var phase_titles: Dictionary = {
+		2: "PAZ I · RECONSTRUÇÃO & DIPLOMACIA",
+		3: "GUERRA FRIA · CORTINA & ÁTOMO",
+		4: "PAZ II · GLOBALIZAÇÃO, CHIPS & IA",
+		5: "3ª GUERRA MUNDIAL · MALHA & ÓRBITA",
+		6: "NOVA ORDEM GLOBAL (2035+ INFINITO)"
+	}
+	var hdr_title: String = str(phase_titles.get(to_phase, str(era_pal["era_name"]).to_upper()))
+	_title_lbl.text = "TRANSIÇÃO HISTÓRICA · %s" % hdr_title
 
 	var lines: Array[String] = []
 	lines.append(str(transition_record.get("summary", "")))
-	if new_era == 2:
+	if to_phase == 3 or (to_phase == 0 and new_era == 2):
 		lines.append("\nNOVOS POLOS DA ERA CORTINA & ÁTOMO:")
 		lines.append("• Polo Alfa: liderado por %s" % str(transition_record.get("pole_alpha_name", "Alfa")))
 		lines.append("• Polo Beta: liderado por %s" % str(transition_record.get("pole_beta_name", "Beta")))
 		lines.append("• Operações de Espionagem liberadas na aba Mapa e P&D acelerado (+25%).")
-	elif new_era == 3:
+	elif to_phase == 5 or (to_phase == 0 and new_era == 3):
 		var mods: Array = transition_record.get("auto_unlocked_modules", []) as Array
 		lines.append("\nSALTO PARA MALHA & ÓRBITA:")
 		lines.append("• Módulos de vanguarda liberados pelo legado de P&D: %d" % mods.size())

@@ -1,0 +1,1495 @@
+[
+  {
+    "id": "stl_opp_deep_iron_vein",
+    "family": "opportunity",
+    "title": "Veio Profundo de Minério de Alta Pureza",
+    "description": "Geólogos estatais localizaram uma formação ferrífera de altíssimo teor no interior do país, ideal para alimentar altos-fornos e linhas de montagem da Oficina.",
+    "era_range": [1, 3],
+    "weight": 1.3,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "lavra_estatal",
+        "label": "Abrir Lavra Estatal Imediata",
+        "description": "Investe -$ 12M para extrair +14 Minério e elevar +2,5 Indústria.",
+        "effects": { "treasury": -12.0, "ore": 14.0, "industry": 2.5 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "concessao_exportadora",
+        "label": "Leiloar Cota de Exportação Rápida",
+        "description": "Arrecada +$ 18M imediatos no Tesouro e +5 Minério.",
+        "effects": { "treasury": 18.0, "ore": 5.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_opp_refugee_physicists",
+    "family": "opportunity",
+    "title": "Físicos e Engenheiros Exilados na Fronteira",
+    "description": "Um grupo de cientistas de elite fugindo da perseguição na Europa pede asilo. Parte da lista inclui pesquisadores de armas experimentais controversas; outra ala é composta por docentes civis.",
+    "era_range": [1, 1],
+    "weight": 1.6,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["hired_rogue_scientists", "sheltered_war_refugees"],
+    "choices": [
+      {
+        "id": "recrutar_sombra",
+        "label": "Absorver Equipe Militar sob Identidade Sigilosa",
+        "description": "Salto imediato (+24 P&D, +4 Pesquisa), mas grava segredo de Estado que poderá vir à tona nas próximas décadas.",
+        "effects": { "research_points": 24.0, "research": 4.0, "treasury": -10.0 },
+        "memory_tags_add": [
+          { "tag": "hired_rogue_scientists", "ministry": "science", "treaty_name": "Operação Cátedra Sigilosa" }
+        ]
+      },
+      {
+        "id": "asilo_universitario",
+        "label": "Conceder Asilo Público nas Universidades Civis",
+        "description": "Ganha +14 P&D, +4% Aprovação e planta um legado acadêmico luminoso para o futuro.",
+        "effects": { "research_points": 14.0, "approval": 4.0, "treasury": -8.0 },
+        "memory_tags_add": [
+          { "tag": "sheltered_war_refugees", "ministry": "science", "treaty_name": "Estatuto Humanitário Universitário" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "stl_opp_record_harvest",
+    "family": "opportunity",
+    "title": "Safra Agrícola Recorde nas Províncias",
+    "description": "Chuvas regulares e mecanização rural produziram excedente histórico de grãos, permitindo abastecer tropas ou exportar divisas.",
+    "era_range": [1, 3],
+    "weight": 1.2,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "silos_nacionais",
+        "label": "Estocar em Silos Estratégicos e Baratear Cesta",
+        "description": "Soma +14 Alimentos e +4% Aprovação Popular.",
+        "effects": { "food": 14.0, "approval": 4.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "exportar_graos",
+        "label": "Vender Excedente em Moeda Forte",
+        "description": "Soma +$ 16M ao Caixa e +5 Alimentos.",
+        "effects": { "treasury": 16.0, "food": 5.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_opp_workshop_jig_breakthrough",
+    "family": "opportunity",
+    "title": "Gabarito Modular na Oficina de Armamentos",
+    "description": "Mestres torneiros e engenheiros militares criaram um sistema padronizado de solda e montagem que acelera protótipos nacionais.",
+    "era_range": [1, 3],
+    "weight": 1.3,
+    "once_per_campaign": false,
+    "preconditions": { "min_industry": 35.0 },
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "acelerar_linha",
+        "label": "Aplicar nas Linhas de Produção Atuais",
+        "description": "Adianta a fila da Oficina em 1 turno e soma +10 P&D.",
+        "effects": { "accelerate_queue": 1, "research_points": 10.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "patente_industrial",
+        "label": "Licenciar Ferramental para Indústria Civil",
+        "description": "Gera +$ 14M e +2,5 Indústria permanente.",
+        "effects": { "treasury": 14.0, "industry": 2.5 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_opp_coastal_shipyard_auction",
+    "family": "opportunity",
+    "title": "Liquidação de Diques Flutuantes Oceânicos",
+    "description": "Uma companhia marítima internacional colocou à venda guindastes navais e chapas de casco prontas em nosso litoral.",
+    "era_range": [1, 2],
+    "weight": 1.1,
+    "once_per_campaign": true,
+    "preconditions": { "requires_coastal": true },
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "comprar_diques",
+        "label": "Incorporar Diques ao Arsenal de Marinha",
+        "description": "Custa -$ 15M, entrega +12 Minério, +3 Indústria e +10 P&D.",
+        "effects": { "treasury": -15.0, "ore": 12.0, "industry": 3.0, "research_points": 10.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "taxar_transbordo",
+        "label": "Apenas Cobrar Direitos Alfandegários",
+        "description": "Recebe +$ 12M sem desembolso.",
+        "effects": { "treasury": 12.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_opp_offshore_basin",
+    "family": "opportunity",
+    "title": "Bacia Petrolífera em Plataforma Continental",
+    "description": "Sondagens sísmicas na costa indicaram bolsões expressivos de óleo leve sob águas profundas.",
+    "era_range": [2, 3],
+    "weight": 1.3,
+    "once_per_campaign": true,
+    "preconditions": { "requires_coastal": true, "min_research": 45.0 },
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "perfurar_estatal",
+        "label": "Perfuração Soberana de Emergência",
+        "description": "Investe -$ 18M para somar +18 Petróleo imediato e +2 Indústria.",
+        "effects": { "treasury": -18.0, "oil": 18.0, "industry": 2.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "royalties_imediatos",
+        "label": "Outorgar Bloco Exploratório por Royalties",
+        "description": "Soma +$ 22M ao Caixa e +6 Petróleo.",
+        "effects": { "treasury": 22.0, "oil": 6.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_opp_medical_congress",
+    "family": "opportunity",
+    "title": " Campanha Nacional de Imunização e Água Limpa",
+    "description": "Sanitaristas propõem mutirão preventivo usando novos antibióticos e cloração rápida nas cidades.",
+    "era_range": [1, 3],
+    "weight": 1.2,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "financiar_mutirao",
+        "label": "Financiar Brigadas Sanitárias (-$ 10M)",
+        "description": "Eleva +5 Saúde, +5 Saneamento e +3% Aprovação.",
+        "effects": { "treasury": -10.0, "health": 5.0, "sanitation": 5.0, "approval": 3.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "parceria_universidades",
+        "label": "Focar em Pesquisa Biomédica",
+        "description": "Soma +2,5 Saúde e +12 P&D.",
+        "effects": { "health": 2.5, "research_points": 12.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_opp_undersea_fiber_hub",
+    "family": "opportunity",
+    "title": "Ponto Focal de Cabos Submarinos e Dados",
+    "description": "Operadoras globais disputam licença para instalar um entroncamento intercontinental de dados em nosso território.",
+    "era_range": [2, 3],
+    "weight": 1.2,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "auditoria_soberana",
+        "label": "Exigir Nó Criptográfico Estatal",
+        "description": "Eleva +8 Ciberdefesa, +6 Espionagem e +10 P&D.",
+        "effects": { "cyber_defense_level": 8.0, "espionage_level": 6.0, "research_points": 10.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "taxa_transito_dados",
+        "label": "Cobrar Outorga Comercial Plena",
+        "description": "Soma +$ 24M ao Tesouro Nacional.",
+        "effects": { "treasury": 24.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_unx_atlantic_typhoon",
+    "family": "unexpected",
+    "title": "Ciclone Oceânico Atinge Frota de Suprimentos",
+    "description": "Ondas gigantes avariaram guindastes portuários e dispersaram navios cargueiros na costa.",
+    "era_range": [1, 3],
+    "weight": 1.1,
+    "once_per_campaign": false,
+    "preconditions": { "requires_coastal": true },
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "resgate_imediato",
+        "label": "Mobilizar Marinha em Socorro (-$ 12M)",
+        "description": "Salva tripulações (+4% Aprovação), consumindo -3 Petróleo.",
+        "effects": { "treasury": -12.0, "oil": -3.0, "approval": 4.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "priorizar_reparo_carga",
+        "label": "Priorizar Recuperação dos Armazéns",
+        "description": "Perde -5 Alimentos e -4% Aprovação, poupando o Caixa.",
+        "effects": { "food": -5.0, "approval": -4.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_unx_dockworkers_strike",
+    "family": "unexpected",
+    "title": "Greve Geral Metalúrgica e Portuária",
+    "description": "Sindicatos cruzaram os braços exigindo reajuste salarial e jornada reduzida em plena corrida produtiva.",
+    "era_range": [1, 2],
+    "weight": 1.4,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["crushed_workers_strike"],
+    "choices": [
+      {
+        "id": "negociar_pacto_social",
+        "label": "Assinar Acordo Coletivo (-$ 16M)",
+        "description": "Retoma turnos em paz (+5% Aprovação, +2 Saúde).",
+        "effects": { "treasury": -16.0, "approval": 5.0, "health": 2.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "reprimir_tropas",
+        "label": "Reprimir Piquetes com Tropas de Choque",
+        "description": "Força retorno imediato (+6 Minério, +$ 8M), mas derruba -8% Aprovação e deixa cicatriz sindical duradoura.",
+        "effects": { "treasury": 8.0, "ore": 6.0, "approval": -8.0 },
+        "memory_tags_add": [
+          { "tag": "crushed_workers_strike", "ministry": "economy", "treaty_name": "Decreto de Intervenção Sindical" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "stl_unx_foundry_fire",
+    "family": "unexpected",
+    "title": "Incêndio em Alto-Forno Estratégico",
+    "description": "Um rompimento de tubulação provocou incêndio severo no polo siderúrgico, ameaçando o cronograma fabril.",
+    "era_range": [1, 3],
+    "weight": 1.1,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "reconstrucao_expressa",
+        "label": "Reconstrução Expressa em Três Turnos (-$ 15M)",
+        "description": "Mantém Indústria intacta e moderniza fornos (+1,5 Indústria).",
+        "effects": { "treasury": -15.0, "industry": 1.5 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "isolamento_setor",
+        "label": "Isolar Ala Danificada e Contabilizar Perdas",
+        "description": "Sofre -3,5 Indústria e -5 Minério sem gastar Caixa.",
+        "effects": { "industry": -3.5, "ore": -5.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_unx_prototype_blueprint_leak",
+    "family": "unexpected",
+    "title": "Suspeita de Vazamento na Oficina Militar",
+    "description": "Plantas parciais de um chassi experimental apareceram em mãos de adidos estrangeiros. O comando exige achar culpados.",
+    "era_range": [1, 3],
+    "weight": 1.3,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["purged_general_staff"],
+    "choices": [
+      {
+        "id": "expurgo_exemplar",
+        "label": "Expurgar Cúpula de Oficiais e Engenheiros",
+        "description": "Estanca vazamento (+8 Espionagem), mas fere Lealdade (-8) e cria ressentimento geracional na caserna.",
+        "effects": { "espionage_level": 8.0, "cabinet_loyalty": -8.0 },
+        "memory_tags_add": [
+          { "tag": "purged_general_staff", "ministry": "defense", "treaty_name": "Expurgo do Estado-Maior Técnico" }
+        ]
+      },
+      {
+        "id": "contra_informacao",
+        "label": "Injetar Plantas Falsas via Contra-Espionagem (-$ 10M)",
+        "description": "Engana rivais (+6 P&D, +4 Espionagem) sem dividir as Forças Armadas.",
+        "effects": { "treasury": -10.0, "research_points": 6.0, "espionage_level": 4.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_unx_rail_sabotage",
+    "family": "unexpected",
+    "title": "Gargalo Crítico na Malha Ferroviária",
+    "description": "Pontes desgastadas pelo tráfego pesado de minério e tropas exigem reforço estrutural imediato.",
+    "era_range": [1, 2],
+    "weight": 1.0,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "engenharia_militar",
+        "label": "Destacar Batalhões Ferroviários (-$ 11M, -4 Minério)",
+        "description": "Restaura escoamento (+2 Indústria, +2% Aprovação).",
+        "effects": { "treasury": -11.0, "ore": -4.0, "industry": 2.0, "approval": 2.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "reduzir_velocidade",
+        "label": "Reduzir Carga por Composição",
+        "description": "Economiza Caixa, mas perde -5 Minério e -4 Alimentos no trimestre.",
+        "effects": { "ore": -5.0, "food": -4.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_unx_severe_drought",
+    "family": "unexpected",
+    "title": "Estiagem Prolongada Ameaça Abastecimento",
+    "description": "A queda nos reservatórios pressiona lavouras e o saneamento urbano nas maiores regiões metropolitanas.",
+    "era_range": [1, 3],
+    "weight": 1.0,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "comboios_agua_alimento",
+        "label": "Operação Federal de Abastecimento (-$ 14M)",
+        "description": "Protege famílias (+3% Aprovação, +2 Saneamento).",
+        "effects": { "treasury": -14.0, "approval": 3.0, "sanitation": 2.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "racionamento_urbano",
+        "label": "Decretar Racionamento Temporário",
+        "description": "Preserva o Tesouro, custando -6 Alimentos e -5% Aprovação.",
+        "effects": { "food": -6.0, "approval": -5.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_unx_grid_blackout",
+    "family": "unexpected",
+    "title": "Apagão em Subestação de Alta Tensão",
+    "description": "A demanda crescente de laboratórios e fábricas derrubou transformadores regionais.",
+    "era_range": [2, 3],
+    "weight": 1.1,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "importar_turbinas",
+        "label": "Instalar Turbinas Reserva (-$ 16M)",
+        "description": "Restabelece força plena (+2 Indústria, +2 Ciberdefesa).",
+        "effects": { "treasury": -16.0, "industry": 2.0, "cyber_defense_level": 2.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "queimar_oleo_termica",
+        "label": "Acionar Termelétricas a Óleo (-6 Petróleo)",
+        "description": "Segura a rede sem impacto no Caixa, consumindo -6 Petróleo.",
+        "effects": { "oil": -6.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_unx_proving_ground_blast",
+    "family": "unexpected",
+    "title": "Acidente no Campo de Provas de Artilharia",
+    "description": "Uma sobrecarga em munição experimental destruiu casamatas de teste, exigindo revisão de segurança.",
+    "era_range": [1, 3],
+    "weight": 1.0,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "reconstruir_telemetria",
+        "label": "Reconstruir com Sensores Modernos (-$ 12M)",
+        "description": "Transforma a falha em aprendizado (+12 P&D).",
+        "effects": { "treasury": -12.0, "research_points": 12.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "pausar_ensaios",
+        "label": "Suspender Ensaios por Segurança",
+        "description": "Evita gastos, reduzindo -6 P&D e -2% Aprovação.",
+        "effects": { "research_points": -6.0, "approval": -2.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_pol_press_expose",
+    "family": "politics",
+    "title": "Reportagem Investigativa sobre Contratos Públicos",
+    "description": "Os principais jornais do país preparam manchete denunciando sobrepreço em fornecedores ligados a aliados ministeriais.",
+    "era_range": [1, 2],
+    "weight": 1.4,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["censored_free_press"],
+    "choices": [
+      {
+        "id": "auditoria_transparente",
+        "label": "Autorizar Auditoria Independente",
+        "description": "Recupera +$ 10M aos cofres (+4% Aprovação), mas contraria ministros (-6 Lealdade).",
+        "effects": { "treasury": 10.0, "approval": 4.0, "cabinet_loyalty": -6.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "empastelar_jornais",
+        "label": "Censurar Edição por Decreto de Segurança",
+        "description": "Protege o Gabinete (+6 Lealdade), mas grava cicatriz autoritária na imprensa nacional.",
+        "effects": { "cabinet_loyalty": 6.0, "approval": -3.0 },
+        "memory_tags_add": [
+          { "tag": "censored_free_press", "ministry": "economy", "treaty_name": "Lei de Censura de Imprensa" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "stl_pol_pacifist_march",
+    "family": "politics",
+    "title": "Grande Marcha Estudantil na Capital",
+    "description": "Dezenas de milhares de jovens ocupam as avenidas pedindo mais bolsas científicas, hospitais e freio na escalada bélica.",
+    "era_range": [1, 3],
+    "weight": 1.2,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "abrir_dialogo",
+        "label": "Receber Lideranças e Ampliar Bolsas (-$ 10M)",
+        "description": "Soma +5% Aprovação, +8 P&D e reduz -2 Tensão Global.",
+        "effects": { "treasury": -10.0, "approval": 5.0, "research_points": 8.0, "global_tension": -2.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "discurso_prontidao",
+        "label": "Convocar Pronunciamento de Prontidão Patriótica",
+        "description": "Agrada setores de defesa (+4 Lealdade), custando -3% Aprovação.",
+        "effects": { "cabinet_loyalty": 4.0, "approval": -3.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_pol_generals_rivalry",
+    "family": "politics",
+    "title": "Disputa Doutrinária entre Marinha, Exército e Aviação",
+    "description": "Comandantes das três forças disputam publicamente a prioridade dos próximos créditos de modernização.",
+    "era_range": [1, 3],
+    "weight": 1.1,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "estado_maior_conjunto",
+        "label": "Criar Comando Conjunto Integrado (-$ 8M)",
+        "description": "Unifica doutrina (+10 P&D, +4 Lealdade do Gabinete).",
+        "effects": { "treasury": -8.0, "research_points": 10.0, "cabinet_loyalty": 4.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "premiar_eficiencia",
+        "label": "Condicionar Verba a Resultados de Campo",
+        "description": "Economiza +$ 10M, gerando leve atrito (-3 Lealdade).",
+        "effects": { "treasury": 10.0, "cabinet_loyalty": -3.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_pol_industrial_cartel",
+    "family": "politics",
+    "title": "Oferta do Grande Consórcio Metalúrgico",
+    "description": "Magnatas industriais oferecem injetar capital pesado imediato no Tesouro em troca de exclusividade perpétua nos contratos de aço e blindagem.",
+    "era_range": [1, 2],
+    "weight": 1.4,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["granted_corporate_monopoly"],
+    "choices": [
+      {
+        "id": "assinar_monopolio",
+        "label": "Outorgar Monopólio Estratégico (+$ 34M)",
+        "description": "Reforça o Caixa em +$ 34M e +3 Indústria agora, mas cria um cartel poderoso para as próximas Eras.",
+        "effects": { "treasury": 34.0, "industry": 3.0 },
+        "memory_tags_add": [
+          { "tag": "granted_corporate_monopoly", "ministry": "economy", "treaty_name": "Carta de Monopólio Metalúrgico" }
+        ]
+      },
+      {
+        "id": "manter_concorrencia",
+        "label": "Rejeitar Cartel e Manter Licitação Pública",
+        "description": "Soma +4% Aprovação e +8 P&D pela livre competição técnica.",
+        "effects": { "approval": 4.0, "research_points": 8.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_pol_clandestine_protocol",
+    "family": "politics",
+    "title": "Encontro Secreto de Emissários em Hotel Neutro",
+    "description": "Diplomatas estrangeiros oferecem um protocolo não registrado de partilha comercial e trânsito de matérias-primas fora do escrutínio público.",
+    "era_range": [1, 1],
+    "weight": 1.5,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["secret_pact_1940"],
+    "choices": [
+      {
+        "id": "rubricar_protocolo",
+        "label": "Rubricar o Protocolo Clandestino",
+        "description": "Garante +$ 24M, +8 Petróleo e +8 Minério imediatos, gravando documento secreto nos arquivos de 1940.",
+        "effects": { "treasury": 24.0, "oil": 8.0, "ore": 8.0 },
+        "memory_tags_add": [
+          { "tag": "secret_pact_1940", "ministry": "defense", "treaty_name": "Protocolo Secreto de 1940" }
+        ]
+      },
+      {
+        "id": "recusar_diplomacia_secreta",
+        "label": "Exigir Tratado Aberto no Parlamento",
+        "description": "Ganha +5% Aprovação e -2 Tensão Global sem riscos futuros.",
+        "effects": { "approval": 5.0, "global_tension": -2.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_pol_allied_convoy_plea",
+    "family": "politics",
+    "title": "Pedido Desesperado de Escolta de Bloco",
+    "description": "Um parceiro de aliança sob intenso bombardeio implora o desvio emergencial de nossos estoques de combustível e munição.",
+    "era_range": [1, 1],
+    "weight": 1.4,
+    "once_per_campaign": true,
+    "preconditions": { "requires_aligned": true },
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["betrayed_ally_ww2"],
+    "choices": [
+      {
+        "id": "enviar_socorro_leal",
+        "label": "Cumprir Palavra e Enviar Suprimentos (-6 Petróleo, -$ 10M)",
+        "description": "Fortalece aliança (+14 Relação Aliados, +4% Aprovação).",
+        "effects": { "treasury": -10.0, "oil": -6.0, "ally_relations": 14.0, "approval": 4.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "reter_comboio",
+        "label": "Reter Suprimentos e Abandonar Comboio Aliado",
+        "description": "Preserva +$ 16M e +6 Petróleo para nossa reserva, mas marca traição histórica lembrada nas próximas décadas.",
+        "effects": { "treasury": 16.0, "oil": 6.0, "ally_relations": -18.0 },
+        "memory_tags_add": [
+          { "tag": "betrayed_ally_ww2", "ministry": "defense", "treaty_name": "Episódio do Comboio Abandonado" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "stl_pol_captured_war_vaults",
+    "family": "politics",
+    "title": "Lingotes Sem Registro em Zona de Conflito",
+    "description": "Nossos agentes localizaram vagões blindados contendo ouro bancário deslocado pelos combates internacionais.",
+    "era_range": [1, 1],
+    "weight": 1.3,
+    "once_per_campaign": true,
+    "preconditions": { "min_tension": 45.0 },
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["looted_occupied_vaults"],
+    "choices": [
+      {
+        "id": "confiscar_ouro",
+        "label": "Incorporar Lingotes ao Tesouro Secreto (+$ 32M)",
+        "description": "Injeta +$ 32M imediatos no Caixa, mas cria passivo jurídico internacional para a Guerra Fria.",
+        "effects": { "treasury": 32.0 },
+        "memory_tags_add": [
+          { "tag": "looted_occupied_vaults", "ministry": "economy", "treaty_name": "Confisco Especial de Ouro Bélico" }
+        ]
+      },
+      {
+        "id": "custodia_internacional",
+        "label": "Depositar sob Custódia Diplomática",
+        "description": "Eleva prestígio externo (+8 Relação Aliados, +4% Aprovação, -2 Tensão).",
+        "effects": { "ally_relations": 8.0, "approval": 4.0, "global_tension": -2.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_pol_black_budget_atom",
+    "family": "politics",
+    "title": "Diretriz de Enriquecimento Atômico Clandestino",
+    "description": "Físicos militares propõem acelerar centrífugas experimentais descartando resíduos sem protocolo ambiental em área remota.",
+    "era_range": [1, 2],
+    "weight": 1.3,
+    "once_per_campaign": true,
+    "preconditions": { "min_research": 38.0 },
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["nuclear_black_budget"],
+    "choices": [
+      {
+        "id": "aprovar_atalho_atomico",
+        "label": "Autorizar Programa Sombra Acelerado",
+        "description": "Ganha +26 P&D e +8 Corrida Armamentista agora, deixando passivo radiológico oculto.",
+        "effects": { "research_points": 26.0, "arms_race_index": 8.0, "treasury": -10.0 },
+        "memory_tags_add": [
+          { "tag": "nuclear_black_budget", "ministry": "science", "treaty_name": "Diretriz Urânio Sombra" }
+        ]
+      },
+      {
+        "id": "contencao_segura",
+        "label": "Exigir Blindagem e Contenção Civil (-$ 14M)",
+        "description": "Ganha +14 P&D e +2 Saúde sem risco futuro.",
+        "effects": { "treasury": -14.0, "research_points": 14.0, "health": 2.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_era_first_satellite",
+    "family": "era_milestone",
+    "title": "Janela Histórica do Primeiro Satélite Nacional",
+    "description": "Nossa base espacial está pronta para tentar o lançamento orbital que colocará a bandeira nacional no espaço.",
+    "era_range": [2, 2],
+    "weight": 1.8,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "lancar_satelite",
+        "label": "Autorizar Lançamento Orbital (-$ 20M)",
+        "description": "Conquista +18 P&D, +7% Aprovação e +8 Corrida Espacial.",
+        "effects": { "treasury": -20.0, "research_points": 18.0, "approval": 7.0, "arms_race_index": 8.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "satelite_meteorologico",
+        "label": "Lançar Sonda Agrícola e de Comunicações (-$ 12M)",
+        "description": "Soma +8 Alimentos, +4% Aprovação e +10 P&D.",
+        "effects": { "treasury": -12.0, "food": 8.0, "approval": 4.0, "research_points": 10.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_era_semiconductor_boom",
+    "family": "era_milestone",
+    "title": "Transição para Litografia de Semicondutores",
+    "description": "A digitalização global exige decidir se o país subsidiará fábricas próprias de chips ou importará aviônica pronta.",
+    "era_range": [2, 3],
+    "weight": 1.6,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "polo_nacional_chips",
+        "label": "Fundar Polo Soberano de Microeletrônica (-$ 24M)",
+        "description": "Eleva +5 Pesquisa, +4 Indústria e +8 Ciberdefesa.",
+        "effects": { "treasury": -24.0, "research": 5.0, "industry": 4.0, "cyber_defense_level": 8.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "importar_licencas",
+        "label": "Adquirir Licenças Comerciais Rápidas",
+        "description": "Preserva Caixa (+$ 10M de impostos) e soma +10 P&D.",
+        "effects": { "treasury": 10.0, "research_points": 10.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_era_autonomous_command_ai",
+    "family": "era_milestone",
+    "title": "Protocolo de Autonomia Letal em Enxames de IA",
+    "description": "Algoritmos táticos da Era III já reagem 20 vezes mais rápido que operadores humanos, mas generais temem perda de controle.",
+    "era_range": [3, 3],
+    "weight": 1.8,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "supervisao_humana",
+        "label": "Manter Chave Humana Obrigatória",
+        "description": "Aumenta +10 Ciberdefesa e +5% Aprovação com segurança doutrinária.",
+        "effects": { "cyber_defense_level": 10.0, "approval": 5.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "autonomia_total_ia",
+        "label": "Liberar Autonomia Algorítmica Plena",
+        "description": "Salto de +28 P&D e +1 Divisão robotizada equivalente, elevando +6 Tensão Global.",
+        "effects": { "research_points": 28.0, "divisions": 1, "global_tension": 6.0 },
+        "memory_tags_add": [
+          { "tag": "unshackled_military_ai", "ministry": "science", "treaty_name": "Diretiva Enxame Autônomo" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "stl_tws_treasury_euphoria_bubble",
+    "family": "dramatic_twist",
+    "title": "Bolha de Euforia após Anos de Bonança",
+    "description": "A longa sequência de estabilidade e cofres cheios gerou especulação imobiliária e pressão simultânea de sindicatos e generais pelo excedente fiscal!",
+    "era_range": [1, 3],
+    "weight": 2.0,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "fundo_soberano_pd",
+        "label": "Esterilizar Excedente num Fundo de Ciência (-$ 28M)",
+        "description": "Esfria a bolha e converte o conforto em +22 P&D e +3 Pesquisa.",
+        "effects": { "treasury": -28.0, "research_points": 22.0, "research": 3.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "distribuir_dividendos",
+        "label": "Distribuir Abono Nacional (-$ 22M)",
+        "description": "Conquista +7% Aprovação e +3 Saúde, reduzindo reserva ociosa.",
+        "effects": { "treasury": -22.0, "approval": 7.0, "health": 3.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "deixar_mercado_corrigir",
+        "label": "Recusar Gastos e Conter Crédito",
+        "description": "Preserva o Caixa, mas o freio brusco custa -7% Aprovação e -5 Lealdade.",
+        "effects": { "approval": -7.0, "cabinet_loyalty": -5.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_tws_admiral_defection_offer",
+    "family": "dramatic_twist",
+    "title": "Deserção de Alto Oficial Estrangeiro com Códigos",
+    "description": "Em plena calmaria aparente, um oficial de inteligência estrangeiro pousou clandestinamente oferecendo projetos secretos — mas o país de origem ameaça represália imediata!",
+    "era_range": [1, 3],
+    "weight": 2.0,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "conceder_asilo_codigos",
+        "label": "Conceder Asilo e Decifrar Projetos (-$ 14M)",
+        "description": "Desbloqueia +1 Peça na Oficina e +12 P&D, mas eleva +8 Tensão e -12 Relação Rival.",
+        "effects": { "treasury": -14.0, "unlock_random_part": 1, "research_points": 12.0, "global_tension": 8.0, "rival_relations": -12.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "entregar_desertor",
+        "label": "Recusar Envolvimento e Escoltar para Fronteira",
+        "description": "Mantém estabilidade diplomática (-4 Tensão, +8 Relação Rival).",
+        "effects": { "global_tension": -4.0, "rival_relations": 8.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_tws_summit_wiretap_crisis",
+    "family": "dramatic_twist",
+    "title": "Gravações Vazadas Sacodem o Gabinete",
+    "description": "Áudios de uma reunião reservada vazaram para chancelarias e redações no auge da estabilidade do governo, pondo à prova sua autoridade.",
+    "era_range": [1, 3],
+    "weight": 1.8,
+    "once_per_campaign": false,
+    "preconditions": {},
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "pronunciamento_franco",
+        "label": "Fazer Pronunciamento Aberto à Nação",
+        "description": "Assume desgaste inicial (-4% Aprovação), mas reforça +6 Lealdade e +6 Espionagem.",
+        "effects": { "approval": -4.0, "cabinet_loyalty": 6.0, "espionage_level": 6.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "reforma_relampago",
+        "label": "Indenizar Danos Diplomáticos (-$ 18M)",
+        "description": "Estanca a crise internacional (-3 Tensão, +3% Aprovação).",
+        "effects": { "treasury": -18.0, "global_tension": -3.0, "approval": 3.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_secret_pact_era2",
+    "family": "intergenerational_scar",
+    "title": "Arquivos Desclassificados do {treaty_name}",
+    "description": "Historiadores e espiões da Guerra Fria publicaram os telegramas originais do '{treaty_name}', firmado em {recorded_date} sob gestão de {minister_name} com {partner_country}. As superpotências cobram explicações!",
+    "era_range": [2, 2],
+    "weight": 4.0,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["secret_pact_1940"],
+    "memory_tags_forbid": ["scar_resolved_secret_pact_e2"],
+    "choices": [
+      {
+        "id": "assumir_realpolitik",
+        "label": "Defender {treaty_name} como Razão de Estado",
+        "description": "Sustenta orgulho soberano (+6 Espionagem), mas sofre -7% Aprovação e +5 Tensão Global.",
+        "effects": { "espionage_level": 6.0, "approval": -7.0, "global_tension": 5.0 },
+        "memory_tags_add": ["scar_resolved_secret_pact_e2"]
+      },
+      {
+        "id": "compensar_parceiros",
+        "label": "Abrir Fundo de Cooperação Pública (-$ 22M)",
+        "description": "Supera o escândalo de {recorded_date} (+4% Aprovação, -3 Tensão).",
+        "effects": { "treasury": -22.0, "approval": 4.0, "global_tension": -3.0 },
+        "memory_tags_add": ["scar_resolved_secret_pact_e2"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_secret_pact_era3",
+    "family": "intergenerational_scar",
+    "title": "Descriptografia Quântica do {treaty_name} ({recorded_date})",
+    "description": "Computadores quânticos da Era III quebraram a criptografia diplomática secular e expuseram cláusulas inéditas do '{treaty_name}' assinado na época de {minister_name}, abalando alianças atuais.",
+    "era_range": [3, 3],
+    "weight": 4.0,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["secret_pact_1940"],
+    "memory_tags_forbid": ["scar_resolved_secret_pact_e3"],
+    "choices": [
+      {
+        "id": "blindagem_ciber",
+        "label": "Atualizar Criptografia Estatal (-$ 24M)",
+        "description": "Eleva +10 Ciberdefesa e encerra o vazamento secular.",
+        "effects": { "treasury": -24.0, "cyber_defense_level": 10.0 },
+        "memory_tags_add": ["scar_resolved_secret_pact_e3"]
+      },
+      {
+        "id": "absorver_desgaste_historico",
+        "label": "Tratar como Página Virada do Século XX",
+        "description": "Poupa o Caixa, mas custa -6% Aprovação e -10 Relação com rivais.",
+        "effects": { "approval": -6.0, "rival_relations": -10.0 },
+        "memory_tags_add": ["scar_resolved_secret_pact_e3"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_rogue_scientists_era2",
+    "family": "intergenerational_scar",
+    "title": "O Dossiê Secreto de {minister_name} ({recorded_date})",
+    "description": "Jornalistas estrangeiros rastrearam os laboratórios da '{treaty_name}', criada em {recorded_date} sob aval de {minister_name}. Os cientistas recrutados na Era I impulsionaram nossos foguetes, mas agora tribunais internacionais exigem extradições!",
+    "era_range": [2, 2],
+    "weight": 4.2,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["hired_rogue_scientists"],
+    "memory_tags_forbid": ["scar_resolved_rogue_e2"],
+    "choices": [
+      {
+        "id": "proteger_laboratorios",
+        "label": "Blindar Cientistas como Segredo Nacional",
+        "description": "Preserva +20 P&D, mas derruba -8% Aprovação e eleva +6 Tensão Global.",
+        "effects": { "research_points": 20.0, "approval": -8.0, "global_tension": 6.0 },
+        "memory_tags_add": ["scar_resolved_rogue_e2"]
+      },
+      {
+        "id": "desclassificar_e_indenizar",
+        "label": "Desclassificar a {treaty_name} e Indenizar (-$ 25M)",
+        "description": "Restaura reputação internacional (+5% Aprovação, -4 Tensão).",
+        "effects": { "treasury": -25.0, "approval": 5.0, "global_tension": -4.0 },
+        "memory_tags_add": ["scar_resolved_rogue_e2"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_rogue_scientists_era3",
+    "family": "intergenerational_scar",
+    "title": "Herança Genética e Balística da {treaty_name}",
+    "description": "Na Era Tecnológica, netos e discípulos do grupo recrutado em {recorded_date} por {minister_name} lideram nossos institutos estratégicos, mas uma comissão global questiona patentes derivadas daquela operação.",
+    "era_range": [3, 3],
+    "weight": 3.8,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["hired_rogue_scientists"],
+    "memory_tags_forbid": ["scar_resolved_rogue_e3"],
+    "choices": [
+      {
+        "id": "abrir_patentes_civis",
+        "label": "Converter Acervo de {recorded_date} em Domínio Médico",
+        "description": "Eleva +6 Saúde e +6% Aprovação, cedendo -10 P&D.",
+        "effects": { "health": 6.0, "approval": 6.0, "research_points": -10.0 },
+        "memory_tags_add": ["scar_resolved_rogue_e3"]
+      },
+      {
+        "id": "manter_patentes_militares",
+        "label": "Manter Monopólio Militar das Patentes",
+        "description": "Ganha +22 P&D, sofrendo -6% Aprovação e +4 Tensão.",
+        "effects": { "research_points": 22.0, "approval": -6.0, "global_tension": 4.0 },
+        "memory_tags_add": ["scar_resolved_rogue_e3"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_crushed_strike_era2",
+    "family": "intergenerational_scar",
+    "title": "Memória Operária do {treaty_name} ({recorded_date})",
+    "description": "No aniversário da repressão sindical conduzida em {recorded_date} durante a gestão de {minister_name}, federações industriais convocam paralisação nacional exigindo revogação histórica do '{treaty_name}'.",
+    "era_range": [2, 3],
+    "weight": 4.0,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["crushed_workers_strike"],
+    "memory_tags_forbid": ["scar_resolved_strike"],
+    "choices": [
+      {
+        "id": "anistia_trabalhista",
+        "label": "Revogar {treaty_name} e Reparar Famílias (-$ 22M)",
+        "description": "Reconcilia o país (+8% Aprovação, +2 Indústria).",
+        "effects": { "treasury": -22.0, "approval": 8.0, "industry": 2.0 },
+        "memory_tags_add": ["scar_resolved_strike"]
+      },
+      {
+        "id": "manter_lei_ferrea",
+        "label": "Manter Legislação de {recorded_date}",
+        "description": "Poupa o Tesouro, mas custa -9% Aprovação e -3 Indústria pela greve.",
+        "effects": { "approval": -9.0, "industry": -3.0 },
+        "memory_tags_add": ["scar_resolved_strike"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_betrayed_ally_era2",
+    "family": "intergenerational_scar",
+    "title": "A Cicatriz Diplomática do {treaty_name}",
+    "description": "Nas cúpulas da Guerra Fria, diplomatas de {partner_country} recordaram publicamente o '{treaty_name}' de {recorded_date} (época de {minister_name}), bloqueando acordos de confiança mútua até que haja reparação.",
+    "era_range": [2, 2],
+    "weight": 4.0,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["betrayed_ally_ww2"],
+    "memory_tags_forbid": ["scar_resolved_betrayal_e2"],
+    "choices": [
+      {
+        "id": "tratado_reconciliacao",
+        "label": "Enviar Missão de Reconciliação Histórica (-$ 20M)",
+        "description": "Restaura +14 Relação Aliados e +4% Aprovação.",
+        "effects": { "treasury": -20.0, "ally_relations": 14.0, "approval": 4.0 },
+        "memory_tags_add": ["scar_resolved_betrayal_e2"]
+      },
+      {
+        "id": "assumir_soberania_fria",
+        "label": "Reafirmar que Nações Não Têm Amigos Permanentes",
+        "description": "Soma +4 Lealdade interna, custando -12 Relação Aliados e +4 Tensão.",
+        "effects": { "cabinet_loyalty": 4.0, "ally_relations": -12.0, "global_tension": 4.0 },
+        "memory_tags_add": ["scar_resolved_betrayal_e2"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_betrayed_ally_era3",
+    "family": "intergenerational_scar",
+    "title": "Veto Histórico na Rede de Defesa Orbital",
+    "description": "Ao negociar protocolos da Era III, {partner_country} invocou o precedente histórico de {recorded_date} ('{treaty_name}') para exigir garantias extras antes de compartilhar telemetria de satélites.",
+    "era_range": [3, 3],
+    "weight": 3.8,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["betrayed_ally_ww2"],
+    "memory_tags_forbid": ["scar_resolved_betrayal_e3"],
+    "choices": [
+      {
+        "id": "compartilhar_sensores",
+        "label": "Ceder Acesso aos Nossos Radares (-8 P&D)",
+        "description": "Supera a desconfiança secular (+12 Relação Aliados, +6 Ciberdefesa).",
+        "effects": { "research_points": -8.0, "ally_relations": 12.0, "cyber_defense_level": 6.0 },
+        "memory_tags_add": ["scar_resolved_betrayal_e3"]
+      },
+      {
+        "id": "rede_autonoma_propria",
+        "label": "Construir Malha Orbital Independente (-$ 22M)",
+        "description": "Eleva +8 Ciberdefesa e +4 Pesquisa sem depender de antigos aliados.",
+        "effects": { "treasury": -22.0, "cyber_defense_level": 8.0, "research": 4.0 },
+        "memory_tags_add": ["scar_resolved_betrayal_e3"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_censored_press_era2",
+    "family": "intergenerational_scar",
+    "title": "Emissoras Clandestinas Contra a {treaty_name}",
+    "description": "Décadas após a '{treaty_name}' decretada em {recorded_date} sob {minister_name}, rádios de ondas curtas e panfletos estudantis desafiam abertamente os arquivos de censura.",
+    "era_range": [2, 3],
+    "weight": 3.8,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["censored_free_press"],
+    "memory_tags_forbid": ["scar_resolved_press"],
+    "choices": [
+      {
+        "id": "restaurar_imprensa_livre",
+        "label": "Revogar {treaty_name} e Abrir Arquivos",
+        "description": "Ganha +9% Aprovação Popular, reduzindo -5 Lealdade da velha guarda.",
+        "effects": { "approval": 9.0, "cabinet_loyalty": -5.0 },
+        "memory_tags_add": ["scar_resolved_press"]
+      },
+      {
+        "id": "interferir_frequencias",
+        "label": "Bloquear Transmissões (-$ 14M)",
+        "description": "Mantém controle (+4 Espionagem), perdendo -6% Aprovação.",
+        "effects": { "treasury": -14.0, "espionage_level": 4.0, "approval": -6.0 },
+        "memory_tags_add": ["scar_resolved_press"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_purged_staff_era2",
+    "family": "intergenerational_scar",
+    "title": "A Falta dos Oficiais Expurgados em {recorded_date}",
+    "description": "Jogos de guerra da nova Era revelaram rigidez tática: o '{treaty_name}' conduzido em {recorded_date} sob {minister_name} afastou instrutores brilhantes cujas cadeiras nas academias ficaram vazias.",
+    "era_range": [2, 3],
+    "weight": 3.8,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["purged_general_staff"],
+    "memory_tags_forbid": ["scar_resolved_purge"],
+    "choices": [
+      {
+        "id": "reabilitar_oficiais",
+        "label": "Reabilitar Instrutores e Reformar Academias (-$ 16M)",
+        "description": "Recupera excelência (+14 P&D, +5 Lealdade).",
+        "effects": { "treasury": -16.0, "research_points": 14.0, "cabinet_loyalty": 5.0 },
+        "memory_tags_add": ["scar_resolved_purge"]
+      },
+      {
+        "id": "manter_hierarquia",
+        "label": "Preservar Comando Atual Sem Revisão",
+        "description": "Evita custo financeiro, perdendo -8 P&D e -4% Aprovação.",
+        "effects": { "research_points": -8.0, "approval": -4.0 },
+        "memory_tags_add": ["scar_resolved_purge"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_looted_vaults_era2",
+    "family": "intergenerational_scar",
+    "title": "Ação Internacional sobre o {treaty_name} ({recorded_date})",
+    "description": "Bancos centrais rastrearam números de série dos lingotes incorporados no '{treaty_name}' em {recorded_date} (gestão {minister_name}), exigindo arbitragem internacional!",
+    "era_range": [2, 3],
+    "weight": 3.9,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["looted_occupied_vaults"],
+    "memory_tags_forbid": ["scar_resolved_vaults"],
+    "choices": [
+      {
+        "id": "acordo_restituicao",
+        "label": "Firmar Acordo de Restituição Parcial (-$ 26M)",
+        "description": "Encerra disputa jurídica (+5% Aprovação, -4 Tensão).",
+        "effects": { "treasury": -26.0, "approval": 5.0, "global_tension": -4.0 },
+        "memory_tags_add": ["scar_resolved_vaults"]
+      },
+      {
+        "id": "negar_jurisdicao",
+        "label": "Rejeitar Jurisdição Estrangeira",
+        "description": "Mantém o ouro no Tesouro, sofrendo -12 Relação Aliados e +5 Tensão.",
+        "effects": { "ally_relations": -12.0, "global_tension": 5.0 },
+        "memory_tags_add": ["scar_resolved_vaults"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_corporate_monopoly_era2",
+    "family": "intergenerational_scar",
+    "title": "O Cartel da {treaty_name} Cobra Pedágio Tecnológico",
+    "description": "O conglomerado beneficiado pela '{treaty_name}' em {recorded_date} (época de {minister_name}) tornou-se grande demais e agora cobra sobrepreço nos insumos da Oficina e do Estado!",
+    "era_range": [2, 3],
+    "weight": 4.2,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["granted_corporate_monopoly"],
+    "memory_tags_forbid": ["scar_resolved_monopoly"],
+    "choices": [
+      {
+        "id": "lei_antitruste",
+        "label": "Desmembrar Monopólio por Lei Antitruste (-$ 24M)",
+        "description": "Custa indenização (-$ 24M), mas liberta a indústria (+4 Indústria, +6% Aprovação).",
+        "effects": { "treasury": -24.0, "industry": 4.0, "approval": 6.0 },
+        "memory_tags_add": ["scar_resolved_monopoly"]
+      },
+      {
+        "id": "pagar_pedagio_cartel",
+        "label": "Aceitar Reajuste do Conglomerado (-$ 18M, -6 Minério)",
+        "description": "Evita confronto político, pagando caro em Caixa e Minério.",
+        "effects": { "treasury": -18.0, "ore": -6.0, "approval": -4.0 },
+        "memory_tags_add": ["scar_resolved_monopoly"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_nuclear_budget_era2",
+    "family": "intergenerational_scar",
+    "title": "Alerta Ambiental no Sítio da {treaty_name} ({recorded_date})",
+    "description": "Técnicos detectaram vazamento nos tambores subterrâneos da '{treaty_name}', enterrados às pressas em {recorded_date} sob {minister_name}. Cidades vizinhas exigem descontaminação imediata!",
+    "era_range": [2, 3],
+    "weight": 4.0,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["nuclear_black_budget"],
+    "memory_tags_forbid": ["scar_resolved_nuclear"],
+    "choices": [
+      {
+        "id": "sarcofago_engenharia",
+        "label": "Construir Contenção Definitiva (-$ 26M)",
+        "description": "Protege a população (+4 Saúde, +4 Saneamento, +3% Aprovação).",
+        "effects": { "treasury": -26.0, "health": 4.0, "sanitation": 4.0, "approval": 3.0 },
+        "memory_tags_add": ["scar_resolved_nuclear"]
+      },
+      {
+        "id": "isolar_perimetro_militar",
+        "label": "Apenas Cercar Área como Zona Militar",
+        "description": "Poupa o Caixa, mas derruba -6 Saúde e -8% Aprovação.",
+        "effects": { "health": -6.0, "approval": -8.0 },
+        "memory_tags_add": ["scar_resolved_nuclear"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_sheltered_refugees_era2",
+    "family": "intergenerational_scar",
+    "title": "Os Frutos do {treaty_name} de {recorded_date}",
+    "description": "Os filhos dos acadêmicos acolhidos em {recorded_date} pelo '{treaty_name}' (gestão {minister_name}) inauguraram o maior instituto de engenharia avançada do hemisfério!",
+    "era_range": [2, 3],
+    "weight": 4.2,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["sheltered_war_refugees"],
+    "memory_tags_forbid": ["scar_resolved_refugees_boon"],
+    "choices": [
+      {
+        "id": "integrar_oficina_pd",
+        "label": "Conectar Instituto à Oficina Nacional",
+        "description": "Recompensa histórica: +24 P&D, +4 Pesquisa e +4% Aprovação!",
+        "effects": { "research_points": 24.0, "research": 4.0, "approval": 4.0 },
+        "memory_tags_add": ["scar_resolved_refugees_boon"]
+      },
+      {
+        "id": "polo_exportador_tecnologia",
+        "label": "Criar Fundação Exportadora de Patentes Civis",
+        "description": "Recompensa histórica: +$ 28M no Tesouro e +4 Saúde!",
+        "effects": { "treasury": 28.0, "health": 4.0 },
+        "memory_tags_add": ["scar_resolved_refugees_boon"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_faustian_syndicate",
+    "family": "intergenerational_scar",
+    "title": "Execução da {treaty_name} ({recorded_date})",
+    "description": "Chegou a conta do Pacto Faustiano assinado em {recorded_date} sob {minister_name}: os banqueiros internacionais da '{treaty_name}' exigem pagamento com juros pesados ou controle das exportações!",
+    "era_range": [2, 3],
+    "weight": 5.0,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["faustian_foreign_syndicate"],
+    "memory_tags_forbid": ["scar_resolved_faustian_syndicate"],
+    "choices": [
+      {
+        "id": "quitar_hipoteca_soberana",
+        "label": "Quitar Dívida Histórica à Vista (-$ 55M)",
+        "description": "Dói no Tesouro (-$ 55M), mas resgata 100% da soberania nacional (+8% Aprovação).",
+        "effects": { "treasury": -55.0, "approval": 8.0 },
+        "memory_tags_add": ["scar_resolved_faustian_syndicate"]
+      },
+      {
+        "id": "entregar_estoque_mineral",
+        "label": "Pagar em Minério, Petróleo e Concessões",
+        "description": "Cede -14 Minério, -10 Petróleo e -$ 20M, perdendo -6% Aprovação.",
+        "effects": { "treasury": -20.0, "ore": -14.0, "oil": -10.0, "approval": -6.0 },
+        "memory_tags_add": ["scar_resolved_faustian_syndicate"]
+      }
+    ]
+  },
+  {
+    "id": "stl_scar_faustian_junta",
+    "family": "intergenerational_scar",
+    "title": "A Tutela Cobrada pelo {treaty_name} ({recorded_date})",
+    "description": "A ala linha-dura que salvou o governo do colapso em {recorded_date} por meio do '{treaty_name}' (época de {minister_name}) agora exige poder de veto permanente sobre o orçamento civil!",
+    "era_range": [2, 3],
+    "weight": 5.0,
+    "once_per_campaign": true,
+    "preconditions": {},
+    "memory_tags_require": ["faustian_military_junta"],
+    "memory_tags_forbid": ["scar_resolved_faustian_junta"],
+    "choices": [
+      {
+        "id": "restaurar_primazia_civil",
+        "label": "Enfrentar a Tutela e Restaurar Poder Civil",
+        "description": "Custa -12 Lealdade do Gabinete e -$ 22M, mas devolve +10% Aprovação democrática.",
+        "effects": { "treasury": -22.0, "cabinet_loyalty": -12.0, "approval": 10.0 },
+        "memory_tags_add": ["scar_resolved_faustian_junta"]
+      },
+      {
+        "id": "ceder_verba_extra",
+        "label": "Acatar Exigências da Cúpula (-$ 32M)",
+        "description": "Mantém +6 Lealdade, mas drena -$ 32M e derruba -8% Aprovação.",
+        "effects": { "treasury": -32.0, "cabinet_loyalty": 6.0, "approval": -8.0 },
+        "memory_tags_add": ["scar_resolved_faustian_junta"]
+      }
+    ]
+  },
+  {
+    "id": "stl_fau_transatlantic_mortgage",
+    "family": "faustian_pact",
+    "title": "Pacto Faustiano: Hipoteca Soberana de Emergência",
+    "description": "Com o Tesouro à beira da insolvência, um consórcio financeiro internacional oferece liquidez imediata colossal — exigindo em troca uma hipoteca soberana que cobrará fatura severa na próxima Era!",
+    "era_range": [1, 3],
+    "weight": 5.0,
+    "once_per_campaign": true,
+    "preconditions": { "max_treasury": -80.0 },
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["faustian_foreign_syndicate"],
+    "choices": [
+      {
+        "id": "assinar_hipoteca_faustiana",
+        "label": "Assinar Hipoteca Salvadora (+$ 135M agora)",
+        "description": "Salva o Caixa imediatamente (+$ 135M, +10 Petróleo), mas grava dívida soberana intergeracional!",
+        "effects": { "treasury": 135.0, "oil": 10.0, "approval": -3.0 },
+        "memory_tags_add": [
+          { "tag": "faustian_foreign_syndicate", "ministry": "economy", "treaty_name": "Hipoteca Soberana de Emergência" }
+        ]
+      },
+      {
+        "id": "recusar_agiotagem",
+        "label": "Recusar Hipoteca e Atravessar a Crise Sozinho",
+        "description": "Mantém mãos limpas (+5% Aprovação patriótica), enfrentando o déficit com recursos próprios.",
+        "effects": { "approval": 5.0, "cabinet_loyalty": 4.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_fau_salvation_junta",
+    "family": "faustian_pact",
+    "title": "Pacto Faustiano: Conselho de Salvação Nacional",
+    "description": "Diante da queda livre de legitimidade nas ruas, comandantes e caciques políticos oferecem blindar imediatamente o governo — cobrando cláusula de tutela futura sobre o Estado!",
+    "era_range": [1, 3],
+    "weight": 5.0,
+    "once_per_campaign": true,
+    "preconditions": { "max_approval": 25.0 },
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["faustian_military_junta"],
+    "choices": [
+      {
+        "id": "aceitar_tutela_salvadora",
+        "label": "Firmar Estatuto de Salvação (+26% Aprovação agora)",
+        "description": "Estabiliza o país na hora (+26% Aprovação, +14 Lealdade), gravando cicatriz institucional para o futuro!",
+        "effects": { "approval": 26.0, "cabinet_loyalty": 14.0, "global_tension": 3.0 },
+        "memory_tags_add": [
+          { "tag": "faustian_military_junta", "ministry": "defense", "treaty_name": "Estatuto de Salvação Nacional" }
+        ]
+      },
+      {
+        "id": "resistir_institucionalmente",
+        "label": "Rejeitar Tutela e Apelar Direto às Urnas",
+        "description": "Preserva a Constituição (+4% Aprovação, +6 P&D) sem hipotecar o futuro.",
+        "effects": { "approval": 4.0, "research_points": 6.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_fau_oligarch_privatization",
+    "family": "faustian_pact",
+    "title": "Pacto Faustiano: Liquidação do Subsolo Estratégico",
+    "description": "Com as contas públicas em colapso, barões industriais oferecem cobrir o rombo do Tesouro hoje mesmo caso recebam monopólio perpétuo das minas e estaleiros!",
+    "era_range": [1, 3],
+    "weight": 4.5,
+    "once_per_campaign": true,
+    "preconditions": { "max_treasury": -80.0 },
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["granted_corporate_monopoly"],
+    "choices": [
+      {
+        "id": "entregar_subsolo",
+        "label": "Vender Concessão Perpétua (+$ 120M agora)",
+        "description": "Resgata o Tesouro (+$ 120M, +8 Minério), gravando monopólio corporativo para as próximas Eras!",
+        "effects": { "treasury": 120.0, "ore": 8.0, "approval": -4.0 },
+        "memory_tags_add": [
+          { "tag": "granted_corporate_monopoly", "ministry": "economy", "treaty_name": "Concessão Perpétua de Emergência" }
+        ]
+      },
+      {
+        "id": "manter_patrimonio_publico",
+        "label": "Proteger o Subsolo Nacional",
+        "description": "Soma +4% Aprovação sem entregar ativos estratégicos.",
+        "effects": { "approval": 4.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_fau_shadow_amnesty",
+    "family": "faustian_pact",
+    "title": "Pacto Faustiano: Protocolo Clandestino de Governabilidade",
+    "description": "Sob risco iminente de queda do governo, emissários estrangeiros e grupos de pressão oferecem fundos emergenciais e trégua imediata na imprensa — em troca de um protocolo secreto comprometedor!",
+    "era_range": [1, 3],
+    "weight": 4.5,
+    "once_per_campaign": true,
+    "preconditions": { "max_approval": 25.0 },
+    "memory_tags_require": [],
+    "memory_tags_forbid": ["secret_pact_1940"],
+    "choices": [
+      {
+        "id": "assinar_pacto_governabilidade",
+        "label": "Assinar Protocolo Salvadores (+22% Aprov., +$ 45M)",
+        "description": "Salva o mandato hoje (+22% Aprovação, +$ 45M), mas deixa arquivo explosivo para o futuro!",
+        "effects": { "approval": 22.0, "treasury": 45.0 },
+        "memory_tags_add": [
+          { "tag": "secret_pact_1940", "ministry": "economy", "treaty_name": "Protocolo Secreto de Governabilidade" }
+        ]
+      },
+      {
+        "id": "recusar_acordo_sombra",
+        "label": "Governar às Claras Apesar da Crise",
+        "description": "Ganha +5 Lealdade do Gabinete sem comprometer a história nacional.",
+        "effects": { "cabinet_loyalty": 5.0, "approval": 3.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_opp_submarine_cables",
+    "family": "opportunity",
+    "title": "Consórcio Internacional de Cabos Submarinos",
+    "description": "Engenheiros de telecomunicações propõem ancorar em nosso litoral uma estação-tronco intercontinental de cabos submarinos, acelerando comunicações comerciais e inteligência estratégica.",
+    "era_range": [1, 3],
+    "weight": 2.2,
+    "once_per_campaign": true,
+    "preconditions": { "requires_coastal": true },
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "construir_estacao_soberana",
+        "label": "Financiar Estação Soberana (-$ 18M)",
+        "description": "Investe na infraestrutura oceânica (+14 P&D, +5 Espionagem, +3 Indústria).",
+        "effects": { "treasury": -18.0, "research_points": 14.0, "espionage_level": 5.0, "industry": 3.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "cobrar_tarifa_transito",
+        "label": "Apenas Licenciar Direito de Passagem (+$ 22M)",
+        "description": "Reforça o Tesouro nacional sem desembolso público (+$ 22M, +2% Aprovação).",
+        "effects": { "treasury": 22.0, "approval": 2.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_unx_currency_shock",
+    "family": "unexpected",
+    "title": "Choque Cambial nas Bolsas Internacionais",
+    "description": "Uma desvalorização abrupta nos mercados externos encareceu fretes e peças importadas, pressionando simultaneamente o Tesouro e as cadeias industriais.",
+    "era_range": [1, 3],
+    "weight": 2.1,
+    "once_per_campaign": false,
+    "preconditions": { "min_tension": 25.0 },
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "intervencao_cambial",
+        "label": "Estabilizar Câmbio com Reservas (-$ 16M)",
+        "description": "Protege fábricas e poder de compra (+3% Aprovação, +2 Indústria).",
+        "effects": { "treasury": -16.0, "approval": 3.0, "industry": 2.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "deixar_moeda_flutuar",
+        "label": "Deixar Moeda Flutuar e Poupar Caixa",
+        "description": "Preserva divisas (+$ 8M em exportações), mas gera inflação (-5% Aprovação, -2 Indústria).",
+        "effects": { "treasury": 8.0, "approval": -5.0, "industry": -2.0 },
+        "memory_tags_add": []
+      }
+    ]
+  },
+  {
+    "id": "stl_twist_industrial_bubble",
+    "family": "dramatic_twist",
+    "title": "Reviravolta: Bolha Especulativa no Parque Fabril",
+    "description": "O ciclo prolongado de prosperidade levou bancos e conglomerados a multiplicar crédito sem lastro nas usinas. O Banco Central alerta: ou intervimos agora com custo político ou enfrentamos colapso produtivo!",
+    "era_range": [1, 3],
+    "weight": 3.4,
+    "once_per_campaign": false,
+    "preconditions": { "min_treasury": 40.0 },
+    "memory_tags_require": [],
+    "memory_tags_forbid": [],
+    "choices": [
+      {
+        "id": "auditoria_e_freio_credito",
+        "label": "Impor Auditoria Bancária e Contenção (-$ 20M)",
+        "description": "Desinfla a bolha com segurança (-$ 20M, -3% Aprovação, mas +4 Indústria e +8 P&D sólido).",
+        "effects": { "treasury": -20.0, "approval": -3.0, "industry": 4.0, "research_points": 8.0 },
+        "memory_tags_add": []
+      },
+      {
+        "id": "absorver_lucro_curto_prazo",
+        "label": "Tributar Lucros da Euforia (+$ 32M agora)",
+        "description": "Engorda o Caixa no curto prazo (+$ 32M), mas o estouro da bolha derruba -5 Indústria e -6% Aprovação.",
+        "effects": { "treasury": 32.0, "industry": -5.0, "approval": -6.0 },
+        "memory_tags_add": []
+      }
+    ]
+  }
+]

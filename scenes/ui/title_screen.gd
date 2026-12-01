@@ -8,6 +8,8 @@ extends Control
 
 signal continue_career_requested()
 signal new_career_requested()
+signal weekly_challenge_requested()
+signal legacy_hall_requested()
 signal settings_requested()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
@@ -15,7 +17,7 @@ const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
-const APP_VERSION_LABEL: String = "v0.7.0"
+const APP_VERSION_LABEL: String = "v1.0.0"
 const DEVELOPER_CREDITS: String = "Desenvolvido por Alexandre Hackbart Bolsoni"
 
 const EMBLEM_PATH: String = "res://assets/icon.png"
@@ -43,10 +45,13 @@ var _pan_offset: float = 0.0
 
 var _continue_btn: Button
 var _new_career_btn: Button
+var _weekly_btn: Button
+var _legacy_btn: Button
 var _settings_btn: Button
 var _save_badge_panel: PanelContainer
 var _save_flag_rect: TextureRect
 var _save_info_lbl: Label
+var _save_hook_lbl: Label
 var _audio_mgr: RefCounted
 
 
@@ -234,25 +239,39 @@ func _ready() -> void:
 	_save_flag_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	save_row.add_child(_save_flag_rect)
 
+	var save_txt_col: VBoxContainer = VBoxContainer.new()
+	save_txt_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_txt_col.add_theme_constant_override("separation", 4)
+	save_row.add_child(save_txt_col)
+
 	_save_info_lbl = Label.new()
 	_save_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_save_info_lbl.add_theme_font_size_override("font_size", 27)
+	_save_info_lbl.add_theme_font_size_override("font_size", 26)
 	_save_info_lbl.add_theme_color_override("font_color", pal1["text_primary"] as Color)
 	if bold_f != null:
 		_save_info_lbl.add_theme_font_override("font", bold_f)
-	save_row.add_child(_save_info_lbl)
+	save_txt_col.add_child(_save_info_lbl)
 
-	# 5. Thumb-Zone Action Buttons Stack (128 px height, rounded 16px, crisp legibility)
+	_save_hook_lbl = Label.new()
+	_save_hook_lbl.name = "SaveHookLabel"
+	_save_hook_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_save_hook_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_save_hook_lbl.visible = false
+	_save_hook_lbl.add_theme_font_size_override("font_size", 22)
+	_save_hook_lbl.add_theme_color_override("font_color", pal1["accent"] as Color)
+	save_txt_col.add_child(_save_hook_lbl)
+
+	# 5. Thumb-Zone Action Buttons Stack (compact, 9:16-safe, rounded 16px, crisp legibility)
 	var btn_box: VBoxContainer = VBoxContainer.new()
-	btn_box.add_theme_constant_override("separation", 16)
+	btn_box.add_theme_constant_override("separation", 12)
 	root_vbox.add_child(btn_box)
 
 	_new_career_btn = Button.new()
 	_new_career_btn.name = "NewCareerButton"
 	_new_career_btn.text = "NOVA CARREIRA · 1938"
-	_new_career_btn.custom_minimum_size = Vector2(0, 128)
-	_new_career_btn.add_theme_font_size_override("font_size", 32)
+	_new_career_btn.custom_minimum_size = Vector2(0, 122)
+	_new_career_btn.add_theme_font_size_override("font_size", 31)
 	if disp_f != null:
 		_new_career_btn.add_theme_font_override("font", disp_f)
 	_new_career_btn.pressed.connect(func() -> void: new_career_requested.emit())
@@ -261,21 +280,52 @@ func _ready() -> void:
 	_continue_btn = Button.new()
 	_continue_btn.name = "ContinueCareerButton"
 	_continue_btn.text = "CONTINUAR CARREIRA"
-	_continue_btn.custom_minimum_size = Vector2(0, 128)
-	_continue_btn.add_theme_font_size_override("font_size", 30)
+	_continue_btn.custom_minimum_size = Vector2(0, 110)
+	_continue_btn.add_theme_font_size_override("font_size", 29)
 	if disp_f != null:
 		_continue_btn.add_theme_font_override("font", disp_f)
 	_continue_btn.pressed.connect(func() -> void: continue_career_requested.emit())
 	btn_box.add_child(_continue_btn)
 
+	var modes_row: HBoxContainer = HBoxContainer.new()
+	modes_row.name = "RetentionModesRow"
+	modes_row.add_theme_constant_override("separation", 12)
+	btn_box.add_child(modes_row)
+
+	_weekly_btn = Button.new()
+	_weekly_btn.name = "WeeklyChallengeButton"
+	_weekly_btn.text = "DESAFIO SEMANAL"
+	_weekly_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_weekly_btn.custom_minimum_size = Vector2(0, 102)
+	_weekly_btn.add_theme_font_size_override("font_size", 25)
+	if disp_f != null:
+		_weekly_btn.add_theme_font_override("font", disp_f)
+	UIFxScript.style_secondary(_weekly_btn, 1, pal1["accent_secondary"] as Color, pal1["text_primary"] as Color, 16, 12, 16)
+	IconRegistryScript.apply_button_icon(_weekly_btn, "clock", pal1["accent_secondary"] as Color)
+	_weekly_btn.pressed.connect(func() -> void: weekly_challenge_requested.emit())
+	modes_row.add_child(_weekly_btn)
+
+	_legacy_btn = Button.new()
+	_legacy_btn.name = "LegacyHallButton"
+	_legacy_btn.text = "SALA DE LEGADO"
+	_legacy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_legacy_btn.custom_minimum_size = Vector2(0, 102)
+	_legacy_btn.add_theme_font_size_override("font_size", 25)
+	if disp_f != null:
+		_legacy_btn.add_theme_font_override("font", disp_f)
+	UIFxScript.style_secondary(_legacy_btn, 1, pal1["accent"] as Color, pal1["text_primary"] as Color, 16, 12, 16)
+	IconRegistryScript.apply_button_icon(_legacy_btn, "trophy", pal1["accent"] as Color)
+	_legacy_btn.pressed.connect(func() -> void: legacy_hall_requested.emit())
+	modes_row.add_child(_legacy_btn)
+
 	_settings_btn = Button.new()
 	_settings_btn.name = "OpenSettingsButton"
 	_settings_btn.text = "CONFIGURAÇÕES DO SISTEMA"
-	_settings_btn.custom_minimum_size = Vector2(0, 124)
-	_settings_btn.add_theme_font_size_override("font_size", 28)
+	_settings_btn.custom_minimum_size = Vector2(0, 102)
+	_settings_btn.add_theme_font_size_override("font_size", 27)
 	if disp_f != null:
 		_settings_btn.add_theme_font_override("font", disp_f)
-	UIFxScript.style_secondary(_settings_btn, 1, HollowayThemeScript.BORDER_TECH, pal1["text_primary"] as Color, 24, 16, 16)
+	UIFxScript.style_secondary(_settings_btn, 1, HollowayThemeScript.BORDER_TECH, pal1["text_primary"] as Color, 20, 14, 16)
 	IconRegistryScript.apply_button_icon(_settings_btn, "settings", pal1["accent"] as Color)
 	_settings_btn.pressed.connect(func() -> void: settings_requested.emit())
 	btn_box.add_child(_settings_btn)
@@ -343,6 +393,8 @@ func refresh_save_state(save_summary: Dictionary, audio_mgr: RefCounted = null) 
 		_audio_mgr = audio_mgr
 	UIFxScript.bind_button(_continue_btn, _audio_mgr, "click", false)
 	UIFxScript.bind_button(_new_career_btn, _audio_mgr, "click", false)
+	UIFxScript.bind_button(_weekly_btn, _audio_mgr, "click", false)
+	UIFxScript.bind_button(_legacy_btn, _audio_mgr, "click", false)
 	UIFxScript.bind_button(_settings_btn, _audio_mgr, "click", false)
 
 	var has_save: bool = bool(save_summary.get("exists", false))
@@ -363,17 +415,25 @@ func refresh_save_state(save_summary: Dictionary, audio_mgr: RefCounted = null) 
 		else:
 			_save_flag_rect.visible = false
 
-		_save_info_lbl.text = "%s · %s · Turno %d/%d (%s)" % [
+		var max_t: int = int(save_summary.get("max_turns", 32))
+		var turn_span: String = "%d/∞" % int(save_summary.get("turn", 1)) if max_t <= 0 else "%d/%d" % [int(save_summary.get("turn", 1)), max_t]
+		var phase_lbl: String = str(save_summary.get("phase_label", str(era_pal["era_name"])))
+		_save_info_lbl.text = "%s · %s · Turno %s (%s)" % [
 			str(save_summary.get("country_name", cid.to_upper())).to_upper(),
-			str(era_pal["era_name"]),
-			int(save_summary.get("turn", 1)),
-			int(save_summary.get("max_turns", 20)),
+			phase_lbl,
+			turn_span,
 			str(save_summary.get("date_label", "1938 T1"))
 		]
+		var hook_txt: String = str(save_summary.get("cliffhanger_hook", "")).strip_edges()
+		if _save_hook_lbl != null:
+			_save_hook_lbl.text = hook_txt
+			_save_hook_lbl.visible = not hook_txt.is_empty()
 		_continue_btn.text = "CONTINUAR CARREIRA SALVA"
 		UIFxScript.style_secondary(_continue_btn, 1, era_pal["accent"] as Color, HollowayThemeScript.TEXT_PRIMARY, 24, 18, 16)
 		IconRegistryScript.apply_button_icon(_continue_btn, "play", era_pal["accent"] as Color)
 	else:
+		if _save_hook_lbl != null:
+			_save_hook_lbl.visible = false
 		_continue_btn.text = "CONTINUAR CARREIRA (SEM SAVE)"
 		_continue_btn.icon = null
 		UIFxScript.style_secondary(_continue_btn, 1, HollowayThemeScript.BORDER_DIM, HollowayThemeScript.TEXT_DISABLED, 24, 18, 16)

@@ -4,6 +4,8 @@ extends RefCounted
 const GameStateScript = preload("res://core/game_state.gd")
 const SeededRngScript = preload("res://core/seeded_rng.gd")
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
+const EndingSystemScript = preload("res://core/ending_system.gd")
+const MegaprojectSystemScript = preload("res://core/megaproject_system.gd")
 
 const ERA1_BLOCS: Array[String] = ["allies", "axis", "comintern"]
 const ERA23_BLOCS: Array[String] = ["pole_alpha", "pole_beta"]
@@ -332,8 +334,12 @@ static func process_turn(
 	catalog: RefCounted,
 	rng: RefCounted
 ) -> Dictionary:
-	# 1. Era-calibrated Global Tension & Arms Race evolution
+	# 1. Phase-calibrated Global Tension & Arms Race evolution (Peace phases cool down; Endgame Infinite oscillates dynamically)
 	var era_drift: float = 2.4 if state.era == 1 else (1.3 if state.era == 2 else 2.1)
+	if state.is_peace_phase:
+		era_drift = -0.6 if state.global_tension > 36.0 else 0.35
+	elif state.is_endgame_infinite:
+		era_drift = 1.4 + sin(float(state.turn) * 0.45) * 1.1
 	var defense_share: int = int(state.budget.get("defense", 25))
 	var science_share: int = int(state.budget.get("science", 25))
 	var rearm_signal: float = 1.6 if defense_share >= 35 else 0.0
@@ -342,38 +348,42 @@ static func process_turn(
 	state.pending_diplomatic_cooling = 0.0
 
 	if state.era == 2:
-		# Cold War AI focuses heavily on Arms Race, Espionage, and R&D
-		var race_gain: float = 2.2 + (1.4 if science_share >= 25 else 0.4) + float(state.production_queue.size()) * 0.8
+		var race_gain: float = (1.1 if state.is_peace_phase else 2.2) + (1.4 if science_share >= 25 else 0.4) + float(state.production_queue.size()) * 0.8
 		state.arms_race_index = clampf(roundf((state.arms_race_index + race_gain) * 10.0) / 10.0, 0.0, 100.0)
 	elif state.era == 3:
-		# Tech War exerts cyber pressure when global tension is high
 		if state.global_tension >= 65.0:
 			state.cyber_defense_level = clampf(state.cyber_defense_level - 1.2, 0.0, 100.0)
 
 	var tension_delta: float = era_drift + rearm_signal + prod_signal - cooling
 	state.global_tension = clampf(roundf((state.global_tension + tension_delta) * 10.0) / 10.0, 0.0, 100.0)
 
-	# 2. Update AI nations' military power, tech power & relations
+	# 2. Update AI nations' military power, tech power, Era weapon tier & relations
 	var most_hostile_id: String = ""
 	var lowest_relation: float = 999.0
 
-	var ai_growth_mult: float = float(DifficultyConfigScript.get_params(state.difficulty_mode).get("ai_growth_mult", 1.0))
+	var diff_params: Dictionary = DifficultyConfigScript.get_effective_params(state.difficulty_mode, int(state.mastery_level))
+	var ai_growth_mult: float = float(diff_params.get("ai_growth_mult", 1.0))
+	var counterattack_enabled: bool = bool(diff_params.get("counterattack_enabled", true))
+	var sabotage_enabled: bool = bool(diff_params.get("sabotage_enabled", false)) or int(state.mastery_level) >= 9
 
 	for cid: String in state.ai_nations.keys():
 		var ai: Dictionary = state.ai_nations[cid] as Dictionary
 		var ai_bloc: String = str(ai.get("bloc", "non_aligned"))
 		var current_power: float = float(ai.get("military_power", 80.0))
 		var current_tech: float = float(ai.get("tech_power", 45.0))
+		ai["weapon_tier"] = maxi(int(ai.get("weapon_tier", 1)), state.era)
 
-		var mil_growth: float = ((1.5 + (state.global_tension / 55.0) + rng.next_float() * 1.2) if state.era != 2 else (0.9 + rng.next_float() * 0.8)) * ai_growth_mult
-		var tech_growth: float = ((0.6 if state.era == 1 else (2.4 if state.era == 2 else 1.8)) + rng.next_float() * 0.5) * ai_growth_mult
+		var base_mil_step: float = (0.75 + rng.next_float() * 0.55) if state.is_peace_phase else ((1.5 + (state.global_tension / 55.0) + rng.next_float() * 1.2) if state.era != 2 else (0.95 + rng.next_float() * 0.85))
+		var base_tech_step: float = ((1.9 if state.is_peace_phase else 0.7) if state.era == 1 else (2.4 if state.era == 2 else 2.0)) + rng.next_float() * 0.5
+		var mil_growth: float = base_mil_step * ai_growth_mult
+		var tech_growth: float = base_tech_step * ai_growth_mult
 		ai["military_power"] = roundf((current_power + mil_growth) * 10.0) / 10.0
 		ai["tech_power"] = clampf(roundf((current_tech + tech_growth) * 10.0) / 10.0, 0.0, 100.0)
 
 		var rel: float = float(ai.get("relation_with_player", 0.0))
-		if state.global_tension >= 58.0 and _are_rival_blocs(state.player_bloc, ai_bloc):
+		if not state.is_peace_phase and state.global_tension >= 58.0 and _are_rival_blocs(state.player_bloc, ai_bloc):
 			rel -= (2.5 if state.era == 2 else 4.5)
-		elif state.global_tension >= 68.0 and state.player_bloc == "non_aligned" and ai_bloc != "non_aligned":
+		elif not state.is_peace_phase and state.global_tension >= 68.0 and state.player_bloc == "non_aligned" and ai_bloc != "non_aligned":
 			var sup_target: String = str(state.bloc_alignment_support.get("target_bloc", ""))
 			if not sup_target.is_empty() and sup_target != ai_bloc:
 				rel -= 3.5
@@ -385,20 +395,35 @@ static func process_turn(
 		ai["stance"] = GameStateScript.relation_to_stance(rel)
 		state.ai_nations[cid] = ai
 
-		if rel < lowest_relation and ai_bloc != "non_aligned":
+		if rel < lowest_relation and (ai_bloc != "non_aligned" or rel <= -55.0):
 			lowest_relation = rel
 			most_hostile_id = cid
 
-	# 3. Direct war threshold is strongly deterred in Era 2 (Cold War) and escalated in Era 1 & Era 3
+	# 2B. Anti-Snowball Brake #4: Anti-Hegemonic Coalition (embargo + defensive pact against runaway player)
+	var coalition_events: Array[String] = evaluate_anti_hegemony_coalition(state, catalog)
+
+	# 2C. Anti-Snowball Brake #5 (Hard Mode): Hostile AI Sabotage with 1-turn advance intelligence warning
+	var sabotage_events: Array[String] = _process_ai_sabotage_step(state, catalog, most_hostile_id, lowest_relation, sabotage_enabled, rng)
+
+	# 3. Direct war threshold is strongly deterred in Peace Phases & Era 2, escalated in War Phases + opportunistic counter-front
 	var opened_fronts: Array = []
 	var active_count: int = state.get_active_fronts_count()
-	var front_tension_threshold: float = 68.0 if state.era == 1 else (86.0 if state.era == 2 else 70.0)
-	var forced_tension_threshold: float = 80.0 if state.era == 1 else (94.0 if state.era == 2 else 82.0)
+	var front_tension_threshold: float = 93.0 if state.is_peace_phase else (68.0 if state.era == 1 else (86.0 if state.era == 2 else 70.0))
+	var forced_tension_threshold: float = 97.0 if state.is_peace_phase else (80.0 if state.era == 1 else (94.0 if state.era == 2 else 82.0))
 
-	if active_count < 2 and state.global_tension >= front_tension_threshold and not most_hostile_id.is_empty():
+	var unguarded_border_opportunity: bool = (
+		counterattack_enabled
+		and not state.is_peace_phase
+		and active_count == 1
+		and state.get_free_divisions() == 0
+		and state.global_tension >= 64.0
+		and lowest_relation <= -58.0
+	)
+
+	if active_count < 2 and not most_hostile_id.is_empty() and (state.global_tension >= front_tension_threshold or unguarded_border_opportunity):
 		var hostile_ai: Dictionary = state.ai_nations[most_hostile_id] as Dictionary
 		var hostile_rel: float = float(hostile_ai.get("relation_with_player", 0.0))
-		var should_open: bool = (hostile_rel <= -45.0) or (state.global_tension >= forced_tension_threshold and active_count == 0)
+		var should_open: bool = (hostile_rel <= -45.0) or unguarded_border_opportunity or (state.global_tension >= forced_tension_threshold and active_count == 0)
 		if should_open:
 			var already_fighting: bool = false
 			for f_var: Variant in state.fronts:
@@ -410,18 +435,124 @@ static func process_turn(
 				var created_front: Dictionary = open_front(state, catalog, most_hostile_id)
 				opened_fronts.append(created_front.duplicate(true))
 
-	# 4. Autonomous AI-vs-AI Wars (USA x Japan, Germany x UK/USSR, Pole Alpha x Pole Beta) so the world fights organically!
-	var war_rng: RefCounted = SeededRngScript.new(state.diplomacy_rng_state)
-	var ai_war_events: Array = process_ai_wars_step(state, catalog, war_rng, 1.0)
-	state.diplomacy_rng_state = war_rng.state
+	# 4. Autonomous AI-vs-AI Wars (muted during Peace Phases so post-war reconstruction feels authentic!)
+	var ai_war_events: Array = []
+	if not state.is_peace_phase:
+		var war_rng: RefCounted = SeededRngScript.new(state.diplomacy_rng_state)
+		ai_war_events = process_ai_wars_step(state, catalog, war_rng, 1.0)
+		state.diplomacy_rng_state = war_rng.state
 
 	return {
 		"tension_delta": roundf(tension_delta * 10.0) / 10.0,
 		"global_tension": state.global_tension,
 		"arms_race_index": state.arms_race_index,
 		"opened_fronts": opened_fronts,
-		"ai_war_events": ai_war_events
+		"ai_war_events": ai_war_events,
+		"coalition_events": coalition_events,
+		"sabotage_events": sabotage_events
 	}
+
+
+## Avalia e atualiza a Coalizão Anti-Hegemônica (ativa quando jogador conquista >= 3 países ou dispara >= 1.38x acima do #2).
+static func evaluate_anti_hegemony_coalition(state: RefCounted, catalog: RefCounted) -> Array[String]:
+	var events: Array[String] = []
+	if state == null:
+		return events
+
+	var coal: Dictionary = (state.anti_hegemony_coalition as Dictionary).duplicate(true)
+	var was_active: bool = bool(coal.get("active", false))
+	var conquered_cnt: int = state.conquered_tributes.size()
+
+	var eff_p: Dictionary = DifficultyConfigScript.get_effective_params(state.difficulty_mode, int(state.mastery_level))
+	var conquest_req: int = int(eff_p.get("coalition_conquest_req", 3))
+	var lead_ratio: float = float(eff_p.get("coalition_lead_ratio", 1.38))
+
+	var rank_info: Dictionary = EndingSystemScript.compute_superpower_ranking(state, catalog)
+	var standings: Array = rank_info.get("standings", []) as Array
+	var is_runaway_leader: bool = false
+	if state.total_turns_elapsed >= 12 and int(rank_info.get("player_rank", 9)) == 1 and standings.size() >= 2:
+		var p_sc: float = float((standings[0] as Dictionary).get("score", 0.0))
+		var second_sc: float = maxf(1.0, float((standings[1] as Dictionary).get("score", 1.0)))
+		if p_sc >= second_sc * lead_ratio and (state.player_invasions_launched >= 1 or state.global_tension >= 65.0):
+			is_runaway_leader = true
+
+	var should_trigger: bool = (conquered_cnt >= conquest_req) or is_runaway_leader
+	if should_trigger and not was_active:
+		var members: Array = []
+		for cid: String in state.ai_nations.keys():
+			if state.conquered_tributes.has(cid):
+				continue
+			var ai: Dictionary = (state.ai_nations[cid] as Dictionary).duplicate(true)
+			var rel: float = float(ai.get("relation_with_player", 0.0))
+			var same_formal_bloc: bool = (state.player_bloc != "non_aligned" and str(ai.get("bloc", "")) == state.player_bloc)
+			if not same_formal_bloc and rel < 25.0:
+				members.append(cid)
+				var new_rel: float = clampf(roundf((rel - 18.0) * 10.0) / 10.0, -100.0, 100.0)
+				ai["relation_with_player"] = new_rel
+				ai["stance"] = GameStateScript.relation_to_stance(new_rel)
+				state.ai_nations[cid] = ai
+		if not members.is_empty():
+			coal["active"] = true
+			coal["members"] = members
+			coal["calm_turns"] = 0
+			state.anti_hegemony_coalition = coal
+			events.append("COALIZÃO ANTI-HEGEMÔNICA FORMADA: %d nações firmaram embargo coordenado e pacto de defesa mútua para conter sua hegemonia!" % members.size())
+	elif was_active:
+		# Dissolve fairly if tension cools (< 48), no active offensive invasions, and conquered < 3 for 6 turns
+		var peaceful_now: bool = (state.get_active_fronts_count() == 0 and state.global_tension < 48.0 and conquered_cnt < 3)
+		var calm: int = int(coal.get("calm_turns", 0))
+		calm = (calm + 1) if peaceful_now else 0
+		coal["calm_turns"] = calm
+		if calm >= 6:
+			coal["active"] = false
+			coal["members"] = []
+			coal["calm_turns"] = 0
+			events.append("DISTENSÃO GLOBAL: após 6 trimestres pacíficos, a Coalizão Anti-Hegemônica suspendeu o embargo conjunto.")
+		state.anti_hegemony_coalition = coal
+	return events
+
+
+static func _process_ai_sabotage_step(
+	state: RefCounted,
+	catalog: RefCounted,
+	hostile_id: String,
+	lowest_rel: float,
+	sabotage_enabled: bool,
+	rng: RefCounted
+) -> Array[String]:
+	var out: Array[String] = []
+	if not sabotage_enabled:
+		state.pending_ai_sabotage_warning = null
+		return out
+
+	var eff_sab: Dictionary = DifficultyConfigScript.get_effective_params(state.difficulty_mode, int(state.mastery_level))
+	var cyber_req: float = float(eff_sab.get("sabotage_cyber_req", 65.0))
+
+	# Resolve previously warned sabotage (fair 1-turn advance notice!)
+	if typeof(state.pending_ai_sabotage_warning) == TYPE_DICTIONARY:
+		var warn_d: Dictionary = state.pending_ai_sabotage_warning as Dictionary
+		state.pending_ai_sabotage_warning = null
+		var att_name: String = str(warn_d.get("attacker_name", "Potência Rival"))
+		var mp_b: Dictionary = MegaprojectSystemScript.compute_permanent_bonuses(state, catalog)
+		if state.cyber_defense_level >= cyber_req or bool(mp_b.get("blocks_ai_sabotage", false)):
+			state.nation["approval"] = clampf(float(state.nation.get("approval", 50.0)) + 2.0, 0.0, 100.0)
+			out.append("CONTRA-INTELIGÊNCIA: sabotagem de %s neutralizada pelo escudo cibernético (+2%% Aprovação)!" % att_name)
+		else:
+			state.nation["industry"] = clampf(float(state.nation.get("industry", 40.0)) - 3.5, 0.0, 100.0)
+			state.nation["treasury"] = roundf((float(state.nation.get("treasury", 0.0)) - 14.0) * 10.0) / 10.0
+			out.append("SABOTAGEM EXECUTADA por %s: -3,5 Indústria e -$ 14M em danos de infraestrutura!" % att_name)
+		return out
+
+	# Roll new 1-turn advance warning when a rival is deeply hostile
+	if not hostile_id.is_empty() and lowest_rel <= -50.0 and state.turn >= 3 and rng.chance(0.28):
+		var c_def: Dictionary = catalog.get_country(hostile_id) if catalog != null else {}
+		var h_name: String = str(c_def.get("name", hostile_id.to_upper()))
+		state.pending_ai_sabotage_warning = {
+			"attacker_id": hostile_id,
+			"attacker_name": h_name
+		}
+		out.append("ALERTA DE INTELIGÊNCIA (1T): agentes de %s preparam sabotagem industrial! Eleve Ciberdefesa (>= %.0f) ou melhore relações." % [h_name, cyber_req])
+	return out
 
 
 static func get_active_ai_wars(state: RefCounted) -> Array:

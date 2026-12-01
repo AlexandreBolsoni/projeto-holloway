@@ -70,3 +70,10 @@ static func run(t: RefCounted) -> void:
 		t.assert_true(choices.size() >= 2, "Crise '%s' deve oferecer >= 2 escolhas" % str(cr.get("id", "")))
 		if str(cr.get("severity", "")) == "severe":
 			t.assert_eq(int(cr.get("warning_lead_turns", 0)), 2, "Crise severa '%s' deve emitir alerta com 2 turnos de antecedência" % str(cr.get("id", "")))
+
+	# 12 national megaprojects across the 6 phases (8-14 turns)
+	t.assert_eq(catalog.megaprojects.size(), 12, "Catálogo deve conter exatamente 12 Megaprojetos Nacionais")
+	for mp_var: Variant in catalog.megaprojects:
+		var mp: Dictionary = mp_var as Dictionary
+		var dur: int = int(mp.get("duration_turns", 0))
+		t.assert_true(dur >= 8 and dur <= 14, "Megaprojeto '%s' deve durar entre 8 e 14 turnos" % str(mp.get("id", "")))

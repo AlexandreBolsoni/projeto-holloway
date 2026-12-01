@@ -14,6 +14,10 @@ const TestOnboardingAndSettingsScript = preload("res://tests/test_onboarding_and
 const TestNarrativeExpansionScript = preload("res://tests/test_narrative_expansion.gd")
 const TestOptimizationSecurityAndUXScript = preload("res://tests/test_optimization_security_and_ux.gd")
 const TestV07FeaturesScript = preload("res://tests/test_v07_features.gd")
+const TestPacingAndDifficultyScript = preload("res://tests/test_pacing_and_difficulty.gd")
+const TestStoryletsAndAltHistoryScript = preload("res://tests/test_storylets_and_alt_history.gd")
+const TestNeutralityAndMarketScript = preload("res://tests/test_neutrality_and_market.gd")
+const TestRetentionAndEndingsScript = preload("res://tests/test_retention_and_endings.gd")
 const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 
@@ -89,6 +93,46 @@ func _run_all() -> void:
 	var v07_status: String = "PASS" if t_v07.failed == 0 else "FAIL"
 	print("[%s] 13. v0.7: Cores Unificadas, Formação de Gabinete, Oficina 144 Peças & Automação (%d ok, %d falhas)" % [v07_status, t_v07.passed, t_v07.failed])
 	for err: String in t_v07.failures:
+		print("  -> " + err)
+
+	# 14. v0.8 Pacing, 6 Phases + Infinite 2035+, 12 Megaprojects, Periodic Elections & Anti-Snowball Difficulty
+	var t_v08: RefCounted = TestAssertScript.new()
+	await TestPacingAndDifficultyScript.run(t_v08, self)
+	total_passed += t_v08.passed
+	total_failed += t_v08.failed
+	var v08_status: String = "PASS" if t_v08.failed == 0 else "FAIL"
+	print("[%s] 14. v0.8: 6 Fases + Infinito 2035+, 12 Megaprojetos, Eleições & 5 Freios Anti-Snowball (%d ok, %d falhas)" % [v08_status, t_v08.passed, t_v08.failed])
+	for err: String in t_v08.failures:
+		print("  -> " + err)
+
+	# 15. v0.9 Storylets, Intergenerational Scars, Dramatic Director & 1938 Newspaper
+	var t_v09a: RefCounted = TestAssertScript.new()
+	TestStoryletsAndAltHistoryScript.run(t_v09a)
+	total_passed += t_v09a.passed
+	total_failed += t_v09a.failed
+	var v09a_status: String = "PASS" if t_v09a.failed == 0 else "FAIL"
+	print("[%s] 15. v0.9: Storylets, 12 Cicatrizes Intergeracionais, Diretor Dramático & Jornal 1938 (%d ok, %d falhas)" % [v09a_status, t_v09a.passed, t_v09a.failed])
+	for err: String in t_v09a.failures:
+		print("  -> " + err)
+
+	# 16. v0.9 Living Diplomacy: 6 Animated Flashpoints, AI Inbound Flights, Friendly Fire & Market Embargo
+	var t_v09b: RefCounted = TestAssertScript.new()
+	TestNeutralityAndMarketScript.run(t_v09b)
+	total_passed += t_v09b.passed
+	total_failed += t_v09b.failed
+	var v09b_status: String = "PASS" if t_v09b.failed == 0 else "FAIL"
+	print("[%s] 16. v0.9: Diplomacia Viva, 6 Flashpoints 3D, Voos Inbound IA, Fogo Amigo & Embargo (%d ok, %d falhas)" % [v09b_status, t_v09b.passed, t_v09b.failed])
+	for err: String in t_v09b.failures:
+		print("  -> " + err)
+
+	# 17. v1.0.0 Offline Retention Ecosystem: Recap, 9 Endings/Counterfactual, Productive Defeat, Hidden Mastery 1-10 & Weekly Challenge
+	var t_v10: RefCounted = TestAssertScript.new()
+	await TestRetentionAndEndingsScript.run(t_v10, self)
+	total_passed += t_v10.passed
+	total_failed += t_v10.failed
+	var v10_status: String = "PASS" if t_v10.failed == 0 else "FAIL"
+	print("[%s] 17. v1.0.0: Retenção Offline, Recap, 9 Finais/E Se?, Derrota Produtiva, Maestria 1-10 & Desafio Semanal (%d ok, %d falhas)" % [v10_status, t_v10.passed, t_v10.failed])
+	for err: String in t_v10.failures:
 		print("  -> " + err)
 
 	print("--------------------------------------------------")

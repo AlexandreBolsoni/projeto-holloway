@@ -7,6 +7,9 @@ signal budget_updated(defense: int, industry: int, health: int, science: int, sp
 signal market_purchase_requested(seller_id: String, resource_key: String)
 signal oil_industry_upgrade_requested()
 signal occupation_doctrine_changed(country_id: String, doctrine: String)
+signal megaproject_start_requested(mp_id: String)
+signal megaproject_pause_toggled()
+signal export_empire_requested()
 signal help_requested(title: String, items: Array)
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
@@ -16,6 +19,7 @@ const CatalogLoaderScript = preload("res://core/catalog_loader.gd")
 const CabinetSystemScript = preload("res://core/cabinet_system.gd")
 const EconomySystemScript = preload("res://core/economy_system.gd")
 const MarketSystemScript = preload("res://core/market_system.gd")
+const MegaprojectSystemScript = preload("res://core/megaproject_system.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
 const TacticalDividerScript = preload("res://scenes/ui/components/tactical_divider.gd")
@@ -303,6 +307,29 @@ func _rebuild_ui() -> void:
 		eq_lbl.add_theme_font_override("font", mono_f)
 	fv.add_child(eq_lbl)
 
+	var overext_v: float = float(forecast.get("overextension_cost", 0.0))
+	var mp_upk_v: float = float(forecast.get("megaproject_upkeep", 0.0))
+	var wf_turns: int = int(_state_ref.war_exhaustion_turns)
+	var coal_active: bool = bool((_state_ref.anti_hegemony_coalition as Dictionary).get("active", false))
+	var sub_notes: Array[String] = []
+	if mp_upk_v > 0.0:
+		sub_notes.append("Megaprojeto: -%s/T" % CurrencyFormatterScript.fmt(mp_upk_v, false))
+	if overext_v > 0.0:
+		sub_notes.append("Custo de Império (%d anex.): -%s/T" % [_state_ref.conquered_tributes.size(), CurrencyFormatterScript.fmt(overext_v, false)])
+	if wf_turns > 0:
+		sub_notes.append("Guerra contínua: %dT%s" % [wf_turns, " (Fadiga ativa!)" if wf_turns > 8 else (" (Alerta em 8T)" if wf_turns >= 6 else "")])
+	if coal_active:
+		sub_notes.append("COALIZÃO ANTI-HEGEMÔNICA ATIVA (Embargo + Defesa Rival +25%)")
+	if not sub_notes.is_empty():
+		var brake_lbl: Label = Label.new()
+		brake_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		brake_lbl.text = " · ".join(PackedStringArray(sub_notes))
+		brake_lbl.add_theme_font_size_override("font_size", 24)
+		brake_lbl.add_theme_color_override("font_color", dng_col if (coal_active or wf_turns > 8) else warn_col)
+		if mono_f != null:
+			brake_lbl.add_theme_font_override("font", mono_f)
+		fv.add_child(brake_lbl)
+
 	# 3. Strategic Pillars Card + Symmetrical 4-Column Stockpile Row
 	var pillars_card: PanelContainer = PanelContainer.new()
 	pillars_card.name = "PillarsForecastCard"
@@ -336,6 +363,9 @@ func _rebuild_ui() -> void:
 	stock_row.add_child(_build_clean_stock_col(ICON_FOOD, float(stock.get("food", 0.0)), float(forecast.get("food_delta", 0.0)), "ALI", ok_col, ok_col, dng_col, mono_f))
 	stock_row.add_child(_build_clean_stock_col(ICON_SCIENCE, float(n.get("research_points", 0.0)), float(forecast.get("research_points_gain", 0.0)), "P&D", sec_accent, ok_col, dng_col, mono_f))
 
+	# 3Z. National Megaprojects Card (8–14 Turns · Medium-Term Strategic Goals + Empire Export)
+	_build_megaprojects_card(cat, era, pal, disp_f, mono_f)
+
 	# 3A. National Oil & Synthetic Fuel Industry Self-Sufficiency Card!
 	_build_oil_industry_card(era, pal, disp_f, mono_f, float(stock.get("oil", 0.0)), float(forecast.get("oil_delta", 0.0)))
 
@@ -345,6 +375,38 @@ func _rebuild_ui() -> void:
 	# 3C. Occupied Territories & Occupation Doctrine Switch (when conquered territories exist)
 	if not _state_ref.conquered_tributes.is_empty():
 		_build_occupied_territories_card(cat, era, pal, disp_f, mono_f)
+
+	# 3D. Historical Memory & Intergenerational Scars Archive
+	if not _state_ref.memory_tags.is_empty():
+		var mem_card: PanelContainer = PanelContainer.new()
+		mem_card.name = "HistoricalMemoryCard"
+		mem_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 24, era_accent, 18))
+		_content.add_child(mem_card)
+
+		var mv: VBoxContainer = VBoxContainer.new()
+		mv.add_theme_constant_override("separation", 10)
+		mem_card.add_child(mv)
+		mv.add_child(TacticalDividerScript.new().setup("ARQUIVO DE MEMÓRIA HISTÓRICA (%d)" % _state_ref.memory_tags.size(), era, era_accent))
+
+		for tag_v: Variant in _state_ref.memory_tags:
+			var t_key: String = str(tag_v)
+			var led: Dictionary = _state_ref.memory_ledger.get(t_key, {}) as Dictionary
+			var treaty_txt: String = str(led.get("treaty_name", t_key))
+			var date_txt: String = str(led.get("recorded_date", ""))
+			var min_txt: String = str(led.get("minister_name", ""))
+			var line_txt: String = treaty_txt
+			if not date_txt.is_empty():
+				line_txt += " · %s" % date_txt
+			if not min_txt.is_empty():
+				line_txt += " (%s)" % min_txt
+			mv.add_child(IconRegistryScript.make_icon_label_row(
+				"scroll",
+				line_txt,
+				era_accent,
+				pal["text_primary"] as Color,
+				24,
+				22
+			))
 
 	# Campaign Promises Card
 	if not _state_ref.campaign_promises.is_empty():
@@ -522,7 +584,188 @@ func _rebuild_ui() -> void:
 		UIFxScript.bind_button(rb, _audio_mgr, "click")
 		rate_row.add_child(rb)
 
+	UIFxScript.enable_touch_scroll_passthrough(_root_margin)
 	_update_fill_height()
+
+
+func _build_megaprojects_card(cat: RefCounted, era: int, pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
+	var era_accent: Color = pal["accent"] as Color
+	var sec_accent: Color = pal["accent_secondary"] as Color
+	var ok_col: Color = pal["ok"] as Color
+	var warn_col: Color = pal["warn"] as Color
+	var dng_col: Color = pal["danger"] as Color
+
+	var mp_card: PanelContainer = PanelContainer.new()
+	mp_card.name = "MegaprojectsCard"
+	mp_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 24, sec_accent, 18))
+	_content.add_child(mp_card)
+
+	var mv: VBoxContainer = VBoxContainer.new()
+	mv.add_theme_constant_override("separation", 12)
+	mp_card.add_child(mv)
+
+	mv.add_child(TacticalDividerScript.new().setup("MEGAPROJETOS NACIONAIS (8–14 TURNOS)", era, sec_accent))
+
+	if typeof(_state_ref.active_megaproject) == TYPE_DICTIONARY:
+		var act: Dictionary = _state_ref.active_megaproject as Dictionary
+		var inv_t: int = int(act.get("turns_invested", 0))
+		var tot_t: int = maxi(1, int(act.get("duration_turns", 10)))
+		var pct_f: float = clampf((float(inv_t) / float(tot_t)) * 100.0, 0.0, 100.0)
+		var is_paused: bool = bool(act.get("paused", false))
+		var is_stalled: bool = bool(act.get("stalled_last_turn", false))
+
+		var act_box: PanelContainer = PanelContainer.new()
+		act_box.name = "ActiveMegaprojectPanel"
+		var b_tint: Color = dng_col if is_stalled else (warn_col if is_paused else ok_col)
+		act_box.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, true, 18, b_tint, 14))
+		mv.add_child(act_box)
+
+		var av: VBoxContainer = VBoxContainer.new()
+		av.add_theme_constant_override("separation", 8)
+		act_box.add_child(av)
+
+		var a_top: HBoxContainer = HBoxContainer.new()
+		av.add_child(a_top)
+
+		var a_name: Label = Label.new()
+		a_name.text = "EM OBRA: %s" % str(act.get("name", "Megaprojeto")).to_upper()
+		a_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		a_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		a_name.add_theme_font_size_override("font_size", 28)
+		a_name.add_theme_color_override("font_color", pal["text_primary"] as Color)
+		if disp_f != null:
+			a_name.add_theme_font_override("font", disp_f)
+		a_top.add_child(a_name)
+
+		var a_prog_lbl: Label = Label.new()
+		a_prog_lbl.text = "%d/%dT (%.0f%%)" % [inv_t, tot_t, pct_f]
+		a_prog_lbl.add_theme_font_size_override("font_size", 28)
+		a_prog_lbl.add_theme_color_override("font_color", b_tint)
+		if mono_f != null:
+			a_prog_lbl.add_theme_font_override("font", mono_f)
+		a_top.add_child(a_prog_lbl)
+
+		var mp_bar: Control = GradientProgressBarScript.new().setup(float(inv_t), float(tot_t), "amber" if (is_paused or is_stalled) else "cyan", -1.0, 20.0)
+		av.add_child(mp_bar)
+
+		var cost_line: Label = Label.new()
+		var st_note: String = " · PAUSADO" if is_paused else (" · ATRASADO (FALTA CAIXA/MINÉRIO)" if is_stalled else "")
+		cost_line.text = "Investimento trimestral: -%s/T · -%.0f MIN/T%s" % [
+			CurrencyFormatterScript.fmt(float(act.get("cost_per_turn_treasury", 10.0)), false),
+			float(act.get("cost_per_turn_ore", 2.0)),
+			st_note
+		]
+		cost_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cost_line.add_theme_font_size_override("font_size", 24)
+		cost_line.add_theme_color_override("font_color", dng_col if is_stalled else (pal["text_secondary"] as Color))
+		if mono_f != null:
+			cost_line.add_theme_font_override("font", mono_f)
+		av.add_child(cost_line)
+
+		var pause_btn: Button = Button.new()
+		pause_btn.name = "TogglePauseMegaprojectBtn"
+		pause_btn.text = "RETOMAR OBRA NACIONAL" if is_paused else "PAUSAR OBRA (PRESERVA PROGRESSO)"
+		pause_btn.custom_minimum_size = Vector2(0, 96)
+		pause_btn.add_theme_font_size_override("font_size", 25)
+		if disp_f != null:
+			pause_btn.add_theme_font_override("font", disp_f)
+		UIFxScript.style_secondary(pause_btn, era, ok_col if is_paused else warn_col, pal["text_primary"] as Color, 16, 10, 14)
+		IconRegistryScript.apply_button_icon(pause_btn, "play" if is_paused else "pause", ok_col if is_paused else warn_col)
+		pause_btn.pressed.connect(func() -> void: megaproject_pause_toggled.emit())
+		UIFxScript.bind_button(pause_btn, _audio_mgr, "click")
+		av.add_child(pause_btn)
+
+	var projects: Array = MegaprojectSystemScript.get_available_projects(_state_ref, cat)
+	for mp_var: Variant in projects:
+		var mp: Dictionary = mp_var as Dictionary
+		var mid: String = str(mp.get("id", ""))
+		if bool(mp.get("is_active", false)):
+			continue
+		var comp_cnt: int = int(mp.get("completed_count", 0))
+		var can_start: bool = bool(mp.get("available_to_start", false))
+		var saved_p: int = int(mp.get("saved_progress", 0))
+		var dur_t: int = int(mp.get("duration_turns", 10))
+
+		if comp_cnt > 0 and not can_start:
+			mv.add_child(IconRegistryScript.make_icon_label_row(
+				"check",
+				"%s — CONCLUÍDO (%s)" % [str(mp.get("name", mid)), str(mp.get("effects_summary", ""))],
+				ok_col,
+				ok_col,
+				25,
+				22
+			))
+			continue
+
+		var item_hair: ColorRect = ColorRect.new()
+		item_hair.custom_minimum_size = Vector2(0, 1)
+		item_hair.color = Color(1.0, 1.0, 1.0, 0.08)
+		mv.add_child(item_hair)
+
+		var p_hdr: HBoxContainer = HBoxContainer.new()
+		mv.add_child(p_hdr)
+
+		var p_title: Label = Label.new()
+		var cnt_tag: String = (" (×%d)" % comp_cnt) if comp_cnt > 0 else ""
+		p_title.text = "%s%s" % [str(mp.get("name", mid)), cnt_tag]
+		p_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		p_title.add_theme_font_size_override("font_size", 28)
+		p_title.add_theme_color_override("font_color", pal["text_primary"] as Color)
+		if disp_f != null:
+			p_title.add_theme_font_override("font", disp_f)
+		p_hdr.add_child(p_title)
+
+		var p_dur: Label = Label.new()
+		p_dur.text = "%d/%dT" % [saved_p, dur_t] if saved_p > 0 else "%d TURNOS" % dur_t
+		p_dur.add_theme_font_size_override("font_size", 25)
+		p_dur.add_theme_color_override("font_color", sec_accent)
+		if mono_f != null:
+			p_dur.add_theme_font_override("font", mono_f)
+		p_hdr.add_child(p_dur)
+
+		var p_eff: Label = Label.new()
+		p_eff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		p_eff.text = "%s\nCusto por turno: -%s/T · -%.0f MIN/T" % [
+			str(mp.get("effects_summary", str(mp.get("description", "")))),
+			CurrencyFormatterScript.fmt(float(mp.get("cost_per_turn_treasury", 10.0)), false),
+			float(mp.get("cost_per_turn_ore", 2.0))
+		]
+		p_eff.add_theme_font_size_override("font_size", 25)
+		p_eff.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+		mv.add_child(p_eff)
+
+		var start_btn: Button = Button.new()
+		start_btn.name = "StartMegaproject_%s" % mid
+		var s_fee: float = float(mp.get("start_cost_treasury", 15.0))
+		if saved_p > 0:
+			start_btn.text = "RETOMAR OBRA (%d/%dT) · SEM CUSTO INICIAL" % [saved_p, dur_t]
+		else:
+			start_btn.text = "INICIAR OBRA · ENTRADA %s" % CurrencyFormatterScript.fmt(s_fee)
+		start_btn.custom_minimum_size = Vector2(0, 104)
+		start_btn.add_theme_font_size_override("font_size", 26)
+		if disp_f != null:
+			start_btn.add_theme_font_override("font", disp_f)
+		UIFxScript.style_primary(start_btn, era, sec_accent, true, 18, 12, 14)
+		IconRegistryScript.apply_button_icon(start_btn, "building", Color("#0D1014"))
+		var captured_mid: String = mid
+		start_btn.pressed.connect(func() -> void: megaproject_start_requested.emit(captured_mid))
+		UIFxScript.bind_button(start_btn, _audio_mgr, "turn_advance")
+		mv.add_child(start_btn)
+
+	if _state_ref.is_endgame_infinite or typeof(_state_ref.achieved_victory_record) == TYPE_DICTIONARY:
+		var exp_btn: Button = Button.new()
+		exp_btn.name = "CountryExportEmpireBtn"
+		exp_btn.text = "EXPORTAR RESUMO DO IMPÉRIO (JSON)"
+		exp_btn.custom_minimum_size = Vector2(0, 104)
+		exp_btn.add_theme_font_size_override("font_size", 25)
+		if disp_f != null:
+			exp_btn.add_theme_font_override("font", disp_f)
+		UIFxScript.style_secondary(exp_btn, era, era_accent, pal["text_primary"] as Color, 16, 12, 14)
+		IconRegistryScript.apply_button_icon(exp_btn, "document", era_accent)
+		exp_btn.pressed.connect(func() -> void: export_empire_requested.emit())
+		UIFxScript.bind_button(exp_btn, _audio_mgr, "click")
+		mv.add_child(exp_btn)
 
 
 func _build_oil_industry_card(era: int, pal: Dictionary, disp_f: Font, mono_f: Font, cur_oil: float, oil_delta: float) -> void:
@@ -927,8 +1170,8 @@ func _commit_budget() -> void:
 func _open_country_help() -> void:
 	help_requested.emit("COMO FUNCIONA A GESTÃO NACIONAL", [
 		{
-			"title": "Previsão ao Vivo, Mercado Global & Indústria Petrolífera",
+			"title": "Megaprojetos Nacionais, Petróleo & Freios Imperiais",
 			"color": HollowayThemeScript.STATUS_OK,
-			"body": "Expanda sua Indústria Petrolífera Nacional (até +10 Petróleo/T permanentes), importe lotes no Mercado Global e ajuste a doutrina de territórios ocupados."
+			"body": "Construa Megaprojetos Nacionais (8–14 turnos com pausa sem perda de progresso), expanda a Indústria Petrolífera Nacional (até +10 Petróleo/T permanentes) e monitore Custo de Império e Fadiga de Guerra."
 		}
 	])

@@ -6,11 +6,15 @@ const SeededRngScript = preload("res://core/seeded_rng.gd")
 const BlocAIScript = preload("res://core/bloc_ai.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
+const StoryletEngineScript = preload("res://core/storylet_engine.gd")
+const RandomEventSystemScript = preload("res://core/random_event_system.gd")
 
 const MISSION_TREASURY_COST: float = 12.0
 const SECRET_PACT_COST: float = 14.0
 const SECRET_PACT_TURN_FEE: float = 4.0
 const SECRET_PACT_SHIPMENT: float = 8.0
+const INBOUND_FLIGHT_DURATION: float = 2.4
+const DEFAULT_INBOUND_COOLDOWN_WEEKS: int = 14
 
 const PHASE_FLYING_OUTBOUND: String = "flying_outbound"
 const PHASE_MEETING_AT_TARGET: String = "meeting_at_target"
@@ -293,6 +297,10 @@ static func declare_war_on_country(
 		var m: Dictionary = state.active_diplomatic_mission as Dictionary
 		if str(m.get("target_country_id", "")) == target_country_id:
 			state.active_diplomatic_mission = null
+	if typeof(state.active_inbound_diplomatic_mission) == TYPE_DICTIONARY:
+		var im: Dictionary = state.active_inbound_diplomatic_mission as Dictionary
+		if str(im.get("sender_country_id", "")) == target_country_id:
+			state.active_inbound_diplomatic_mission = null
 	state.secret_pacts.erase(target_country_id)
 
 	var c_def: Dictionary = catalog.get_country(target_country_id)
@@ -462,6 +470,13 @@ static func propose_secret_pact(
 		"signed_on_turn": state.turn
 	}
 	state.secret_pacts[target_country_id] = pact
+	if state.era == 1:
+		StoryletEngineScript.record_memory_tag(state, catalog, {
+			"tag": "secret_pact_1940",
+			"ministry": "economy",
+			"treaty_name": "Acordo Comercial Secreto com %s" % c_name,
+			"partner_id": target_country_id
+		})
 
 	return {
 		"ok": true,
@@ -743,6 +758,256 @@ static func set_occupation_doctrine(
 		"doctrine": doctrine,
 		"message": "Ocupação em %s definida como %s." % [c_name, doc_title]
 	}
+
+
+## Inicia voo diplomático INBOUND autônomo de outra potência rumo à capital do jogador trazendo proposta bilateral.
+static func try_start_inbound_ai_mission(
+	state: RefCounted,
+	catalog: RefCounted,
+	forced_sender_id: String = "",
+	force_trigger: bool = false
+) -> Dictionary:
+	if state == null or catalog == null:
+		return {}
+
+	if not force_trigger:
+		if state.game_over or state.victory_completed or state.era_transition_ready:
+			return {}
+		if typeof(state.active_inbound_diplomatic_mission) == TYPE_DICTIONARY:
+			return {}
+		if typeof(state.pending_inbound_dilemma) == TYPE_DICTIONARY:
+			return {}
+		if state.inbound_mission_cooldown_weeks > 0:
+			return {}
+
+	var rng: RefCounted = SeededRngScript.new(state.diplomacy_rng_state)
+	var sender_id: String = ""
+	if not forced_sender_id.is_empty() and state.ai_nations.has(forced_sender_id) and not has_active_front_against(state, forced_sender_id):
+		sender_id = forced_sender_id
+	else:
+		var candidates: Array[String] = []
+		for cid: String in state.ai_nations.keys():
+			if has_active_front_against(state, cid):
+				continue
+			var ai_c: Dictionary = state.ai_nations[cid] as Dictionary
+			if float(ai_c.get("relation_with_player", 0.0)) <= -75.0:
+				continue
+			candidates.append(cid)
+		if candidates.is_empty():
+			return {}
+		sender_id = candidates[rng.next_range_int(0, candidates.size() - 1)]
+
+	var dilemma_candidates: Array = RandomEventSystemScript.get_eligible_events(state, catalog, "diplomatic_dilemma", true)
+	if dilemma_candidates.is_empty():
+		dilemma_candidates = RandomEventSystemScript.get_eligible_events(state, catalog, "diplomatic_dilemma", false)
+	var picked_dilemma_id: String = "dilem_strategic_trade"
+	if not dilemma_candidates.is_empty():
+		var d_pick: Dictionary = dilemma_candidates[rng.next_range_int(0, dilemma_candidates.size() - 1)] as Dictionary
+		picked_dilemma_id = str(d_pick.get("id", "dilem_strategic_trade"))
+
+	state.diplomacy_rng_state = rng.state
+
+	var s_def: Dictionary = catalog.get_country(sender_id)
+	var s_name: String = str(s_def.get("name", sender_id.to_upper()))
+	var s_ai: Dictionary = state.ai_nations.get(sender_id, {}) as Dictionary
+	var s_bloc: String = str(s_ai.get("bloc", "non_aligned"))
+
+	var mission: Dictionary = {
+		"sender_country_id": sender_id,
+		"sender_name": s_name,
+		"sender_bloc": s_bloc,
+		"dilemma_id": picked_dilemma_id,
+		"phase": "flying_inbound",
+		"progress": 0.0,
+		"duration": INBOUND_FLIGHT_DURATION
+	}
+	state.active_inbound_diplomatic_mission = mission
+	state.inbound_mission_cooldown_weeks = DEFAULT_INBOUND_COOLDOWN_WEEKS
+	return {
+		"ok": true,
+		"mission": mission.duplicate(true),
+		"message": "Aeronave diplomática de %s decolou rumo à nossa capital com proposta estratégica." % s_name
+	}
+
+
+static func advance_inbound_ai_mission(
+	state: RefCounted,
+	catalog: RefCounted,
+	delta_seconds: float
+) -> Dictionary:
+	if state == null or typeof(state.active_inbound_diplomatic_mission) != TYPE_DICTIONARY or delta_seconds <= 0.0:
+		return {"active": false, "completed": false}
+
+	var m: Dictionary = (state.active_inbound_diplomatic_mission as Dictionary).duplicate(true)
+	var dur: float = maxf(0.25, float(m.get("duration", INBOUND_FLIGHT_DURATION)))
+	var next_prog: float = float(m.get("progress", 0.0)) + (delta_seconds / dur)
+
+	if next_prog < 1.0:
+		m["progress"] = next_prog
+		state.active_inbound_diplomatic_mission = m
+		return {
+			"active": true,
+			"completed": false,
+			"progress": next_prog
+		}
+
+	var sid: String = str(m.get("sender_country_id", ""))
+	var s_name: String = str(m.get("sender_name", sid.to_upper()))
+	var s_bloc: String = str(m.get("sender_bloc", "non_aligned"))
+	var dil_id: String = str(m.get("dilemma_id", "dilem_strategic_trade"))
+	var raw_dil: Dictionary = catalog.get_random_event(dil_id) if catalog != null else {}
+	if raw_dil.is_empty() and catalog != null and not catalog.random_events.is_empty():
+		raw_dil = (catalog.random_events[0] as Dictionary).duplicate(true)
+
+	var dilemma: Dictionary = raw_dil.duplicate(true)
+	dilemma["id"] = str(dilemma.get("id", dil_id))
+	dilemma["sender_country_id"] = sid
+	dilemma["sender_name"] = s_name
+	dilemma["sender_bloc"] = s_bloc
+	dilemma["is_inbound_mission"] = true
+	var bloc_lbl: String = state.get_bloc_display_name(s_bloc, catalog) if catalog != null else s_bloc
+	dilemma["sender_badge"] = "MISSÃO DIPLOMÁTICA DE %s · %s" % [s_name.to_upper(), bloc_lbl.to_upper()]
+	dilemma["description"] = "Emissários especiais de %s (%s) desembarcaram na capital trazendo despacho oficial: %s" % [
+		s_name,
+		bloc_lbl,
+		str(dilemma.get("description", ""))
+	]
+
+	var ch_list: Array = []
+	var orig_choices: Array = dilemma.get("choices", []) as Array
+	for ci: int in range(orig_choices.size()):
+		var ch_d: Dictionary = (orig_choices[ci] as Dictionary).duplicate(true)
+		ch_d["tilts_favor_to_sender"] = (ci == 0)
+		ch_list.append(ch_d)
+	dilemma["choices"] = ch_list
+
+	state.active_inbound_diplomatic_mission = null
+	state.pending_inbound_dilemma = dilemma
+	return {
+		"active": false,
+		"completed": true,
+		"dilemma": dilemma.duplicate(true)
+	}
+
+
+static func resolve_inbound_dilemma(
+	state: RefCounted,
+	catalog: RefCounted,
+	dilemma_id: String,
+	choice_id: String
+) -> Dictionary:
+	if state == null or catalog == null:
+		return {"ok": false, "message": "Estado inválido."}
+
+	var dil: Dictionary = {}
+	if typeof(state.pending_inbound_dilemma) == TYPE_DICTIONARY:
+		var pend: Dictionary = state.pending_inbound_dilemma as Dictionary
+		if dilemma_id.is_empty() or str(pend.get("id", "")) == dilemma_id:
+			dil = pend.duplicate(true)
+	if dil.is_empty():
+		dil = catalog.get_random_event(dilemma_id)
+	if dil.is_empty():
+		return {"ok": false, "message": "Proposta diplomática estrangeira não encontrada."}
+
+	var chosen: Dictionary = {}
+	var chosen_idx: int = -1
+	var choices: Array = dil.get("choices", []) as Array
+	for i: int in range(choices.size()):
+		var ch: Dictionary = choices[i] as Dictionary
+		if str(ch.get("id", "")) == choice_id:
+			chosen = ch
+			chosen_idx = i
+			break
+	if chosen.is_empty():
+		return {"ok": false, "message": "Opção diplomática inválida."}
+
+	var sid: String = str(dil.get("sender_country_id", ""))
+	var s_name: String = str(dil.get("sender_name", sid.to_upper()))
+	var s_bloc: String = str(dil.get("sender_bloc", "non_aligned"))
+	var accepted: bool = bool(chosen.get("tilts_favor_to_sender", chosen_idx == 0))
+
+	# Resolve core dilemma effects cleanly without clobbering any unrelated pending_random_event
+	var saved_pre: Variant = state.pending_random_event
+	state.pending_random_event = dil
+	var base_res: Dictionary = RandomEventSystemScript.resolve_random_event(state, catalog, str(dil.get("id", dilemma_id)), choice_id)
+	state.pending_random_event = saved_pre
+	state.pending_inbound_dilemma = null
+
+	if not bool(base_res.get("ok", false)):
+		return base_res
+
+	var favor_info: Dictionary = apply_inbound_favor_shift(state, catalog, sid, s_bloc, accepted)
+	var extra_msg: String = str(favor_info.get("note", ""))
+	var full_msg: String = str(base_res.get("message", ""))
+	if not extra_msg.is_empty():
+		full_msg += " " + extra_msg
+
+	return {
+		"ok": true,
+		"dilemma_id": str(dil.get("id", dilemma_id)),
+		"choice_id": choice_id,
+		"sender_country_id": sid,
+		"sender_name": s_name,
+		"sender_bloc": s_bloc,
+		"favor_tilted": accepted,
+		"favor_info": favor_info,
+		"message": full_msg
+	}
+
+
+static func apply_inbound_favor_shift(
+	state: RefCounted,
+	catalog: RefCounted,
+	sender_id: String,
+	sender_bloc: String,
+	accepted: bool
+) -> Dictionary:
+	var note: String = ""
+	var sender_name: String = str(catalog.get_country(sender_id).get("name", sender_id.to_upper())) if (catalog != null and not sender_id.is_empty()) else sender_id.to_upper()
+	if accepted:
+		if not sender_id.is_empty() and state.ai_nations.has(sender_id):
+			var ai_s: Dictionary = (state.ai_nations[sender_id] as Dictionary).duplicate(true)
+			var nr_s: float = clampf(roundf((float(ai_s.get("relation_with_player", 0.0)) + 12.0) * 10.0) / 10.0, -100.0, 100.0)
+			ai_s["relation_with_player"] = nr_s
+			ai_s["stance"] = GameStateScript.relation_to_stance(nr_s)
+			state.ai_nations[sender_id] = ai_s
+
+		if sender_bloc != "non_aligned" and not sender_bloc.is_empty():
+			if state.player_bloc == "non_aligned":
+				var cur_sup: Dictionary = state.bloc_alignment_support.duplicate(true)
+				var prev_t: String = str(cur_sup.get("target_bloc", ""))
+				var prev_l: int = int(cur_sup.get("level", 0))
+				var new_l: int = clampi(prev_l + 1, 1, 2) if prev_t == sender_bloc else 1
+				state.bloc_alignment_support = {"target_bloc": sender_bloc, "level": new_l}
+			for cid: String in state.ai_nations.keys():
+				if cid == sender_id:
+					continue
+				var o_ai: Dictionary = (state.ai_nations[cid] as Dictionary).duplicate(true)
+				var ob: String = str(o_ai.get("bloc", "non_aligned"))
+				var shift: float = 0.0
+				if ob == sender_bloc:
+					shift = 4.0
+				elif ob != "non_aligned":
+					shift = -5.0
+				if absf(shift) > 0.01:
+					var nr_o: float = clampf(roundf((float(o_ai.get("relation_with_player", 0.0)) + shift) * 10.0) / 10.0, -100.0, 100.0)
+					o_ai["relation_with_player"] = nr_o
+					o_ai["stance"] = GameStateScript.relation_to_stance(nr_o)
+					state.ai_nations[cid] = o_ai
+			var b_lbl: String = state.get_bloc_display_name(sender_bloc, catalog) if catalog != null else sender_bloc
+			note = "Favorecimento diplomático inclinado para %s (+12 Relação com %s, -5 com rivais)." % [b_lbl, sender_name]
+		else:
+			note = "Laços bilaterais estreitados com %s (+12 Relação)." % sender_name
+	else:
+		if not sender_id.is_empty() and state.ai_nations.has(sender_id):
+			var ai_d: Dictionary = (state.ai_nations[sender_id] as Dictionary).duplicate(true)
+			var nr_d: float = clampf(roundf((float(ai_d.get("relation_with_player", 0.0)) - 4.0) * 10.0) / 10.0, -100.0, 100.0)
+			ai_d["relation_with_player"] = nr_d
+			ai_d["stance"] = GameStateScript.relation_to_stance(nr_d)
+			state.ai_nations[sender_id] = ai_d
+		note = "Proposta de %s recusada em defesa da autonomia nacional (-4 Relação)." % sender_name
+
+	return {"accepted": accepted, "note": note}
 
 
 static func _select_strongest_rival_guarantor(state: RefCounted, excluded_id: String) -> String:

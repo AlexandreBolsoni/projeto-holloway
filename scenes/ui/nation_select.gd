@@ -12,6 +12,7 @@ const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
+const LegacyProfileManagerScript = preload("res://core/legacy_profile_manager.gd")
 const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
 const TacticalDividerScript = preload("res://scenes/ui/components/tactical_divider.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
@@ -39,11 +40,21 @@ const FLAG_PATHS: Dictionary = {
 
 var selected_difficulty_mode: String = "medium"
 var selected_timeline_mode: String = "historical"
+var selected_mastery_level: int = 0
+var selected_legacy_dossier_id: String = ""
 
 var _safe_margin: MarginContainer
 var _setup_panel: PanelContainer
 var _diff_buttons: Dictionary = {}
 var _timeline_buttons: Dictionary = {}
+var _mastery_box: VBoxContainer
+var _mastery_lbl: Label
+var _mastery_minus_btn: Button
+var _mastery_plus_btn: Button
+var _highest_mastery_unlocked: int = 0
+var _dossier_box: HBoxContainer
+var _dossier_cycle_btn: Button
+var _unlocked_dossier_ids: Array[String] = []
 var _setup_summary_lbl: Label
 var _cards_box: VBoxContainer
 var _continue_btn: Button
@@ -120,13 +131,7 @@ func _ready() -> void:
 	_help_btn.custom_minimum_size = Vector2(100, 100)
 	_help_btn.add_theme_font_size_override("font_size", 34)
 	UIFxScript.style_tertiary(_help_btn, pal["accent"] as Color, 14, 12, 18)
-	var htex: Texture2D = _load_tex(ICON_HELP)
-	if htex != null:
-		_help_btn.text = ""
-		_help_btn.icon = htex
-		_help_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_help_btn.expand_icon = true
-		_help_btn.add_theme_color_override("icon_normal_color", pal["accent"] as Color)
+	IconRegistryScript.apply_button_icon(_help_btn, "help", pal["accent"] as Color, true, 36)
 	_help_btn.pressed.connect(_open_select_help)
 	UIFxScript.bind_button(_help_btn, null, "click", false)
 	hdr_row.add_child(_help_btn)
@@ -158,9 +163,9 @@ func _ready() -> void:
 	setup_vbox.add_child(diff_row)
 
 	for d_meta_var: Variant in [
-		{"id": "easy", "label": "FÁCIL"},
-		{"id": "medium", "label": "MÉDIO"},
-		{"id": "hard", "label": "DIFÍCIL"}
+		{"id": "easy", "label": "FÁCIL · RECRUTA"},
+		{"id": "medium", "label": "MÉDIO · ESTRATEGISTA"},
+		{"id": "hard", "label": "DIFÍCIL · ALTO COMANDO"}
 	]:
 		var dm: Dictionary = d_meta_var as Dictionary
 		var d_id: String = str(dm["id"])
@@ -169,7 +174,7 @@ func _ready() -> void:
 		d_btn.text = str(dm["label"])
 		d_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		d_btn.custom_minimum_size = Vector2(0, 92)
-		d_btn.add_theme_font_size_override("font_size", 25)
+		d_btn.add_theme_font_size_override("font_size", 23)
 		if disp_f != null:
 			d_btn.add_theme_font_override("font", disp_f)
 		d_btn.pressed.connect(func() -> void:
@@ -213,6 +218,68 @@ func _ready() -> void:
 	_setup_summary_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
 	setup_vbox.add_child(_setup_summary_lbl)
 
+	# Hidden Mastery Ladder ("Quarta Estrela Oculta" 1..10) — strictly hidden until first victory!
+	_mastery_box = VBoxContainer.new()
+	_mastery_box.name = "MasterySelectorBox"
+	_mastery_box.visible = false
+	_mastery_box.add_theme_constant_override("separation", 6)
+	setup_vbox.add_child(_mastery_box)
+
+	var m_row: HBoxContainer = HBoxContainer.new()
+	m_row.add_theme_constant_override("separation", 10)
+	_mastery_box.add_child(m_row)
+
+	var m_ic: TextureRect = IconRegistryScript.make_icon_rect("star", 26, pal["accent"] as Color)
+	m_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	m_row.add_child(m_ic)
+
+	_mastery_lbl = Label.new()
+	_mastery_lbl.name = "MasteryTierLabel"
+	_mastery_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mastery_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mastery_lbl.add_theme_font_size_override("font_size", 23)
+	_mastery_lbl.add_theme_color_override("font_color", pal["accent"] as Color)
+	if disp_f != null:
+		_mastery_lbl.add_theme_font_override("font", disp_f)
+	m_row.add_child(_mastery_lbl)
+
+	_mastery_minus_btn = Button.new()
+	_mastery_minus_btn.name = "MasteryMinusBtn"
+	_mastery_minus_btn.text = "-"
+	_mastery_minus_btn.custom_minimum_size = Vector2(74, 68)
+	_mastery_minus_btn.add_theme_font_size_override("font_size", 28)
+	_mastery_minus_btn.pressed.connect(func() -> void:
+		selected_mastery_level = clampi(selected_mastery_level - 1, 0, _highest_mastery_unlocked)
+		_refresh_setup_controls()
+	)
+	m_row.add_child(_mastery_minus_btn)
+
+	_mastery_plus_btn = Button.new()
+	_mastery_plus_btn.name = "MasteryPlusBtn"
+	_mastery_plus_btn.text = "+"
+	_mastery_plus_btn.custom_minimum_size = Vector2(74, 68)
+	_mastery_plus_btn.add_theme_font_size_override("font_size", 28)
+	_mastery_plus_btn.pressed.connect(func() -> void:
+		selected_mastery_level = clampi(selected_mastery_level + 1, 0, _highest_mastery_unlocked)
+		_refresh_setup_controls()
+	)
+	m_row.add_child(_mastery_plus_btn)
+
+	# Optional Declassified Legacy Directive selector (hidden until >= 1 dossier unlocked)
+	_dossier_box = HBoxContainer.new()
+	_dossier_box.name = "LegacyDossierBox"
+	_dossier_box.visible = false
+	_dossier_box.add_theme_constant_override("separation", 10)
+	setup_vbox.add_child(_dossier_box)
+
+	_dossier_cycle_btn = Button.new()
+	_dossier_cycle_btn.name = "LegacyDossierCycleBtn"
+	_dossier_cycle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dossier_cycle_btn.custom_minimum_size = Vector2(0, 74)
+	_dossier_cycle_btn.add_theme_font_size_override("font_size", 22)
+	_dossier_cycle_btn.pressed.connect(_cycle_legacy_dossier)
+	_dossier_box.add_child(_dossier_cycle_btn)
+
 	root_vbox.add_child(TacticalDividerScript.new().setup("POTÊNCIAS E DOSSIÊS ESTRATÉGICOS", 1))
 
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -237,6 +304,27 @@ func get_selected_difficulty() -> String:
 
 func get_selected_timeline() -> String:
 	return selected_timeline_mode
+
+
+func get_selected_mastery() -> int:
+	return clampi(selected_mastery_level, 0, _highest_mastery_unlocked)
+
+
+func get_selected_legacy_dossier() -> String:
+	return selected_legacy_dossier_id
+
+
+func _cycle_legacy_dossier() -> void:
+	if _unlocked_dossier_ids.is_empty():
+		selected_legacy_dossier_id = ""
+		return
+	var opts: Array[String] = [""]
+	for did: String in _unlocked_dossier_ids:
+		opts.append(did)
+	var idx: int = opts.find(selected_legacy_dossier_id)
+	var next_idx: int = (idx + 1) % opts.size()
+	selected_legacy_dossier_id = opts[next_idx]
+	_refresh_setup_controls()
 
 
 func _refresh_setup_controls() -> void:
@@ -271,6 +359,35 @@ func _refresh_setup_controls() -> void:
 		var t_desc: String = "Blocos originais de 1938 com desfecho aberto." if selected_timeline_mode == "historical" else "Sorteia 1–2 Viradas Mundiais críveis em 1938 com Telegrama de Imprensa."
 		_setup_summary_lbl.text = "%s · %s" % [d_desc, t_desc]
 
+	if _mastery_box != null:
+		_mastery_box.visible = (_highest_mastery_unlocked > 0)
+		if _highest_mastery_unlocked > 0:
+			selected_mastery_level = clampi(selected_mastery_level, 0, _highest_mastery_unlocked)
+			if selected_mastery_level == 0:
+				_mastery_lbl.text = "QUARTA ESTRELA · MAESTRIA DESATIVADA (0/%d)" % _highest_mastery_unlocked
+			else:
+				var ti: Dictionary = DifficultyConfigScript.get_mastery_tier_info(selected_mastery_level)
+				_mastery_lbl.text = "%s · %s" % [str(ti.get("label", "Maestria")), str(ti.get("summary", ""))]
+			_mastery_minus_btn.disabled = (selected_mastery_level <= 0)
+			_mastery_plus_btn.disabled = (selected_mastery_level >= _highest_mastery_unlocked)
+			UIFxScript.style_secondary(_mastery_minus_btn, 1, pal["accent"] as Color, pal["text_primary"] as Color, 8, 6, 10)
+			UIFxScript.style_secondary(_mastery_plus_btn, 1, pal["accent"] as Color, pal["text_primary"] as Color, 8, 6, 10)
+			UIFxScript.bind_button(_mastery_minus_btn, _audio_mgr, "click", false)
+			UIFxScript.bind_button(_mastery_plus_btn, _audio_mgr, "click", false)
+
+	if _dossier_box != null:
+		_dossier_box.visible = not _unlocked_dossier_ids.is_empty()
+		if not _unlocked_dossier_ids.is_empty():
+			if selected_legacy_dossier_id.is_empty() or not _unlocked_dossier_ids.has(selected_legacy_dossier_id):
+				selected_legacy_dossier_id = ""
+				_dossier_cycle_btn.text = "DIRETIVA DE LEGADO (T1): NENHUMA · TOQUE PARA ESCOLHER"
+			else:
+				var ddef: Dictionary = LegacyProfileManagerScript.get_dossier_by_id(selected_legacy_dossier_id)
+				_dossier_cycle_btn.text = "DIRETIVA T1: %s" % str(ddef.get("title", selected_legacy_dossier_id))
+			UIFxScript.style_secondary(_dossier_cycle_btn, 1, pal["accent_secondary"] as Color, pal["text_primary"] as Color, 12, 8, 12)
+			IconRegistryScript.apply_button_icon(_dossier_cycle_btn, "document", pal["accent_secondary"] as Color)
+			UIFxScript.bind_button(_dossier_cycle_btn, _audio_mgr, "click", false)
+
 
 func _apply_safe_area() -> void:
 	if _safe_margin == null:
@@ -282,10 +399,22 @@ func _apply_safe_area() -> void:
 	_safe_margin.add_theme_constant_override("margin_bottom", 18 + bot_in)
 
 
-func populate(catalog: RefCounted, has_existing_save: bool, audio_mgr: RefCounted = null) -> void:
+func populate(catalog: RefCounted, has_existing_save: bool, audio_mgr: RefCounted = null, legacy_profile: Dictionary = {}) -> void:
 	_catalog_ref = catalog
 	if audio_mgr != null:
 		_audio_mgr = audio_mgr
+	_highest_mastery_unlocked = clampi(int(legacy_profile.get("highest_mastery_unlocked", 0)), 0, DifficultyConfigScript.MAX_MASTERY_LEVEL)
+	selected_mastery_level = clampi(selected_mastery_level, 0, _highest_mastery_unlocked)
+	_unlocked_dossier_ids.clear()
+	var raw_dd: Variant = legacy_profile.get("declassified_dossiers", [])
+	if typeof(raw_dd) == TYPE_ARRAY:
+		for dk_v: Variant in (raw_dd as Array):
+			var dk: String = str(dk_v)
+			if not LegacyProfileManagerScript.get_dossier_by_id(dk).is_empty() and not _unlocked_dossier_ids.has(dk):
+				_unlocked_dossier_ids.append(dk)
+	_unlocked_dossier_ids.sort()
+	if not _unlocked_dossier_ids.has(selected_legacy_dossier_id):
+		selected_legacy_dossier_id = ""
 	_continue_btn.visible = has_existing_save
 	UIFxScript.bind_button(_continue_btn, _audio_mgr, "click", false)
 	UIFxScript.bind_button(_back_btn, _audio_mgr, "click", false)
@@ -337,6 +466,7 @@ func _build_country_dossier(country: Dictionary, disp_f: Font, mono_f: Font) -> 
 	var header_btn: Button = Button.new()
 	header_btn.name = "ExpandNation_%s" % cid
 	header_btn.custom_minimum_size = Vector2(0, 112)
+	header_btn.add_theme_font_size_override("font_size", 24)
 	UIFxScript.style_tertiary(header_btn, HollowayThemeScript.TEXT_PRIMARY, 0, 0, 14)
 	header_btn.pressed.connect(func() -> void:
 		if _expanded_country_id != cid:

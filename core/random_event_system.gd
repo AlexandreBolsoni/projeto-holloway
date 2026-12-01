@@ -7,6 +7,7 @@ const SeededRngScript = preload("res://core/seeded_rng.gd")
 const BlocAIScript = preload("res://core/bloc_ai.gd")
 const GameStateScript = preload("res://core/game_state.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
+const StoryletEngineScript = preload("res://core/storylet_engine.gd")
 
 const DEFAULT_COOLDOWN_WEEKS: int = 9
 const TRIGGER_PROBABILITY: float = 0.36
@@ -289,6 +290,12 @@ static func _apply_event_effects(
 			notes.append("Todas as peças da Era já abertas (+22 P&D extras).")
 
 	if int(effects.get("betray_bloc", 0)) > 0:
+		if state.era == 1 and pre_betrayal_bloc != "non_aligned":
+			StoryletEngineScript.record_memory_tag(state, catalog, {
+				"tag": "betrayed_ally_ww2",
+				"ministry": "defense",
+				"treaty_name": "Armistício Separado de %s" % state.get_date_label()
+			})
 		state.player_bloc = "non_aligned"
 		state.bloc_alignment_support = {"target_bloc": "", "level": 0}
 		var closed_fronts: int = 0

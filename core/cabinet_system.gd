@@ -1,6 +1,8 @@
 class_name CabinetSystem
 extends RefCounted
 
+const MegaprojectSystemScript = preload("res://core/megaproject_system.gd")
+
 const APPOINT_TREASURY_COST: float = 15.0
 const APPOINT_APPROVAL_PENALTY: float = 5.0
 const APPOINT_COOLDOWN_TURNS: int = 2
@@ -45,6 +47,9 @@ static func compute_multipliers(state: RefCounted, catalog: RefCounted) -> Dicti
 			multipliers["armored_doctrine_bonus"] = 0.12
 		elif doctrine == "modular_engineering":
 			multipliers["modular_complexity_reduction"] = 4
+
+	var mp_bonuses: Dictionary = MegaprojectSystemScript.compute_permanent_bonuses(state, catalog)
+	multipliers["modular_complexity_reduction"] = int(multipliers["modular_complexity_reduction"]) + int(mp_bonuses.get("complexity_reduction", 0))
 
 	if count > 0:
 		multipliers["avg_engagement"] = engagement_sum / float(count)

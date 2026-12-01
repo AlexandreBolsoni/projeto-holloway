@@ -653,6 +653,51 @@ func refresh_state(catalog: RefCounted, state: RefCounted) -> void:
 			"is_player_front": false
 		})
 
+	# 3. Active Neutrality Flashpoint High-Priority Map Badge
+	if typeof(state.active_flashpoint) == TYPE_DICTIONARY:
+		var fp: Dictionary = state.active_flashpoint as Dictionary
+		var inter_d: Dictionary = fp.get("intercept_px", {}) as Dictionary
+		var fp_px: Vector2 = Vector2(float(inter_d.get("x", player_px.x)), float(inter_d.get("y", player_px.y)))
+		var fp_prog: float = clampf(float(fp.get("anim_progress", fp.get("progress", 0.5))) * 200.0 - 100.0, -100.0, 100.0)
+		var fp_chip: PanelContainer = _build_conflict_pill(
+			"FlashpointBadge",
+			str(fp.get("icon", "warning")),
+			str(fp.get("map_tag", "INCIDENTE NO MAPA")),
+			fp_prog,
+			HollowayThemeScript.STATUS_DANGER,
+			clean_f
+		)
+		_front_badges_root.add_child(fp_chip)
+		_conflict_entries.append({
+			"node": fp_chip,
+			"world_pos": fp_px,
+			"is_player_front": true
+		})
+
+	# 4. Active AI-Initiated Inbound Diplomatic Flight Badge
+	if typeof(state.active_inbound_diplomatic_mission) == TYPE_DICTIONARY:
+		var inb: Dictionary = state.active_inbound_diplomatic_mission as Dictionary
+		var s_cid: String = str(inb.get("sender_country_id", ""))
+		var s_name: String = str(inb.get("sender_name", s_cid.to_upper()))
+		var s_bloc: String = str(inb.get("sender_bloc", "non_aligned"))
+		var s_px: Vector2 = _get_country_pixel(s_cid)
+		var inb_t: float = clampf(float(inb.get("progress", 0.3)), 0.0, 1.0)
+		var inb_pos: Vector2 = s_px.lerp(player_px, inb_t)
+		var inb_chip: PanelContainer = _build_conflict_pill(
+			"InboundDiplomaticBadge",
+			"diplomacy_plane",
+			"EMISSÁRIO: %s" % s_name.to_upper(),
+			inb_t * 200.0 - 100.0,
+			HollowayThemeScript.get_bloc_color(s_bloc).lightened(0.22),
+			clean_f
+		)
+		_front_badges_root.add_child(inb_chip)
+		_conflict_entries.append({
+			"node": inb_chip,
+			"world_pos": inb_pos,
+			"is_player_front": true
+		})
+
 	if _miniatures_3d != null:
 		_miniatures_3d.call("rebuild_miniatures", state, catalog, _anchors)
 	if _camera_2d != null:
@@ -739,6 +784,11 @@ func focus_country(_catalog: RefCounted, country_id: String, immediate: bool = f
 	if _camera_2d != null:
 		var init_z: float = float(_camera_2d.call("get_dynamic_min_zoom")) * 1.06 if immediate else -1.0
 		_camera_2d.call("focus_pixel", _get_country_pixel(country_id), init_z, immediate)
+
+
+func focus_pixel_smooth(map_px: Vector2, immediate: bool = false) -> void:
+	if _camera_2d != null:
+		_camera_2d.call("focus_pixel", map_px, -1.0, immediate)
 
 
 func zoom_camera(delta_dist: float) -> void:

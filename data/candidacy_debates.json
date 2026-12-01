@@ -1400,6 +1400,7 @@
         "vote_delta": -5.0,
         "budget_shift": {},
         "start_bonus": { "tension_delta": -3.0, "treasury": 14.0 },
+        "memory_tag_add": { "tag": "censored_free_press", "ministry": "defense", "treaty_name": "Estatuto de Censura Preventiva de 1938" },
         "promise": null
       }
     ]
@@ -1468,6 +1469,7 @@
         "vote_delta": 9.0,
         "budget_shift": { "science": 10, "defense": -10 },
         "start_bonus": { "research_points": 14.0 },
+        "memory_tag_add": { "tag": "sheltered_war_refugees", "ministry": "science", "treaty_name": "Programa Nacional de Cátedras Científicas de 1938" },
         "promise": { "id": "prom_rs_bp1", "title": "Registrar ao menos 1 projeto na Oficina até o Turno 4", "metric": "blueprints_count", "operator": ">=", "target": 1.0, "deadline_turn": 4 }
       },
       {
@@ -1501,6 +1503,7 @@
     "pillar_label": "Indústria & Economia",
     "is_situational": true,
     "coastal_req": true,
+    "alt_scenarios_affinity": ["alt_atlantic_fracture"],
     "title": "Modernização Portuária e Marinha Mercante",
     "tutorial_hint": "Países costeiros podem projetar poder naval na Oficina e manter rotas oceânicas protegidas.",
     "prompt": "Armadores nacionais pedem dragagem de portos e guindastes elétricos para reduzir dependência de navios estrangeiros.",

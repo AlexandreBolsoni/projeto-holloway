@@ -12,6 +12,9 @@ const DEFAULT_ERA_CRISES_PATH: String = "res://data/era_crises.json"
 const DEFAULT_CANDIDACY_DEBATES_PATH: String = "res://data/candidacy_debates.json"
 const DEFAULT_ALT_HISTORY_PATH: String = "res://data/alt_history_scenarios.json"
 const DEFAULT_RANDOM_EVENTS_PATH: String = "res://data/random_events.json"
+const DEFAULT_MEGAPROJECTS_PATH: String = "res://data/megaprojects.json"
+const DEFAULT_STORYLETS_PATH: String = "res://data/storylets.json"
+const DEFAULT_FLASHPOINTS_PATH: String = "res://data/neutrality_flashpoints.json"
 
 var countries: Array = []
 var ministers: Array = []
@@ -27,6 +30,9 @@ var all_crises: Array = []
 var candidacy_debates: Array = []
 var alt_history_scenarios: Array = []
 var random_events: Array = []
+var megaprojects: Array = []
+var storylets: Array = []
+var neutrality_flashpoints: Array = []
 
 var countries_by_id: Dictionary = {}
 var ministers_by_id: Dictionary = {}
@@ -34,6 +40,9 @@ var parts_by_id: Dictionary = {}
 var crises_by_id: Dictionary = {}
 var alt_scenarios_by_id: Dictionary = {}
 var random_events_by_id: Dictionary = {}
+var megaprojects_by_id: Dictionary = {}
+var storylets_by_id: Dictionary = {}
+var flashpoints_by_id: Dictionary = {}
 var is_loaded: bool = false
 var load_errors: Array[String] = []
 
@@ -61,6 +70,12 @@ func load_all(
 		alt_history_scenarios = _load_json_array(DEFAULT_ALT_HISTORY_PATH)
 	if FileAccess.file_exists(DEFAULT_RANDOM_EVENTS_PATH):
 		random_events = _load_json_array(DEFAULT_RANDOM_EVENTS_PATH)
+	if FileAccess.file_exists(DEFAULT_MEGAPROJECTS_PATH):
+		megaprojects = _load_json_array(DEFAULT_MEGAPROJECTS_PATH)
+	if FileAccess.file_exists(DEFAULT_STORYLETS_PATH):
+		storylets = _load_json_array(DEFAULT_STORYLETS_PATH)
+	if FileAccess.file_exists(DEFAULT_FLASHPOINTS_PATH):
+		neutrality_flashpoints = _load_json_array(DEFAULT_FLASHPOINTS_PATH)
 
 	all_parts = []
 	for p: Variant in tank_parts:
@@ -84,6 +99,9 @@ func load_all(
 	crises_by_id = _index_by_id(all_crises, "all_crises")
 	alt_scenarios_by_id = _index_by_id(alt_history_scenarios, "alt_history_scenarios")
 	random_events_by_id = _index_by_id(random_events, "random_events")
+	megaprojects_by_id = _index_by_id(megaprojects, "megaprojects")
+	storylets_by_id = _index_by_id(storylets, "storylets")
+	flashpoints_by_id = _index_by_id(neutrality_flashpoints, "neutrality_flashpoints")
 
 	is_loaded = load_errors.is_empty()
 	return is_loaded
@@ -163,6 +181,33 @@ func get_random_event(event_id: String) -> Dictionary:
 	if random_events_by_id.has(event_id):
 		return (random_events_by_id[event_id] as Dictionary).duplicate(true)
 	return {}
+
+
+func get_megaproject(mp_id: String) -> Dictionary:
+	if megaprojects_by_id.has(mp_id):
+		return (megaprojects_by_id[mp_id] as Dictionary).duplicate(true)
+	return {}
+
+
+func get_storylet(storylet_id: String) -> Dictionary:
+	if storylets_by_id.has(storylet_id):
+		return (storylets_by_id[storylet_id] as Dictionary).duplicate(true)
+	return {}
+
+
+func get_flashpoint(flashpoint_id: String) -> Dictionary:
+	if flashpoints_by_id.has(flashpoint_id):
+		return (flashpoints_by_id[flashpoint_id] as Dictionary).duplicate(true)
+	return {}
+
+
+func get_megaprojects_for_phase(max_phase: int) -> Array:
+	var out: Array = []
+	for entry_var: Variant in megaprojects:
+		var entry: Dictionary = entry_var as Dictionary
+		if int(entry.get("min_phase", 1)) <= max_phase:
+			out.append(entry.duplicate(true))
+	return out
 
 
 func get_part(part_id: String) -> Dictionary:

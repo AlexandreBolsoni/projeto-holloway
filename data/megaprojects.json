@@ -1,0 +1,248 @@
+[
+  {
+    "id": "mp_steel_reconstruction",
+    "name": "Plano Nacional de Reconstrução & Siderurgia",
+    "min_phase": 1,
+    "duration_turns": 9,
+    "start_cost_treasury": 18.0,
+    "cost_per_turn_treasury": 9.0,
+    "cost_per_turn_ore": 3.0,
+    "repeatable_in_endgame": false,
+    "icon": "building",
+    "description": "Altos-fornos integrados e polos metalúrgicos estatais para sustentar obras civis e linhas de montagem.",
+    "effects_summary": "+12 Indústria imediata ao concluir · +3,0 Minério/T permanente.",
+    "instant_rewards": {
+      "industry": 12.0,
+      "approval": 4.0
+    },
+    "permanent_bonuses": {
+      "ore_per_turn": 3.0
+    }
+  },
+  {
+    "id": "mp_public_sanitation_net",
+    "name": "Rede Integrada de Saneamento & Hospitais",
+    "min_phase": 1,
+    "duration_turns": 8,
+    "start_cost_treasury": 15.0,
+    "cost_per_turn_treasury": 8.5,
+    "cost_per_turn_ore": 1.0,
+    "repeatable_in_endgame": false,
+    "icon": "health",
+    "description": " Adutoras urbanas, centrais de tratamento de água e hospitais regionais de campanha e maternidade.",
+    "effects_summary": "+14 Saúde · +14 Saneamento · +6% Aprovação ao concluir.",
+    "instant_rewards": {
+      "health": 14.0,
+      "sanitation": 14.0,
+      "approval": 6.0
+    },
+    "permanent_bonuses": {
+      "treasury_per_turn": 3.0
+    }
+  },
+  {
+    "id": "mp_continental_trade_corridor",
+    "name": "Corredor Continental de Portos & Ferrovias",
+    "min_phase": 2,
+    "duration_turns": 10,
+    "start_cost_treasury": 20.0,
+    "cost_per_turn_treasury": 10.0,
+    "cost_per_turn_ore": 3.0,
+    "repeatable_in_endgame": false,
+    "icon": "market",
+    "description": "Eixos ferroviários de bitola larga e terminais alfandegários modernos conectando províncias e vizinhos.",
+    "effects_summary": "+$ 12M/T receita comercial · -20% Custo de Império (Overextension).",
+    "instant_rewards": {
+      "industry": 6.0,
+      "approval": 5.0
+    },
+    "permanent_bonuses": {
+      "treasury_per_turn": 12.0,
+      "overextension_discount": 0.20
+    }
+  },
+  {
+    "id": "mp_hydro_electric_backbone",
+    "name": "Matriz Hidrelétrica Nacional",
+    "min_phase": 2,
+    "duration_turns": 10,
+    "start_cost_treasury": 22.0,
+    "cost_per_turn_treasury": 11.0,
+    "cost_per_turn_ore": 4.0,
+    "repeatable_in_endgame": false,
+    "icon": "bolt",
+    "description": "Grandes barragens e linhas de transmissão de alta tensão reduzindo a dependência térmica de derivados.",
+    "effects_summary": "+8 Indústria · +4,0 Petróleo equivalente/T permanente.",
+    "instant_rewards": {
+      "industry": 8.0
+    },
+    "permanent_bonuses": {
+      "oil_per_turn": 4.0
+    }
+  },
+  {
+    "id": "mp_peaceful_atom_reactors",
+    "name": "Programa Nuclear Civil & Isótopos",
+    "min_phase": 3,
+    "duration_turns": 12,
+    "start_cost_treasury": 26.0,
+    "cost_per_turn_treasury": 13.0,
+    "cost_per_turn_ore": 3.0,
+    "repeatable_in_endgame": false,
+    "icon": "science",
+    "description": "Reatores de pesquisa, radiofármacos e geração termonuclear de base para a indústria pesada.",
+    "effects_summary": "+12 Pesquisa · +35 P&D imediatos · +3,0 Petróleo equiv./T.",
+    "instant_rewards": {
+      "research": 12.0,
+      "research_points": 35.0
+    },
+    "permanent_bonuses": {
+      "oil_per_turn": 3.0
+    }
+  },
+  {
+    "id": "mp_space_launch_program",
+    "name": "Programa Espacial & Rede de Satélites",
+    "min_phase": 3,
+    "duration_turns": 14,
+    "start_cost_treasury": 30.0,
+    "cost_per_turn_treasury": 15.0,
+    "cost_per_turn_ore": 4.0,
+    "repeatable_in_endgame": false,
+    "icon": "rocket",
+    "description": "Centro nacional de lançamento orbital, telemetria meteorológica e constelação de reconhecimento.",
+    "effects_summary": "+16 Pesquisa · +15 Espionagem · +8% poder de combate aéreo/naval.",
+    "instant_rewards": {
+      "research": 16.0,
+      "espionage": 15.0,
+      "approval": 6.0
+    },
+    "permanent_bonuses": {
+      "air_naval_combat_bonus": 0.08,
+      "ranking_score_bonus": 60.0
+    }
+  },
+  {
+    "id": "mp_strategic_highway_logistics",
+    "name": "Sistema Logístico Estratégico Integrado",
+    "min_phase": 3,
+    "duration_turns": 9,
+    "start_cost_treasury": 18.0,
+    "cost_per_turn_treasury": 10.0,
+    "cost_per_turn_ore": 4.0,
+    "repeatable_in_endgame": false,
+    "icon": "shield",
+    "description": "Silos reguladores, autoestradas estratégicas e comboios padronizados de abastecimento rápido.",
+    "effects_summary": "+6,0 Alimentos/T permanente · reduz metade da penalidade de falta de suprimento.",
+    "instant_rewards": {
+      "sanitation": 6.0
+    },
+    "permanent_bonuses": {
+      "food_per_turn": 6.0,
+      "supply_shortage_mitigation": 0.50
+    }
+  },
+  {
+    "id": "mp_semiconductor_foundry",
+    "name": "Complexo Nacional de Semicondutores",
+    "min_phase": 4,
+    "duration_turns": 13,
+    "start_cost_treasury": 32.0,
+    "cost_per_turn_treasury": 16.0,
+    "cost_per_turn_ore": 4.0,
+    "repeatable_in_endgame": false,
+    "icon": "cyber",
+    "description": "Salas limpas de litografia avançada garantindo soberania em microprocessadores civis e militares.",
+    "effects_summary": "+15 Pesquisa · +10 Indústria · +$ 16M/T · -1 Complexidade na Oficina.",
+    "instant_rewards": {
+      "research": 15.0,
+      "industry": 10.0
+    },
+    "permanent_bonuses": {
+      "treasury_per_turn": 16.0,
+      "complexity_reduction": 1
+    }
+  },
+  {
+    "id": "mp_sovereign_ai_supercomputing",
+    "name": "Centro Soberano de Supercomputação & IA",
+    "min_phase": 4,
+    "duration_turns": 11,
+    "start_cost_treasury": 28.0,
+    "cost_per_turn_treasury": 15.5,
+    "cost_per_turn_ore": 2.0,
+    "repeatable_in_endgame": false,
+    "icon": "satellite",
+    "description": "Clusters exascale e modelos fundacionais próprios para criptografia, logística preditiva e P&D.",
+    "effects_summary": "+20 Ciberdefesa · +20% ganho trimestral de P&D permanente.",
+    "instant_rewards": {
+      "cyber_defense": 20.0,
+      "research": 8.0
+    },
+    "permanent_bonuses": {
+      "rd_gain_mult": 0.20
+    }
+  },
+  {
+    "id": "mp_clean_energy_transition",
+    "name": "Matriz de Usinas Limpas & Hidrogênio",
+    "min_phase": 4,
+    "duration_turns": 10,
+    "start_cost_treasury": 24.0,
+    "cost_per_turn_treasury": 14.0,
+    "cost_per_turn_ore": 2.0,
+    "repeatable_in_endgame": false,
+    "icon": "dove",
+    "description": "Parques solares/eólicos offshore e células de hidrogênio verde blindando o país contra choques do petróleo.",
+    "effects_summary": "+6,0 Petróleo equiv./T · +10 Saúde · +8% Aprovação.",
+    "instant_rewards": {
+      "health": 10.0,
+      "approval": 8.0
+    },
+    "permanent_bonuses": {
+      "oil_per_turn": 6.0
+    }
+  },
+  {
+    "id": "mp_missile_defense_dome",
+    "name": "Escudo Antimísseis & Domo Cibernético",
+    "min_phase": 5,
+    "duration_turns": 14,
+    "start_cost_treasury": 36.0,
+    "cost_per_turn_treasury": 20.0,
+    "cost_per_turn_ore": 5.0,
+    "repeatable_in_endgame": false,
+    "icon": "shield",
+    "description": "Baterias interceptadoras hipersônicas e firewalls quânticos protegendo infraestrutura crítica nacional.",
+    "effects_summary": "+25 Ciberdefesa · +18% poder em frentes defensivas · bloqueia sabotagens da IA.",
+    "instant_rewards": {
+      "cyber_defense": 25.0,
+      "approval": 6.0
+    },
+    "permanent_bonuses": {
+      "defensive_front_bonus": 0.18,
+      "blocks_ai_sabotage": 1
+    }
+  },
+  {
+    "id": "mp_orbital_prosperity_ring",
+    "name": "Plataforma Orbital da Nova Ordem",
+    "min_phase": 5,
+    "duration_turns": 14,
+    "start_cost_treasury": 40.0,
+    "cost_per_turn_treasury": 22.0,
+    "cost_per_turn_ore": 6.0,
+    "repeatable_in_endgame": true,
+    "icon": "trophy",
+    "description": "Estações orbitais de energia solar espacial e manufatura em microgravidade — repetível na Nova Ordem (2035+).",
+    "effects_summary": "+$ 22M/T · +10% Aprovação · +120 pts de Prestígio Histórico (expansível no modo infinito).",
+    "instant_rewards": {
+      "approval": 10.0,
+      "research_points": 50.0
+    },
+    "permanent_bonuses": {
+      "treasury_per_turn": 22.0,
+      "ranking_score_bonus": 120.0
+    }
+  }
+]

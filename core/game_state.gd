@@ -8,6 +8,81 @@ const AlternateHistoryDirectorScript = preload("res://core/alternate_history_dir
 
 const MINISTRIES: Array[String] = ["defense", "economy", "health", "science"]
 
+const PHASE_TABLE: Dictionary = {
+	1: {
+		"index": 1,
+		"id": "era_1_ww2",
+		"era": 1,
+		"name": "2ª Guerra Mundial · Aço & Pólvora",
+		"short_label": "2ª GUERRA",
+		"start_year": 1938,
+		"end_year": 1945,
+		"max_turns": 32,
+		"is_peace": false,
+		"is_infinite": false
+	},
+	2: {
+		"index": 2,
+		"id": "peace_1_rebuild",
+		"era": 1,
+		"name": "Paz I · Reconstrução & Diplomacia",
+		"short_label": "PAZ I · RECONSTRUÇÃO",
+		"start_year": 1946,
+		"end_year": 1952,
+		"max_turns": 28,
+		"is_peace": true,
+		"is_infinite": false
+	},
+	3: {
+		"index": 3,
+		"id": "era_2_coldwar",
+		"era": 2,
+		"name": "Guerra Fria · Cortina & Átomo",
+		"short_label": "GUERRA FRIA",
+		"start_year": 1953,
+		"end_year": 1989,
+		"max_turns": 48,
+		"is_peace": false,
+		"is_infinite": false
+	},
+	4: {
+		"index": 4,
+		"id": "peace_2_global",
+		"era": 2,
+		"name": "Paz II · Globalização, Chips & IA",
+		"short_label": "PAZ II · CHIPS & IA",
+		"start_year": 1990,
+		"end_year": 2024,
+		"max_turns": 44,
+		"is_peace": true,
+		"is_infinite": false
+	},
+	5: {
+		"index": 5,
+		"id": "era_3_ww3",
+		"era": 3,
+		"name": "3ª Guerra Mundial · Guerra Tecnológica",
+		"short_label": "3ª GUERRA TECH",
+		"start_year": 2025,
+		"end_year": 2035,
+		"max_turns": 40,
+		"is_peace": false,
+		"is_infinite": false
+	},
+	6: {
+		"index": 6,
+		"id": "endgame_infinite",
+		"era": 3,
+		"name": "Nova Ordem Global (2035+)",
+		"short_label": "NOVA ORDEM 2035+",
+		"start_year": 2035,
+		"end_year": 9999,
+		"max_turns": 0,
+		"is_peace": false,
+		"is_infinite": true
+	}
+}
+
 var campaign_id: String = ""
 var seed: int = 193801
 var rng_state: int = 193801
@@ -17,17 +92,22 @@ var active_alt_scenarios: Array = []
 var alt_history_bulletins: Array = []
 var ai_bilateral_relations: Dictionary = {}
 
+var phase_index: int = 1
+var phase_id: String = "era_1_ww2"
+var is_peace_phase: bool = false
+var is_endgame_infinite: bool = false
 var era: int = 1
 var turn: int = 1
 var current_week: int = 1
 var total_turns_elapsed: int = 0
 var year: int = 1938
 var quarter: int = 1
-var max_turns_in_era: int = 20
+var max_turns_in_era: int = 32
 var era_transition_ready: bool = false
 var victory_completed: bool = false
 var game_over: bool = false
 var ending_record: Variant = null
+var achieved_victory_record: Variant = null
 var global_tension: float = 38.0
 
 var player_country_id: String = ""
@@ -67,6 +147,47 @@ var collapse_streaks: Dictionary = {
 	"bankruptcy": 0
 }
 
+# v0.8 Pacing, Megaprojects, Periodic Elections & Anti-Snowball state (schema v5)
+var active_megaproject: Variant = null
+var paused_megaprojects: Dictionary = {}
+var completed_megaproject_ids: Array[String] = []
+var completed_megaproject_counts: Dictionary = {}
+var war_exhaustion_turns: int = 0
+var anti_hegemony_coalition: Dictionary = {
+	"active": false,
+	"members": [],
+	"calm_turns": 0
+}
+var turns_since_last_election: int = 0
+var pending_midterm_election: bool = false
+var pending_ai_sabotage_warning: Variant = null
+var easy_reconstructions_used: int = 0
+
+# v0.9 Storylets, Intergenerational Scars, Dramatic Director & Living Diplomacy (schema v6)
+var memory_tags: Array = []
+var memory_ledger: Dictionary = {}
+var seen_storylet_ids: Array = []
+var completed_unique_storylet_ids: Array = []
+var pending_storylet: Variant = null
+var storylet_cooldown_turns: int = 1
+var campaign_heat: float = 20.0
+var comfortable_streak_turns: int = 0
+var faustian_cooldown_turns: int = 0
+var alt_bulletin_acknowledged: bool = false
+var active_flashpoint: Variant = null
+var pending_clarification_dispatch: Variant = null
+var flashpoint_cooldown_turns: int = 2
+var clarification_cooldown_turns: int = 3
+var active_inbound_diplomatic_mission: Variant = null
+var pending_inbound_dilemma: Variant = null
+var inbound_mission_cooldown_weeks: int = 8
+var embargoed_by_countries: Dictionary = {}
+
+# v1.0 Retention, Hidden Mastery Ladder (1-10), Legacy Directives & Weekly Challenges
+var mastery_level: int = 0
+var active_legacy_dossier_id: String = ""
+var weekly_challenge_meta: Variant = null
+
 var nation: Dictionary = {}
 var budget: Dictionary = {}
 var cabinet: Dictionary = {}
@@ -102,7 +223,8 @@ static func create_new(
 	campaign_seed: int = 193801,
 	p_difficulty_mode: String = "medium",
 	p_timeline_mode: String = "historical",
-	forced_alt_scenarios: Array = []
+	forced_alt_scenarios: Array = [],
+	p_mastery_level: int = 0
 ) -> RefCounted:
 	var gs: RefCounted = new()
 	var country: Dictionary = catalog.get_country(country_id)
@@ -133,19 +255,55 @@ static func create_new(
 	gs.player_invasions_launched = 0
 	gs.defensive_fronts_lost_in_era = 0
 	gs.collapse_streaks = {"low_approval": 0, "low_loyalty": 0, "bankruptcy": 0}
+	gs.active_megaproject = null
+	gs.paused_megaprojects = {}
+	gs.completed_megaproject_ids.clear()
+	gs.completed_megaproject_counts = {}
+	gs.war_exhaustion_turns = 0
+	gs.anti_hegemony_coalition = {"active": false, "members": [], "calm_turns": 0}
+	gs.turns_since_last_election = 0
+	gs.pending_midterm_election = false
+	gs.pending_ai_sabotage_warning = null
+	gs.easy_reconstructions_used = 0
+	gs.memory_tags = []
+	gs.memory_ledger = {}
+	gs.seen_storylet_ids = []
+	gs.completed_unique_storylet_ids = []
+	gs.pending_storylet = null
+	gs.storylet_cooldown_turns = 1
+	gs.campaign_heat = 20.0
+	gs.comfortable_streak_turns = 0
+	gs.faustian_cooldown_turns = 0
+	gs.alt_bulletin_acknowledged = false
+	gs.active_flashpoint = null
+	gs.pending_clarification_dispatch = null
+	gs.flashpoint_cooldown_turns = 2
+	gs.clarification_cooldown_turns = 3
+	gs.active_inbound_diplomatic_mission = null
+	gs.pending_inbound_dilemma = null
+	gs.inbound_mission_cooldown_weeks = 8
+	gs.embargoed_by_countries = {}
+	gs.mastery_level = clampi(p_mastery_level, 0, DifficultyConfigScript.MAX_MASTERY_LEVEL)
+	gs.active_legacy_dossier_id = ""
+	gs.weekly_challenge_meta = null
 	gs.campaign_id = "camp_%s_%d" % [country_id, campaign_seed]
+	gs.phase_index = 1
+	gs.phase_id = "era_1_ww2"
+	gs.is_peace_phase = false
+	gs.is_endgame_infinite = false
 	gs.era = 1
 	gs.turn = 1
 	gs.current_week = 1
 	gs.total_turns_elapsed = 0
 	gs.year = 1938
 	gs.quarter = 1
-	gs.max_turns_in_era = 20
+	gs.max_turns_in_era = 32
 	gs.era_transition_ready = false
 	gs.victory_completed = false
 	gs.game_over = false
 	gs.ending_record = null
-	gs.global_tension = 38.0
+	gs.achieved_victory_record = null
+	gs.global_tension = clampf(38.0 + float(DifficultyConfigScript.get_mastery_modifiers(gs.mastery_level).get("initial_tension_bonus", 0.0)), 0.0, 100.0)
 	gs.player_country_id = country_id
 	gs.player_bloc = str(country.get("bloc", "non_aligned"))
 	gs.bloc_alignment_support = {"target_bloc": "", "level": 0}
@@ -223,6 +381,7 @@ static func create_new(
 		gs.ai_nations[cid] = {
 			"country_id": cid,
 			"bloc": c_bloc,
+			"weapon_tier": 1,
 			"military_power": float(int(c_stats.get("divisions", 5)) * 16 + int(float(c_stats.get("industry", 40.0)) * 0.45)),
 			"tech_power": float(c_stats.get("research", 45.0)),
 			"relation_with_player": base_rel,
@@ -394,10 +553,59 @@ func get_week_label() -> String:
 	return "SEM %02d/12" % clampi(current_week, 1, 12)
 
 
+static func get_phase_meta(p_idx: int) -> Dictionary:
+	var clamped: int = clampi(p_idx, 1, 6)
+	return (PHASE_TABLE[clamped] as Dictionary).duplicate(true)
+
+
+func get_phase_display_name() -> String:
+	var meta: Dictionary = get_phase_meta(phase_index)
+	return str(meta.get("name", "Fase %d" % phase_index))
+
+
+func get_phase_short_label() -> String:
+	var meta: Dictionary = get_phase_meta(phase_index)
+	return str(meta.get("short_label", "FASE %d" % phase_index))
+
+
+func apply_phase_setup(p_idx: int) -> void:
+	var clamped: int = clampi(p_idx, 1, 6)
+	var meta: Dictionary = get_phase_meta(clamped)
+	phase_index = clamped
+	phase_id = str(meta["id"])
+	era = int(meta["era"])
+	is_peace_phase = bool(meta["is_peace"])
+	is_endgame_infinite = bool(meta["is_infinite"])
+	max_turns_in_era = int(meta["max_turns"])
+	turn = 1
+	apply_phase_calendar_for_turn(1)
+
+
+func apply_phase_calendar_for_turn(turn_num: int) -> void:
+	var t_idx: int = maxi(0, turn_num - 1)
+	var meta: Dictionary = get_phase_meta(phase_index)
+	var s_yr: int = int(meta["start_year"])
+	if phase_index == 3:
+		# 1953..1989 across 48 turns (37 calendar years)
+		year = s_yr + floori(float(t_idx * 37) / 48.0)
+		quarter = (t_idx % 4) + 1
+	elif phase_index == 4:
+		# 1990..2024 across 44 turns (35 calendar years)
+		year = s_yr + floori(float(t_idx * 35) / 44.0)
+		quarter = (t_idx % 4) + 1
+	else:
+		# Quarterly progression (+1Q per turn) for Phases 1, 2, 5, and 6 (2035+ infinite)
+		year = s_yr + floori(float(t_idx) / 4.0)
+		quarter = (t_idx % 4) + 1
+
+
 func to_dict() -> Dictionary:
 	var unlocked_copy: Array = []
 	for part_id: String in unlocked_part_ids:
 		unlocked_copy.append(part_id)
+	var mp_ids_copy: Array = []
+	for mid: String in completed_megaproject_ids:
+		mp_ids_copy.append(mid)
 	return {
 		"campaign_id": campaign_id,
 		"seed": seed,
@@ -407,6 +615,10 @@ func to_dict() -> Dictionary:
 		"active_alt_scenarios": active_alt_scenarios.duplicate(true),
 		"alt_history_bulletins": alt_history_bulletins.duplicate(true),
 		"ai_bilateral_relations": ai_bilateral_relations.duplicate(true),
+		"phase_index": phase_index,
+		"phase_id": phase_id,
+		"is_peace_phase": is_peace_phase,
+		"is_endgame_infinite": is_endgame_infinite,
 		"era": era,
 		"turn": turn,
 		"current_week": current_week,
@@ -418,6 +630,7 @@ func to_dict() -> Dictionary:
 		"victory_completed": victory_completed,
 		"game_over": game_over,
 		"ending_record": ending_record.duplicate(true) if typeof(ending_record) == TYPE_DICTIONARY else null,
+		"achieved_victory_record": achieved_victory_record.duplicate(true) if typeof(achieved_victory_record) == TYPE_DICTIONARY else null,
 		"global_tension": global_tension,
 		"player_country_id": player_country_id,
 		"player_bloc": player_bloc,
@@ -444,6 +657,37 @@ func to_dict() -> Dictionary:
 		"player_invasions_launched": player_invasions_launched,
 		"defensive_fronts_lost_in_era": defensive_fronts_lost_in_era,
 		"collapse_streaks": collapse_streaks.duplicate(true),
+		"active_megaproject": active_megaproject.duplicate(true) if typeof(active_megaproject) == TYPE_DICTIONARY else null,
+		"paused_megaprojects": paused_megaprojects.duplicate(true),
+		"completed_megaproject_ids": mp_ids_copy,
+		"completed_megaproject_counts": completed_megaproject_counts.duplicate(true),
+		"war_exhaustion_turns": war_exhaustion_turns,
+		"anti_hegemony_coalition": anti_hegemony_coalition.duplicate(true),
+		"turns_since_last_election": turns_since_last_election,
+		"pending_midterm_election": pending_midterm_election,
+		"pending_ai_sabotage_warning": pending_ai_sabotage_warning.duplicate(true) if typeof(pending_ai_sabotage_warning) == TYPE_DICTIONARY else null,
+		"easy_reconstructions_used": easy_reconstructions_used,
+		"memory_tags": memory_tags.duplicate(true),
+		"memory_ledger": memory_ledger.duplicate(true),
+		"seen_storylet_ids": seen_storylet_ids.duplicate(true),
+		"completed_unique_storylet_ids": completed_unique_storylet_ids.duplicate(true),
+		"pending_storylet": pending_storylet.duplicate(true) if typeof(pending_storylet) == TYPE_DICTIONARY else null,
+		"storylet_cooldown_turns": storylet_cooldown_turns,
+		"campaign_heat": campaign_heat,
+		"comfortable_streak_turns": comfortable_streak_turns,
+		"faustian_cooldown_turns": faustian_cooldown_turns,
+		"alt_bulletin_acknowledged": alt_bulletin_acknowledged,
+		"active_flashpoint": active_flashpoint.duplicate(true) if typeof(active_flashpoint) == TYPE_DICTIONARY else null,
+		"pending_clarification_dispatch": pending_clarification_dispatch.duplicate(true) if typeof(pending_clarification_dispatch) == TYPE_DICTIONARY else null,
+		"flashpoint_cooldown_turns": flashpoint_cooldown_turns,
+		"clarification_cooldown_turns": clarification_cooldown_turns,
+		"active_inbound_diplomatic_mission": active_inbound_diplomatic_mission.duplicate(true) if typeof(active_inbound_diplomatic_mission) == TYPE_DICTIONARY else null,
+		"pending_inbound_dilemma": pending_inbound_dilemma.duplicate(true) if typeof(pending_inbound_dilemma) == TYPE_DICTIONARY else null,
+		"inbound_mission_cooldown_weeks": inbound_mission_cooldown_weeks,
+		"embargoed_by_countries": embargoed_by_countries.duplicate(true),
+		"mastery_level": mastery_level,
+		"active_legacy_dossier_id": active_legacy_dossier_id,
+		"weekly_challenge_meta": weekly_challenge_meta.duplicate(true) if typeof(weekly_challenge_meta) == TYPE_DICTIONARY else null,
 		"nation": nation.duplicate(true),
 		"budget": budget.duplicate(true),
 		"cabinet": cabinet.duplicate(true),
@@ -501,17 +745,27 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	gs.ai_bilateral_relations = (data.get("ai_bilateral_relations", {}) as Dictionary).duplicate(true)
 
 	gs.era = clampi(int(data.get("era", 1)), 1, 3)
+	var default_phase: int = 1 if gs.era == 1 else (3 if gs.era == 2 else 5)
+	gs.phase_index = clampi(int(data.get("phase_index", default_phase)), 1, 6)
+	var p_meta: Dictionary = get_phase_meta(gs.phase_index)
+	gs.phase_id = str(data.get("phase_id", p_meta["id"]))
+	gs.is_peace_phase = bool(data.get("is_peace_phase", p_meta["is_peace"]))
+	gs.is_endgame_infinite = bool(data.get("is_endgame_infinite", p_meta["is_infinite"]))
+	gs.era = clampi(int(data.get("era", int(p_meta["era"]))), 1, 3)
 	gs.turn = maxi(1, int(data.get("turn", 1)))
 	gs.current_week = clampi(int(data.get("current_week", 1)), 1, 12)
 	gs.total_turns_elapsed = maxi(0, int(data.get("total_turns_elapsed", maxi(0, gs.turn - 1))))
-	gs.year = clampi(int(data.get("year", 1938)), 1938, 2200)
+	gs.year = clampi(int(data.get("year", 1938)), 1938, 9999)
 	gs.quarter = clampi(int(data.get("quarter", 1)), 1, 4)
-	gs.max_turns_in_era = clampi(int(data.get("max_turns_in_era", 20)), 1, 100)
+	var raw_max_t: int = int(data.get("max_turns_in_era", int(p_meta["max_turns"])))
+	gs.max_turns_in_era = 0 if gs.is_endgame_infinite else clampi(raw_max_t, 1, 200)
 	gs.era_transition_ready = bool(data.get("era_transition_ready", false))
 	gs.victory_completed = bool(data.get("victory_completed", false))
 	gs.game_over = bool(data.get("game_over", false))
 	var end_var: Variant = data.get("ending_record", null)
 	gs.ending_record = (end_var as Dictionary).duplicate(true) if typeof(end_var) == TYPE_DICTIONARY else null
+	var ach_var: Variant = data.get("achieved_victory_record", null)
+	gs.achieved_victory_record = (ach_var as Dictionary).duplicate(true) if typeof(ach_var) == TYPE_DICTIONARY else null
 	gs.global_tension = _safe_float(data.get("global_tension", 38.0), 38.0, 0.0, 100.0)
 	gs.player_country_id = str(data.get("player_country_id", ""))
 	gs.player_bloc = str(data.get("player_bloc", "non_aligned"))
@@ -553,6 +807,59 @@ static func from_dict(data: Dictionary) -> RefCounted:
 		"low_loyalty": maxi(0, int(raw_streaks.get("low_loyalty", 0))),
 		"bankruptcy": maxi(0, int(raw_streaks.get("bankruptcy", 0)))
 	}
+	var amp_var: Variant = data.get("active_megaproject", null)
+	gs.active_megaproject = (amp_var as Dictionary).duplicate(true) if typeof(amp_var) == TYPE_DICTIONARY else null
+	gs.paused_megaprojects = (data.get("paused_megaprojects", {}) as Dictionary).duplicate(true)
+	gs.completed_megaproject_ids.clear()
+	var raw_cmp: Variant = data.get("completed_megaproject_ids", [])
+	if typeof(raw_cmp) == TYPE_ARRAY:
+		for cmp_item: Variant in (raw_cmp as Array):
+			gs.completed_megaproject_ids.append(str(cmp_item))
+	gs.completed_megaproject_counts = (data.get("completed_megaproject_counts", {}) as Dictionary).duplicate(true)
+	for cmp_id: String in gs.completed_megaproject_ids:
+		if not gs.completed_megaproject_counts.has(cmp_id):
+			gs.completed_megaproject_counts[cmp_id] = 1
+	gs.war_exhaustion_turns = maxi(0, int(data.get("war_exhaustion_turns", 0)))
+	var raw_coal: Variant = data.get("anti_hegemony_coalition", {})
+	var coal_d: Dictionary = (raw_coal as Dictionary) if typeof(raw_coal) == TYPE_DICTIONARY else {}
+	gs.anti_hegemony_coalition = {
+		"active": bool(coal_d.get("active", false)),
+		"members": _dup_array(coal_d.get("members", [])),
+		"calm_turns": maxi(0, int(coal_d.get("calm_turns", 0)))
+	}
+	gs.turns_since_last_election = maxi(0, int(data.get("turns_since_last_election", 0)))
+	gs.pending_midterm_election = bool(data.get("pending_midterm_election", false))
+	var sab_var: Variant = data.get("pending_ai_sabotage_warning", null)
+	gs.pending_ai_sabotage_warning = (sab_var as Dictionary).duplicate(true) if typeof(sab_var) == TYPE_DICTIONARY else null
+	gs.easy_reconstructions_used = maxi(0, int(data.get("easy_reconstructions_used", 0)))
+
+	gs.memory_tags = _dup_array(data.get("memory_tags", []))
+	gs.memory_ledger = (data.get("memory_ledger", {}) as Dictionary).duplicate(true)
+	gs.seen_storylet_ids = _dup_array(data.get("seen_storylet_ids", []))
+	gs.completed_unique_storylet_ids = _dup_array(data.get("completed_unique_storylet_ids", []))
+	var pst_var: Variant = data.get("pending_storylet", null)
+	gs.pending_storylet = (pst_var as Dictionary).duplicate(true) if typeof(pst_var) == TYPE_DICTIONARY else null
+	gs.storylet_cooldown_turns = maxi(0, int(data.get("storylet_cooldown_turns", 1)))
+	gs.campaign_heat = _safe_float(data.get("campaign_heat", 20.0), 20.0, 0.0, 100.0)
+	gs.comfortable_streak_turns = maxi(0, int(data.get("comfortable_streak_turns", 0)))
+	gs.faustian_cooldown_turns = maxi(0, int(data.get("faustian_cooldown_turns", 0)))
+	gs.alt_bulletin_acknowledged = bool(data.get("alt_bulletin_acknowledged", false))
+	var afp_var: Variant = data.get("active_flashpoint", null)
+	gs.active_flashpoint = (afp_var as Dictionary).duplicate(true) if typeof(afp_var) == TYPE_DICTIONARY else null
+	var pcd_var: Variant = data.get("pending_clarification_dispatch", null)
+	gs.pending_clarification_dispatch = (pcd_var as Dictionary).duplicate(true) if typeof(pcd_var) == TYPE_DICTIONARY else null
+	gs.flashpoint_cooldown_turns = maxi(0, int(data.get("flashpoint_cooldown_turns", 2)))
+	gs.clarification_cooldown_turns = maxi(0, int(data.get("clarification_cooldown_turns", 3)))
+	var aim_var: Variant = data.get("active_inbound_diplomatic_mission", null)
+	gs.active_inbound_diplomatic_mission = (aim_var as Dictionary).duplicate(true) if typeof(aim_var) == TYPE_DICTIONARY else null
+	var pid_var: Variant = data.get("pending_inbound_dilemma", null)
+	gs.pending_inbound_dilemma = (pid_var as Dictionary).duplicate(true) if typeof(pid_var) == TYPE_DICTIONARY else null
+	gs.inbound_mission_cooldown_weeks = maxi(0, int(data.get("inbound_mission_cooldown_weeks", 8)))
+	gs.embargoed_by_countries = (data.get("embargoed_by_countries", {}) as Dictionary).duplicate(true)
+	gs.mastery_level = clampi(int(data.get("mastery_level", 0)), 0, DifficultyConfigScript.MAX_MASTERY_LEVEL)
+	gs.active_legacy_dossier_id = str(data.get("active_legacy_dossier_id", ""))
+	var wcm_var: Variant = data.get("weekly_challenge_meta", null)
+	gs.weekly_challenge_meta = (wcm_var as Dictionary).duplicate(true) if typeof(wcm_var) == TYPE_DICTIONARY else null
 
 	gs.nation = (data.get("nation", {}) as Dictionary).duplicate(true)
 	gs.nation["treasury"] = _safe_float(gs.nation.get("treasury", 100.0), 100.0, -99999.0, 999999.0)
@@ -661,6 +968,11 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	gs.fronts = _dup_array(data.get("fronts", []))
 	gs.ai_wars = _dup_array(data.get("ai_wars", []))
 	gs.ai_nations = (data.get("ai_nations", {}) as Dictionary).duplicate(true)
+	for ai_k: String in gs.ai_nations.keys():
+		var ai_entry: Dictionary = (gs.ai_nations[ai_k] as Dictionary).duplicate(true)
+		if not ai_entry.has("weapon_tier"):
+			ai_entry["weapon_tier"] = gs.era
+		gs.ai_nations[ai_k] = ai_entry
 
 	var legacy_var: Variant = data.get("era_legacy", null)
 	gs.era_legacy = (legacy_var as Dictionary).duplicate(true) if typeof(legacy_var) == TYPE_DICTIONARY else null

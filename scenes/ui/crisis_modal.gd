@@ -5,6 +5,10 @@ extends ColorRect
 
 signal choice_selected(crisis_id: String, choice_id: String)
 signal random_event_choice_selected(event_id: String, choice_id: String)
+signal storylet_choice_selected(storylet_id: String, choice_id: String)
+signal flashpoint_choice_selected(flashpoint_id: String, choice_id: String)
+signal clarification_choice_selected(dispatch_id: String, choice_id: String)
+signal inbound_dilemma_choice_selected(dilemma_id: String, choice_id: String)
 signal occupation_choice_selected(country_id: String, doctrine: String)
 signal diplomatic_secret_pact_requested(country_id: String)
 signal bulletin_acknowledged()
@@ -14,6 +18,7 @@ const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const RandomEventSystemScript = preload("res://core/random_event_system.gd")
+const StoryletEngineScript = preload("res://core/storylet_engine.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
 const FLAG_PATHS: Dictionary = {
@@ -53,6 +58,9 @@ const EFFECT_META: Dictionary = {
 	"cyber_defense_level": {"label": "Ciberdefesa", "suffix": "", "invert": false},
 	"ally_relations": {"label": "Rel. Aliados", "suffix": "", "invert": false},
 	"rival_relations": {"label": "Rel. Rivais", "suffix": "", "invert": false},
+	"aggressor_rel": {"label": "Rel. Agressor", "suffix": "", "invert": false},
+	"partner_rel": {"label": "Rel. Parceiro", "suffix": "", "invert": false},
+	"target_rel": {"label": "Rel. Destino", "suffix": "", "invert": false},
 	"arms_race_index": {"label": "Corrida Arm.", "suffix": "", "invert": true},
 	"global_tension": {"label": "Tensão Global", "suffix": "", "invert": true}
 }
@@ -241,6 +249,193 @@ func show_random_event(ev: Dictionary, era: int = 1) -> void:
 
 	_clear_choices()
 	for ch_var: Variant in (ev.get("choices", []) as Array):
+		var ch: Dictionary = ch_var as Dictionary
+		_choices_box.add_child(_build_decision_plate(ch, era, pal, disp_f, mono_f))
+
+	if _audio_mgr != null:
+		_audio_mgr.call("play_sfx", "turn_advance")
+	visible = true
+
+
+func show_storylet(st: Dictionary, era: int = 1) -> void:
+	_modal_mode = "storylet"
+	_current_id = str(st.get("id", ""))
+	_apply_safe_insets()
+
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(era)
+	var disp_f: Font = HollowayThemeScript.get_font_display(era)
+	var mono_f: Font = HollowayThemeScript.get_font_mono()
+	var fam: String = str(st.get("family", "opportunity"))
+	var tint: Color = pal["accent"] as Color
+	var queue_txt: String = "CRÔNICA HISTÓRICA"
+	var lead_txt: String = "Defina a posição oficial do Estado:"
+	if fam == "faustian_pact":
+		tint = pal["danger"] as Color
+		queue_txt = "PACTO FAUSTIANO"
+		lead_txt = "Solução de emergência com alto preço histórico futuro:"
+	elif fam == "intergenerational_scar":
+		tint = pal["accent"] as Color
+		queue_txt = "MEMÓRIA HISTÓRICA · ECO"
+		lead_txt = "Uma decisão de décadas atrás voltou à mesa do Conselho:"
+	elif fam == "dramatic_twist":
+		tint = pal["warn"] as Color
+		queue_txt = "REVIRAVOLTA ESTRATÉGICA"
+		lead_txt = "O cenário mundial mudou bruscamente; responda com precisão:"
+	elif fam == "opportunity":
+		tint = pal["ok"] as Color
+	elif fam == "unexpected":
+		tint = pal["warn"] as Color
+
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.92, tint))
+	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
+	_badge_lbl.text = StoryletEngineScript.get_family_badge_pt(fam)
+	_badge_lbl.add_theme_color_override("font_color", tint)
+	if disp_f != null:
+		_badge_lbl.add_theme_font_override("font", disp_f)
+		_title_lbl.add_theme_font_override("font", disp_f)
+
+	_queue_lbl.text = queue_txt
+	_queue_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+	if mono_f != null:
+		_queue_lbl.add_theme_font_override("font", mono_f)
+
+	_title_lbl.text = str(st.get("title", "Despacho Estratégico"))
+	_title_lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
+	_desc_lbl.text = str(st.get("description", ""))
+	_desc_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+
+	_lead_note_lbl.visible = true
+	_lead_note_lbl.text = lead_txt
+	_lead_note_lbl.add_theme_color_override("font_color", tint)
+
+	_clear_choices()
+	for ch_var: Variant in (st.get("choices", []) as Array):
+		var ch: Dictionary = ch_var as Dictionary
+		_choices_box.add_child(_build_decision_plate(ch, era, pal, disp_f, mono_f))
+
+	if _audio_mgr != null:
+		_audio_mgr.call("play_sfx", "crisis_alert" if (fam == "faustian_pact" or fam == "dramatic_twist") else "turn_advance")
+	visible = true
+
+
+func show_flashpoint(fp: Dictionary, era: int = 1) -> void:
+	_modal_mode = "flashpoint"
+	_current_id = str(fp.get("id", ""))
+	_apply_safe_insets()
+
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(era)
+	var disp_f: Font = HollowayThemeScript.get_font_display(era)
+	var mono_f: Font = HollowayThemeScript.get_font_mono()
+	var dng: Color = pal["danger"] as Color
+
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.94, dng))
+	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
+	_badge_lbl.text = "INCIDENTE DE NEUTRALIDADE · MAPA AO VIVO"
+	_badge_lbl.add_theme_color_override("font_color", dng)
+	if disp_f != null:
+		_badge_lbl.add_theme_font_override("font", disp_f)
+		_title_lbl.add_theme_font_override("font", disp_f)
+
+	_queue_lbl.text = str(fp.get("map_tag", "ALERTA DE GUERRA")).to_upper()
+	_queue_lbl.add_theme_color_override("font_color", pal["warn"] as Color)
+	if mono_f != null:
+		_queue_lbl.add_theme_font_override("font", mono_f)
+
+	_title_lbl.text = str(fp.get("title", "Incidente de Neutralidade"))
+	_title_lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
+	_desc_lbl.text = str(fp.get("description", ""))
+	_desc_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+
+	_lead_note_lbl.visible = true
+	_lead_note_lbl.text = "Relógio pausado automaticamente · Como sua nação responderá a %s?" % str(fp.get("aggressor_name", "a potência agressora"))
+	_lead_note_lbl.add_theme_color_override("font_color", pal["warn"] as Color)
+
+	_clear_choices()
+	for ch_var: Variant in (fp.get("choices", []) as Array):
+		var ch: Dictionary = ch_var as Dictionary
+		_choices_box.add_child(_build_decision_plate(ch, era, pal, disp_f, mono_f))
+
+	if _audio_mgr != null:
+		_audio_mgr.call("play_sfx", "crisis_alert")
+	visible = true
+
+
+func show_clarification_dispatch(disp: Dictionary, era: int = 1) -> void:
+	_modal_mode = "clarification"
+	_current_id = str(disp.get("id", ""))
+	_apply_safe_insets()
+
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(era)
+	var disp_f: Font = HollowayThemeScript.get_font_display(era)
+	var mono_f: Font = HollowayThemeScript.get_font_mono()
+	var warn: Color = pal["warn"] as Color
+
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.94, warn))
+	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
+	_badge_lbl.text = "PEDIDO DE ESCLARECIMENTO · FOGO AMIGO"
+	_badge_lbl.add_theme_color_override("font_color", warn)
+	if disp_f != null:
+		_badge_lbl.add_theme_font_override("font", disp_f)
+		_title_lbl.add_theme_font_override("font", disp_f)
+
+	_queue_lbl.text = str(disp.get("target_name", "EMBAIXADA")).to_upper()
+	_queue_lbl.add_theme_color_override("font_color", pal["accent_secondary"] as Color)
+	if mono_f != null:
+		_queue_lbl.add_theme_font_override("font", mono_f)
+
+	_title_lbl.text = str(disp.get("title", "Despacho Diplomático Urgente"))
+	_title_lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
+	_desc_lbl.text = str(disp.get("description", ""))
+	_desc_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+
+	_lead_note_lbl.visible = true
+	_lead_note_lbl.text = "O embaixador de %s aguarda nota oficial da chancelaria:" % str(disp.get("target_name", "país vizinho"))
+	_lead_note_lbl.add_theme_color_override("font_color", warn)
+
+	_clear_choices()
+	for ch_var: Variant in (disp.get("choices", []) as Array):
+		var ch: Dictionary = ch_var as Dictionary
+		_choices_box.add_child(_build_decision_plate(ch, era, pal, disp_f, mono_f))
+
+	if _audio_mgr != null:
+		_audio_mgr.call("play_sfx", "crisis_alert")
+	visible = true
+
+
+func show_inbound_dilemma(dil: Dictionary, era: int = 1) -> void:
+	_modal_mode = "inbound_dilemma"
+	_current_id = str(dil.get("id", ""))
+	_apply_safe_insets()
+
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(era)
+	var disp_f: Font = HollowayThemeScript.get_font_display(era)
+	var mono_f: Font = HollowayThemeScript.get_font_mono()
+	var sec_col: Color = pal["accent_secondary"] as Color
+
+	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.94, sec_col))
+	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
+	_badge_lbl.text = str(dil.get("sender_badge", "MISSÃO DIPLOMÁTICA ESTRANGEIRA"))
+	_badge_lbl.add_theme_color_override("font_color", sec_col)
+	if disp_f != null:
+		_badge_lbl.add_theme_font_override("font", disp_f)
+		_title_lbl.add_theme_font_override("font", disp_f)
+
+	_queue_lbl.text = "EMISSÁRIO EM SOLO"
+	_queue_lbl.add_theme_color_override("font_color", pal["accent"] as Color)
+	if mono_f != null:
+		_queue_lbl.add_theme_font_override("font", mono_f)
+
+	_title_lbl.text = str(dil.get("title", "Proposta Diplomática Estrangeira"))
+	_title_lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
+	_desc_lbl.text = str(dil.get("description", ""))
+	_desc_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+
+	_lead_note_lbl.visible = true
+	_lead_note_lbl.text = "Aceitar a proposta inclina o favorecimento diplomático ao bloco de %s." % str(dil.get("sender_name", "remetente"))
+	_lead_note_lbl.add_theme_color_override("font_color", sec_col)
+
+	_clear_choices()
+	for ch_var: Variant in (dil.get("choices", []) as Array):
 		var ch: Dictionary = ch_var as Dictionary
 		_choices_box.add_child(_build_decision_plate(ch, era, pal, disp_f, mono_f))
 
@@ -580,6 +775,14 @@ func _build_decision_plate(choice: Dictionary, era: int, pal: Dictionary, disp_f
 		visible = false
 		if _modal_mode == "random_event":
 			random_event_choice_selected.emit(_current_id, ch_id)
+		elif _modal_mode == "storylet":
+			storylet_choice_selected.emit(_current_id, ch_id)
+		elif _modal_mode == "flashpoint":
+			flashpoint_choice_selected.emit(_current_id, ch_id)
+		elif _modal_mode == "clarification":
+			clarification_choice_selected.emit(_current_id, ch_id)
+		elif _modal_mode == "inbound_dilemma":
+			inbound_dilemma_choice_selected.emit(_current_id, ch_id)
 		elif _modal_mode == "occupation":
 			occupation_choice_selected.emit(_current_id, ch_id)
 		else:
@@ -633,6 +836,31 @@ func _build_decision_plate(choice: Dictionary, era: int, pal: Dictionary, disp_f
 	desc_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
 	cv.add_child(desc_lbl)
 
+	var has_scar: bool = bool(choice.get("adds_permanent_scar", false)) or not (choice.get("memory_tags_add", []) as Array).is_empty()
+	if has_scar:
+		var scar_row: HBoxContainer = IconRegistryScript.make_icon_label_row(
+			"scroll",
+			"Grava Memória Histórica permanente (ecoará nas próximas Eras)",
+			pal["warn"] as Color,
+			pal["warn"] as Color,
+			23,
+			22
+		)
+		scar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_child(scar_row)
+
+	if bool(choice.get("tilts_favor_to_sender", false)):
+		var fav_row: HBoxContainer = IconRegistryScript.make_icon_label_row(
+			"handshake",
+			"Inclina favorecimento diplomático ao bloco remetente",
+			pal["accent_secondary"] as Color,
+			pal["accent_secondary"] as Color,
+			23,
+			22
+		)
+		fav_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_child(fav_row)
+
 	var flow: HFlowContainer = HFlowContainer.new()
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flow.add_theme_constant_override("h_separation", 14)
@@ -654,6 +882,15 @@ func _build_decision_plate(choice: Dictionary, era: int, pal: Dictionary, disp_f
 			continue
 		if eff_key == "open_hostile_war":
 			_add_special_chip(flow, "Abre Frente Militar", pal["danger"] as Color, mono_f)
+			continue
+		if eff_key == "open_war_aggressor":
+			_add_special_chip(flow, "Guerra contra Agressor", pal["danger"] as Color, mono_f)
+			continue
+		if eff_key == "impose_aggressor_embargo":
+			_add_special_chip(flow, "Embargo Comercial", pal["warn"] as Color, mono_f)
+			continue
+		if eff_key == "escort_patrol_bonus":
+			_add_special_chip(flow, "Escolta Naval Ativa", pal["ok"] as Color, mono_f)
 			continue
 
 		var val: float = float(effects[eff_key])

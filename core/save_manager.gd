@@ -6,9 +6,10 @@ extends RefCounted
 ## - Verifica integridade SHA-256 no carregamento e recupera automaticamente de .bak em caso de falha.
 
 const GameStateScript = preload("res://core/game_state.gd")
+const RecapGeneratorScript = preload("res://core/recap_generator.gd")
 
-const CURRENT_SCHEMA_VERSION: int = 4
-const APP_VERSION: String = "0.6.0-liquid-glass"
+const CURRENT_SCHEMA_VERSION: int = 6
+const APP_VERSION: String = "1.0.0-offline-retention"
 const DEFAULT_SAVE_DIR: String = "user://saves"
 const DEFAULT_SAVE_PATH: String = "user://saves/autosave.json"
 
@@ -220,13 +221,20 @@ static func peek_save_summary(catalog: RefCounted = null, save_path: String = DE
 		"exists": true,
 		"country_id": cid,
 		"country_name": cname,
+		"phase_index": st.phase_index,
+		"phase_id": st.phase_id,
+		"phase_label": st.get_phase_short_label(),
+		"is_endgame_infinite": st.is_endgame_infinite,
 		"era": st.era,
 		"turn": st.turn,
 		"max_turns": st.max_turns_in_era,
 		"year": st.year,
 		"date_label": st.get_date_label(),
 		"difficulty_mode": st.difficulty_mode,
-		"timeline_mode": st.timeline_mode
+		"timeline_mode": st.timeline_mode,
+		"mastery_level": int(st.mastery_level),
+		"is_weekly_challenge": typeof(st.weekly_challenge_meta) == TYPE_DICTIONARY,
+		"cliffhanger_hook": RecapGeneratorScript.build_cliffhanger_hook(st, catalog)
 	}
 
 
@@ -350,6 +358,95 @@ static func _migrate_if_needed(root: Dictionary, from_version: int) -> Dictionar
 	var cur_st: Dictionary = (result.get("state", {}) as Dictionary).duplicate(true)
 	if not cur_st.has("oil_industry_level"):
 		cur_st["oil_industry_level"] = 0
+	if from_version < 5 or not cur_st.has("phase_index"):
+		var leg_era: int = clampi(int(cur_st.get("era", 1)), 1, 3)
+		var leg_turn: int = maxi(1, int(cur_st.get("turn", 1)))
+		var leg_vic: bool = bool(cur_st.get("victory_completed", false))
+		if leg_era == 1:
+			cur_st["phase_index"] = 1
+			cur_st["phase_id"] = "era_1_ww2"
+			cur_st["is_peace_phase"] = false
+			cur_st["is_endgame_infinite"] = false
+			cur_st["max_turns_in_era"] = maxi(32, leg_turn)
+		elif leg_era == 2:
+			cur_st["phase_index"] = 3
+			cur_st["phase_id"] = "era_2_coldwar"
+			cur_st["is_peace_phase"] = false
+			cur_st["is_endgame_infinite"] = false
+			cur_st["max_turns_in_era"] = maxi(48, leg_turn)
+		elif leg_vic:
+			cur_st["phase_index"] = 6
+			cur_st["phase_id"] = "endgame_infinite"
+			cur_st["is_peace_phase"] = false
+			cur_st["is_endgame_infinite"] = true
+			cur_st["max_turns_in_era"] = 0
+			cur_st["victory_completed"] = false
+			cur_st["achieved_victory_record"] = cur_st.get("ending_record", null)
+		else:
+			cur_st["phase_index"] = 5
+			cur_st["phase_id"] = "era_3_ww3"
+			cur_st["is_peace_phase"] = false
+			cur_st["is_endgame_infinite"] = false
+			cur_st["max_turns_in_era"] = maxi(40, leg_turn)
+		if not cur_st.has("active_megaproject"):
+			cur_st["active_megaproject"] = null
+		if not cur_st.has("paused_megaprojects"):
+			cur_st["paused_megaprojects"] = {}
+		if not cur_st.has("completed_megaproject_ids"):
+			cur_st["completed_megaproject_ids"] = []
+		if not cur_st.has("completed_megaproject_counts"):
+			cur_st["completed_megaproject_counts"] = {}
+		if not cur_st.has("war_exhaustion_turns"):
+			cur_st["war_exhaustion_turns"] = 0
+		if not cur_st.has("anti_hegemony_coalition"):
+			cur_st["anti_hegemony_coalition"] = {"active": false, "members": [], "calm_turns": 0}
+		if not cur_st.has("turns_since_last_election"):
+			cur_st["turns_since_last_election"] = 0
+		if not cur_st.has("pending_midterm_election"):
+			cur_st["pending_midterm_election"] = false
+		if not cur_st.has("pending_ai_sabotage_warning"):
+			cur_st["pending_ai_sabotage_warning"] = null
+		if not cur_st.has("achieved_victory_record"):
+			cur_st["achieved_victory_record"] = null
+		if not cur_st.has("easy_reconstructions_used"):
+			cur_st["easy_reconstructions_used"] = 0
+	if from_version < 6:
+		if not cur_st.has("memory_tags"):
+			cur_st["memory_tags"] = []
+		if not cur_st.has("memory_ledger"):
+			cur_st["memory_ledger"] = {}
+		if not cur_st.has("seen_storylet_ids"):
+			cur_st["seen_storylet_ids"] = []
+		if not cur_st.has("completed_unique_storylet_ids"):
+			cur_st["completed_unique_storylet_ids"] = []
+		if not cur_st.has("pending_storylet"):
+			cur_st["pending_storylet"] = null
+		if not cur_st.has("storylet_cooldown_turns"):
+			cur_st["storylet_cooldown_turns"] = 1
+		if not cur_st.has("campaign_heat"):
+			cur_st["campaign_heat"] = 20.0
+		if not cur_st.has("comfortable_streak_turns"):
+			cur_st["comfortable_streak_turns"] = 0
+		if not cur_st.has("faustian_cooldown_turns"):
+			cur_st["faustian_cooldown_turns"] = 0
+		if not cur_st.has("alt_bulletin_acknowledged"):
+			cur_st["alt_bulletin_acknowledged"] = false
+		if not cur_st.has("active_flashpoint"):
+			cur_st["active_flashpoint"] = null
+		if not cur_st.has("pending_clarification_dispatch"):
+			cur_st["pending_clarification_dispatch"] = null
+		if not cur_st.has("flashpoint_cooldown_turns"):
+			cur_st["flashpoint_cooldown_turns"] = 2
+		if not cur_st.has("clarification_cooldown_turns"):
+			cur_st["clarification_cooldown_turns"] = 3
+		if not cur_st.has("active_inbound_diplomatic_mission"):
+			cur_st["active_inbound_diplomatic_mission"] = null
+		if not cur_st.has("pending_inbound_dilemma"):
+			cur_st["pending_inbound_dilemma"] = null
+		if not cur_st.has("inbound_mission_cooldown_weeks"):
+			cur_st["inbound_mission_cooldown_weeks"] = 8
+		if not cur_st.has("embargoed_by_countries"):
+			cur_st["embargoed_by_countries"] = {}
 	result["state"] = cur_st
 	result["schema_version"] = CURRENT_SCHEMA_VERSION
 	return result

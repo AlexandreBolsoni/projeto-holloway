@@ -274,10 +274,24 @@ static func run(t: RefCounted) -> void:
 	var r9: Dictionary = EndingSystemScript.update_turn_streaks_and_check_defeat(d9, catalog)
 	t.assert_true(bool(r9.get("defeated", false)) and str(r9.get("ending_id", "")) == "defeat_bankruptcy", "Final 9 deve ser Falência Soberana após Caixa < -$ 150M sustentado")
 
-	# Save v4 Round-Trip + v3 -> v4 Migration
+	# Save v5 Round-Trip + v4 -> v5 Migration
 	SaveManagerScript.save_game(e3, TEST_V4_SAVE)
-	var loaded_v4: Dictionary = SaveManagerScript.load_game(TEST_V4_SAVE)
-	t.assert_true(bool(loaded_v4.get("ok", false)) and int(loaded_v4.get("schema_version", 0)) == 4, "Save schema v4 deve gravar e recarregar o dossiê completo")
+	var loaded_v5: Dictionary = SaveManagerScript.load_game(TEST_V4_SAVE)
+	t.assert_true(bool(loaded_v5.get("ok", false)) and int(loaded_v5.get("schema_version", 0)) == SaveManagerScript.CURRENT_SCHEMA_VERSION, "Save schema v5 deve gravar e recarregar o dossiê completo")
+
+	var v4_dict: Dictionary = e3.to_dict()
+	v4_dict.erase("phase_index")
+	v4_dict.erase("phase_id")
+	v4_dict.erase("active_megaproject")
+	v4_dict["era"] = 2
+	v4_dict["max_turns_in_era"] = 20
+	var f_v4: FileAccess = FileAccess.open(TEST_V4_SAVE, FileAccess.WRITE)
+	if f_v4 != null:
+		f_v4.store_string(JSON.stringify({"schema_version": 4, "saved_at": "2026-11-27T18:00:00", "app_version": "0.7.0", "state": v4_dict}, "\t"))
+		f_v4.close()
+	var mig_v4: Dictionary = SaveManagerScript.load_game(TEST_V4_SAVE)
+	t.assert_true(bool(mig_v4.get("ok", false)) and int(mig_v4.get("migrated_from", 0)) == 4, "Save legado v4 deve migrar sem perda para schema v5")
+	t.assert_eq(int((mig_v4["state"] as RefCounted).phase_index), 3, "Save v4 na Era 2 deve mapear para Fase 3 (era_2_coldwar)")
 	SaveManagerScript.delete_save(TEST_V4_SAVE)
 
 	# 9. UI Instantiation & >= 22px Typography Check on New/Expanded Screens

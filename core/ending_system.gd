@@ -5,6 +5,7 @@ extends RefCounted
 
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
 const DiplomacySystemScript = preload("res://core/diplomacy_system.gd")
+const MegaprojectSystemScript = preload("res://core/megaproject_system.gd")
 
 
 static func update_turn_streaks_and_check_defeat(
@@ -27,22 +28,50 @@ static func update_turn_streaks_and_check_defeat(
 	state.collapse_streaks = streaks
 
 	var warnings: Array[String] = []
+	# 2-turn preventive early alerts before critical collapse thresholds
 	if state.defensive_fronts_lost_in_era == 1:
-		warnings.append("ALERTA DE CAPITULAÇÃO: 1 frente defensiva rompida nesta Era! Perder uma 2ª frente defensiva causará rendição territorial.")
+		warnings.append("ALERTA DE CAPITULAÇÃO: 1 frente defensiva rompida nesta fase! Perder uma 2ª frente defensiva causará rendição territorial.")
+	else:
+		for f_var: Variant in state.fronts:
+			var fd: Dictionary = f_var as Dictionary
+			if str(fd.get("status", "")) == "active" and not bool(fd.get("is_player_invasion", false)) and float(fd.get("progress", 0.0)) <= -60.0:
+				warnings.append("FRENTE DEFENSIVA CRÍTICA (%.0f%%): reforce imediatamente para evitar rompimento!" % float(fd.get("progress", 0.0)))
+				break
+
 	if int(streaks["low_approval"]) > 0:
 		warnings.append("RISCO DE GOLPE DE ESTADO: Aprovação abaixo de 15%% (%d/%d turnos para queda do governo)!" % [
 			int(streaks["low_approval"]),
 			collapse_limit if defeat_enabled else 3
 		])
+	elif approval < 22.0:
+		warnings.append("PRÉ-ALERTA POLÍTICO: Aprovação em %.0f%% — se cair abaixo de 15%%, iniciará contagem de Golpe de Estado." % approval)
+
 	if int(streaks["low_loyalty"]) > 0:
 		warnings.append("MOTIM MINISTERIAL IMINENTE: Lealdade média do Gabinete abaixo de 20%% (%d/2 turnos)!" % int(streaks["low_loyalty"]))
+
 	if int(streaks["bankruptcy"]) > 0:
 		warnings.append("COLAPSO DO TESOURO: Caixa abaixo de -$ 150M (%d/%d turnos para Falência Soberana)!" % [
 			int(streaks["bankruptcy"]),
 			collapse_limit if defeat_enabled else 3
 		])
+	elif treasury < -95.0:
+		warnings.append("PRÉ-ALERTA FISCAL: Caixa em -$ %.0fM — se cair abaixo de -$ 150M, iniciará contagem de Falência Soberana." % absf(treasury))
 
 	if not defeat_enabled:
+		# Easy Mode (Recruta): Assisted Reconstruction Package instead of abrupt Game Over!
+		var needs_bailout: bool = (
+			state.defensive_fronts_lost_in_era >= 2
+			or int(streaks["low_approval"]) >= 3
+			or int(streaks["bankruptcy"]) >= 3
+			or int(streaks["low_loyalty"]) >= 2
+		)
+		if needs_bailout:
+			state.nation["treasury"] = maxf(float(state.nation.get("treasury", 0.0)), -35.0)
+			state.nation["approval"] = maxf(float(state.nation.get("approval", 50.0)), 34.0)
+			state.defensive_fronts_lost_in_era = mini(state.defensive_fronts_lost_in_era, 1)
+			state.collapse_streaks = {"low_approval": 0, "low_loyalty": 0, "bankruptcy": 0}
+			state.easy_reconstructions_used += 1
+			warnings.append("PLANO EMERGENCIAL DE RECONSTRUÇÃO (Modo Recruta): o Estado renegociou a crise e evitou a queda do governo!")
 		return {"defeated": false, "warnings": warnings}
 
 	var defeat_id: String = ""
@@ -111,12 +140,15 @@ static func evaluate_victory_ending(state: RefCounted, catalog: RefCounted) -> D
 static func compute_superpower_ranking(state: RefCounted, catalog: RefCounted) -> Dictionary:
 	var table: Array = []
 	var n: Dictionary = state.nation
+	var mp_rank_bonus: float = float(MegaprojectSystemScript.compute_permanent_bonuses(state, catalog).get("ranking_score_bonus", 0.0))
 	var p_score: float = (
 		float(int(n.get("divisions", 4))) * 16.0
 		+ float(state.get_total_units_in_service()) * 18.0
 		+ float(n.get("industry", 40.0)) * 1.4
 		+ float(n.get("research", 35.0)) * 1.3
 		+ float(state.conquered_tributes.size()) * 35.0
+		+ float(state.completed_megaproject_ids.size()) * 22.0
+		+ mp_rank_bonus
 	)
 	table.append({"id": state.player_country_id, "score": p_score})
 
@@ -189,11 +221,17 @@ static func build_ending_record(
 				(h.get("auto_unlocked_modules", []) as Array).size()
 			])
 
-	timeline_highlights.append("%s · Posição Global #%d de %d potências · Dificuldade: %s." % [
+	if not state.completed_megaproject_ids.is_empty():
+		timeline_highlights.append("Obras Históricas: %d Megaprojeto(s) Nacional(is) concluído(s)." % state.completed_megaproject_ids.size())
+
+	var mastery_lvl: int = int(state.mastery_level)
+	var mastery_note: String = (" · Maestria %d/10" % mastery_lvl) if mastery_lvl > 0 else ""
+	timeline_highlights.append("%s · Posição Global #%d de %d potências · Dificuldade: %s%s." % [
 		state.get_date_label(),
 		int(rank_info.get("player_rank", 1)),
 		int(rank_info.get("total_nations", 9)),
-		str(DifficultyConfigScript.get_params(state.difficulty_mode).get("label", "Médio"))
+		str(DifficultyConfigScript.get_params(state.difficulty_mode).get("label", "Médio")),
+		mastery_note
 	])
 
 	var final_score: float = (
@@ -218,7 +256,9 @@ static func build_ending_record(
 		"timeline_highlights": timeline_highlights,
 		"final_score": roundf(final_score * 10.0) / 10.0,
 		"ended_at_date": state.get_date_label(),
-		"total_turns": state.total_turns_elapsed
+		"total_turns": state.total_turns_elapsed,
+		"mastery_level": mastery_lvl,
+		"is_weekly_challenge": (typeof(state.weekly_challenge_meta) == TYPE_DICTIONARY)
 	}
 
 

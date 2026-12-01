@@ -2,6 +2,8 @@ class_name CombatResolver
 extends RefCounted
 
 const DiplomacySystemScript = preload("res://core/diplomacy_system.gd")
+const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
+const MegaprojectSystemScript = preload("res://core/megaproject_system.gd")
 
 
 static func resolve_fronts(
@@ -51,6 +53,14 @@ static func resolve_fronts(
 		var doctrine_mult: float = (1.0 + armored_bonus) if vtype == "tank" else (1.08 if vtype == "aircraft" else 1.05)
 		total_arsenal_power += float(units) * (score / 3.2) * doctrine_mult * reliability_factor * deprecation_factor
 
+	var mp_bonuses: Dictionary = MegaprojectSystemScript.compute_permanent_bonuses(state, null)
+	var diff_params: Dictionary = DifficultyConfigScript.get_effective_params(state.difficulty_mode, int(state.mastery_level))
+	var counterattack_enabled: bool = bool(diff_params.get("counterattack_enabled", true))
+	var mastery_enemy_mult: float = float(diff_params.get("enemy_front_power_mult", 1.0))
+	var coal_dict: Dictionary = state.anti_hegemony_coalition as Dictionary
+	var coal_active: bool = bool(coal_dict.get("active", false))
+	var coal_members: Array = coal_dict.get("members", []) as Array
+
 	var arsenal_power_per_front: float = total_arsenal_power / float(active_count)
 	var allied_def_info: Dictionary = DiplomacySystemScript.compute_allied_defense_support(state)
 	var allied_def_bonus_total: float = float(allied_def_info.get("defense_power_bonus", 0.0))
@@ -70,9 +80,20 @@ static func resolve_fronts(
 		var infantry_power: float = float(assigned_divs) * 14.0
 		var offensive_active: bool = bool(front.get("offensive_launched", false))
 		var offensive_mult: float = 1.15 if (offensive_active and bool(front.get("offensive_fueled", true))) else (1.05 if offensive_active else 1.0)
-		var raw_player_power: float = (infantry_power + arsenal_power_per_front + allied_front_power) * offensive_mult
+		var def_dome_mult: float = (1.0 + float(mp_bonuses.get("defensive_front_bonus", 0.0))) if is_defensive_front else 1.0
+		var sat_mult: float = 1.0 + float(mp_bonuses.get("air_naval_combat_bonus", 0.0))
+		var raw_player_power: float = (infantry_power + arsenal_power_per_front * sat_mult + allied_front_power) * offensive_mult * def_dome_mult
 		var effective_player_power: float = raw_player_power * defense_mult * supply_factor * cyber_factor
-		var enemy_strength: float = float(front.get("enemy_strength", 65.0))
+		var enemy_strength: float = roundf(float(front.get("enemy_strength", 65.0)) * mastery_enemy_mult * 10.0) / 10.0
+		var opp_id_f: String = str(front.get("opponent_country_id", ""))
+		var counterattack_triggered: bool = false
+		var coalition_boosted: bool = false
+		if counterattack_enabled and assigned_divs == 0:
+			enemy_strength = roundf(enemy_strength * 1.22 * 10.0) / 10.0
+			counterattack_triggered = true
+		if coal_active and coal_members.has(opp_id_f):
+			enemy_strength = roundf(enemy_strength * 1.25 * 10.0) / 10.0
+			coalition_boosted = true
 
 		var power_sum: float = maxf(15.0, effective_player_power + enemy_strength)
 		var delta_cap: float = 24.0 * clampf(step_scale, 0.15, 1.0)
@@ -138,6 +159,10 @@ static func resolve_fronts(
 			summary_parts.append("Suprimentos críticos reduziram a eficiência em -35%.")
 		if cyber_factor < 1.0:
 			summary_parts.append("Interferência cibernética reduziu o comando tático em -10%.")
+		if counterattack_triggered:
+			summary_parts.append("CONTRA-OFENSIVA DA IA: linha desguarnecida (0 divisões) sofreu assalto tático (+22% força inimiga)!")
+		if coalition_boosted:
+			summary_parts.append("Aliança Defensiva da Coalizão Anti-Hegemônica reforçou o adversário em +25%.")
 		for note: String in breakdown_notes:
 			summary_parts.append(note)
 		for dep_note: String in deprecation_notes:

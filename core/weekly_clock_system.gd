@@ -12,6 +12,7 @@ const CabinetSystemScript = preload("res://core/cabinet_system.gd")
 const CombatResolverScript = preload("res://core/combat_resolver.gd")
 const DiplomacySystemScript = preload("res://core/diplomacy_system.gd")
 const RandomEventSystemScript = preload("res://core/random_event_system.gd")
+const NeutralityFlashpointsScript = preload("res://core/neutrality_flashpoints.gd")
 const ProductionPlannerScript = preload("res://core/production_planner.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
 
@@ -140,12 +141,22 @@ static func tick(
 
 
 static func _is_clock_blocked_by_modal(state: RefCounted) -> bool:
-	if state.game_over or state.victory_completed or state.era_transition_ready:
+	if state.game_over or state.victory_completed or state.era_transition_ready or state.pending_midterm_election:
 		return true
 	if not state.get_unresolved_crises().is_empty():
 		return true
 	if typeof(state.pending_random_event) == TYPE_DICTIONARY:
 		return true
+	if typeof(state.pending_storylet) == TYPE_DICTIONARY:
+		return true
+	if typeof(state.pending_inbound_dilemma) == TYPE_DICTIONARY:
+		return true
+	if typeof(state.pending_clarification_dispatch) == TYPE_DICTIONARY:
+		return true
+	if typeof(state.active_flashpoint) == TYPE_DICTIONARY:
+		var fp_d: Dictionary = state.active_flashpoint as Dictionary
+		if str(fp_d.get("phase", "")) == "awaiting_decision":
+			return true
 	if typeof(state.pending_occupation_choice) == TYPE_DICTIONARY:
 		return true
 	return false
@@ -164,7 +175,15 @@ static func advance_one_week(
 	if state.current_week < WEEKS_PER_QUARTER:
 		state.current_week += 1
 		state.random_event_cooldown_weeks = maxi(0, state.random_event_cooldown_weeks - 1)
+		state.inbound_mission_cooldown_weeks = maxi(0, state.inbound_mission_cooldown_weeks - 1)
 		var wk: int = state.current_week
+
+		# 0. AI-Initiated Inbound Diplomatic Flight (Week 3 or Week 11 when cooldown elapsed)
+		if (wk == 3 or wk == 11) and forced_attack_roll < 0.0 and not _is_clock_blocked_by_modal(state):
+			var inb_res: Dictionary = DiplomacySystemScript.try_start_inbound_ai_mission(state, catalog, "", false)
+			if bool(inb_res.get("ok", false)):
+				var inb_m: Dictionary = inb_res.get("mission", {}) as Dictionary
+				events.append("MISSÃO DIPLOMÁTICA ESTRANGEIRA: Aeronave de %s a caminho da capital!" % str(inb_m.get("sender_name", "Potência")))
 
 		# 1. Mid-quarter AI-vs-AI live skirmishes & war outbreaks + weekly auto-production (Week 4 and Week 8)
 		if wk == 4 or wk == 8:
@@ -210,8 +229,14 @@ static func advance_one_week(
 					str(organic_ev.get("title", "Evento Nacional"))
 				])
 
+		# 2B. Neutrality Flashpoint on Week 7 when non-aligned and world tension is burning
+		if wk == 7 and forced_attack_roll < 0.0 and state.player_bloc == "non_aligned" and not state.is_peace_phase and not _is_clock_blocked_by_modal(state):
+			var fp_ev: Dictionary = NeutralityFlashpointsScript.try_trigger_flashpoint(state, catalog)
+			if not fp_ev.is_empty():
+				events.append("INCIDENTE DE NEUTRALIDADE: %s!" % str(fp_ev.get("title", "Alerta Estratégico")))
+
 		# 3. Mid-quarter Surprise Hostile Attack against Player (Week 6 or Week 10 — only happens in real-time weekly flow!)
-		if (wk == 6 or wk == 10) and state.get_active_fronts_count() < 2:
+		if (wk == 6 or wk == 10) and not state.is_peace_phase and state.get_active_fronts_count() < 2:
 			var attack_tension_min: float = 58.0 if state.era == 1 else (78.0 if state.era == 2 else 62.0)
 			if state.global_tension >= attack_tension_min or forced_attack_roll >= 0.0:
 				var attacker_id: String = _pick_mid_turn_attacker(state)

@@ -6,6 +6,7 @@ extends RefCounted
 const DiplomacySystemScript = preload("res://core/diplomacy_system.gd")
 const GameStateScript = preload("res://core/game_state.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
+const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
 
 const LOT_AMOUNT: float = 12.0
 const MIN_EXPORTER_OUTPUT: float = 6.0
@@ -48,14 +49,25 @@ static func list_offers(
 		var ai_bloc: String = str(ai.get("bloc", "non_aligned"))
 		var at_war: bool = DiplomacySystemScript.has_active_front_against(state, cid)
 		var hostile_embargo: bool = rel <= -45.0
-		var blocked: bool = at_war or hostile_embargo
+		var coal_dict: Dictionary = state.anti_hegemony_coalition as Dictionary
+		var coal_members: Array = coal_dict.get("members", []) as Array
+		var coalition_embargo: bool = bool(coal_dict.get("active", false)) and coal_members.has(cid)
+		var ultimatum_embargo: bool = bool(state.embargoed_by_countries.get(cid, false))
+		var blocked: bool = at_war or hostile_embargo or coalition_embargo or ultimatum_embargo
 
 		var same_bloc: bool = state.player_bloc != "non_aligned" and ai_bloc == state.player_bloc
 		var price: float = 20.0
 		var tier_label: String = "COTAÇÃO PADRÃO"
 		if blocked:
-			price = 28.0
-			tier_label = "BLOQUEADO · GUERRA" if at_war else "BLOQUEADO · EMBARGO"
+			price = 32.0 if coalition_embargo else 28.0
+			if at_war:
+				tier_label = "BLOQUEADO · GUERRA"
+			elif ultimatum_embargo:
+				tier_label = "BLOQUEADO · ULTIMATO DE EMBARGO"
+			elif coalition_embargo:
+				tier_label = "BLOQUEADO · COALIZÃO ANTI-HEGEMÔNICA"
+			else:
+				tier_label = "BLOQUEADO · EMBARGO"
 		elif same_bloc or rel >= 35.0:
 			price = 14.0
 			tier_label = "PARCEIRO ALIADO (-30%)"
@@ -65,6 +77,10 @@ static func list_offers(
 		elif rel <= -20.0:
 			price = 25.0
 			tier_label = "ÁGIO DE TENSÃO (+25%)"
+
+		var mastery_price_mult: float = float(DifficultyConfigScript.get_mastery_modifiers(int(state.mastery_level)).get("market_price_mult", 1.0))
+		if mastery_price_mult > 1.0:
+			price = roundf(price * mastery_price_mult * 10.0) / 10.0
 
 		var purchase_key: String = "%s:%s" % [cid, resource_key]
 		var already_bought: bool = bool(state.market_purchases_this_turn.get(purchase_key, false))

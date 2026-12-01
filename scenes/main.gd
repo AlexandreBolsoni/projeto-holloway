@@ -10,10 +10,17 @@ const ProductionPlannerScript = preload("res://core/production_planner.gd")
 const BlocAIScript = preload("res://core/bloc_ai.gd")
 const DiplomacySystemScript = preload("res://core/diplomacy_system.gd")
 const MarketSystemScript = preload("res://core/market_system.gd")
+const MegaprojectSystemScript = preload("res://core/megaproject_system.gd")
+const CandidacySystemScript = preload("res://core/candidacy_system.gd")
 const RandomEventSystemScript = preload("res://core/random_event_system.gd")
+const StoryletEngineScript = preload("res://core/storylet_engine.gd")
+const NeutralityFlashpointsScript = preload("res://core/neutrality_flashpoints.gd")
 const WeeklyClockSystemScript = preload("res://core/weekly_clock_system.gd")
 const CrisisDirectorScript = preload("res://core/crisis_director.gd")
 const EraTransitionSystemScript = preload("res://core/era_transition_system.gd")
+const RecapGeneratorScript = preload("res://core/recap_generator.gd")
+const LegacyProfileManagerScript = preload("res://core/legacy_profile_manager.gd")
+const WeeklyChallengeSystemScript = preload("res://core/weekly_challenge_system.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
 const SettingsManagerScript = preload("res://core/settings_manager.gd")
 const PerformanceManagerScript = preload("res://core/performance_manager.gd")
@@ -37,6 +44,9 @@ const WorkshopTabScript = preload("res://scenes/ui/workshop_tab.gd")
 const CrisisModalScript = preload("res://scenes/ui/crisis_modal.gd")
 const TurnReportModalScript = preload("res://scenes/ui/turn_report_modal.gd")
 const EndingEpilogueModalScript = preload("res://scenes/ui/ending_epilogue_modal.gd")
+const RecapModalScript = preload("res://scenes/ui/recap_modal.gd")
+const LegacyHallModalScript = preload("res://scenes/ui/legacy_hall_modal.gd")
+const WeeklyChallengeModalScript = preload("res://scenes/ui/weekly_challenge_modal.gd")
 const SettingsModalScript = preload("res://scenes/ui/settings_modal.gd")
 const AdvisorOverlayScript = preload("res://scenes/ui/advisor_overlay.gd")
 const HelpBottomSheetScript = preload("res://scenes/ui/help_bottom_sheet.gd")
@@ -101,9 +111,15 @@ var _workshop_tab: Control
 var _crisis_modal: ColorRect
 var _turn_report_modal: ColorRect
 var _ending_modal: ColorRect
+var _recap_modal: ColorRect
+var _legacy_hall_modal: ColorRect
+var _weekly_challenge_modal: ColorRect
 var _shown_bulletin_campaign_id: String = ""
 var _shown_victory_campaign_id: String = ""
+var _recorded_legacy_campaign_id: String = ""
+var _last_legacy_result: Dictionary = {}
 var _shown_diplomatic_outcome_id: String = ""
+var _focused_flashpoint_id: String = ""
 
 var _advisor_layer: CanvasLayer
 var _advisor_overlay: Control
@@ -301,6 +317,9 @@ func _build_shell() -> void:
 	_country_tab.market_purchase_requested.connect(_on_market_purchase)
 	_country_tab.oil_industry_upgrade_requested.connect(_on_oil_industry_upgrade)
 	_country_tab.occupation_doctrine_changed.connect(_on_occupation_doctrine_changed)
+	_country_tab.megaproject_start_requested.connect(_on_megaproject_start)
+	_country_tab.megaproject_pause_toggled.connect(_on_megaproject_pause_toggled)
+	_country_tab.export_empire_requested.connect(_on_export_empire_summary)
 	_country_tab.help_requested.connect(func(_t: String, _i: Array) -> void: _open_advisor_help("country"))
 	_stage.add_child(_country_tab)
 
@@ -341,6 +360,7 @@ func _build_shell() -> void:
 	_candidacy_screen.name = "CandidacyScreen"
 	_candidacy_screen.visible = false
 	_candidacy_screen.candidacy_finished.connect(_on_candidacy_finished)
+	_candidacy_screen.midterm_election_completed.connect(_on_midterm_election_completed)
 	_candidacy_screen.back_requested.connect(_show_nation_select)
 	_candidacy_screen.help_requested.connect(func(_t: String, _i: Array) -> void: _open_advisor_help("candidacy"))
 	add_child(_candidacy_screen)
@@ -355,6 +375,8 @@ func _build_shell() -> void:
 	_title_screen.name = "TitleScreen"
 	_title_screen.continue_career_requested.connect(_on_continue_save)
 	_title_screen.new_career_requested.connect(_on_new_career_requested)
+	_title_screen.weekly_challenge_requested.connect(_open_weekly_challenge_modal)
+	_title_screen.legacy_hall_requested.connect(_open_legacy_hall_modal)
 	_title_screen.settings_requested.connect(_open_settings_modal)
 	add_child(_title_screen)
 
@@ -363,6 +385,10 @@ func _build_shell() -> void:
 	_crisis_modal.bind_audio(_audio_mgr)
 	_crisis_modal.choice_selected.connect(_on_crisis_choice)
 	_crisis_modal.random_event_choice_selected.connect(_on_random_event_choice)
+	_crisis_modal.storylet_choice_selected.connect(_on_storylet_choice)
+	_crisis_modal.flashpoint_choice_selected.connect(_on_flashpoint_choice)
+	_crisis_modal.clarification_choice_selected.connect(_on_clarification_choice)
+	_crisis_modal.inbound_dilemma_choice_selected.connect(_on_inbound_dilemma_choice)
 	_crisis_modal.occupation_choice_selected.connect(_on_occupation_doctrine_changed)
 	_crisis_modal.diplomatic_secret_pact_requested.connect(_on_secret_pact)
 	_crisis_modal.bulletin_acknowledged.connect(func() -> void: _refresh_all())
@@ -379,7 +405,26 @@ func _build_shell() -> void:
 	_ending_modal.bind_audio(_audio_mgr)
 	_ending_modal.return_to_title_requested.connect(_show_title_screen)
 	_ending_modal.inspect_map_requested.connect(func() -> void: _refresh_all())
+	_ending_modal.continue_endgame_infinite_requested.connect(_on_continue_endgame_infinite)
+	_ending_modal.export_empire_summary_requested.connect(_on_export_empire_summary)
 	add_child(_ending_modal)
+
+	_recap_modal = RecapModalScript.new()
+	_recap_modal.name = "RecapModal"
+	_recap_modal.bind_audio(_audio_mgr)
+	_recap_modal.continue_pressed.connect(func() -> void: _wake_map_viewport(1.2))
+	add_child(_recap_modal)
+
+	_legacy_hall_modal = LegacyHallModalScript.new()
+	_legacy_hall_modal.name = "LegacyHallModal"
+	_legacy_hall_modal.bind_audio(_audio_mgr)
+	add_child(_legacy_hall_modal)
+
+	_weekly_challenge_modal = WeeklyChallengeModalScript.new()
+	_weekly_challenge_modal.name = "WeeklyChallengeModal"
+	_weekly_challenge_modal.bind_audio(_audio_mgr)
+	_weekly_challenge_modal.start_weekly_requested.connect(_on_start_weekly_challenge)
+	add_child(_weekly_challenge_modal)
 
 	_advisor_layer = CanvasLayer.new()
 	_advisor_layer.name = "AdvisorLayer"
@@ -671,6 +716,8 @@ func _process(delta: float) -> void:
 		var has_live_motion: bool = (
 			not _clock_paused
 			or typeof(state.active_diplomatic_mission) == TYPE_DICTIONARY
+			or typeof(state.active_inbound_diplomatic_mission) == TYPE_DICTIONARY
+			or typeof(state.active_flashpoint) == TYPE_DICTIONARY
 			or bool(_world_map.call("is_camera_moving"))
 		)
 		if has_live_motion:
@@ -694,6 +741,9 @@ func _process(delta: float) -> void:
 		or (_crisis_modal != null and _crisis_modal.visible)
 		or (_turn_report_modal != null and _turn_report_modal.visible)
 		or (_ending_modal != null and _ending_modal.visible)
+		or (_recap_modal != null and _recap_modal.visible)
+		or (_legacy_hall_modal != null and _legacy_hall_modal.visible)
+		or (_weekly_challenge_modal != null and _weekly_challenge_modal.visible)
 		or (_advisor_overlay != null and _advisor_overlay.visible)
 		or (_settings_modal != null and _settings_modal.visible)
 		or (_help_sheet != null and _help_sheet.visible)
@@ -722,6 +772,36 @@ func _process(delta: float) -> void:
 			if active_tab == "map":
 				_refresh_tab_if_dirty("map")
 
+	# AI-Initiated Inbound Diplomatic Flight animation -> auto-pause & present bilateral dilemma on landing!
+	if typeof(state.active_inbound_diplomatic_mission) == TYPE_DICTIONARY and not modal_blocking:
+		var inb_step: Dictionary = DiplomacySystemScript.advance_inbound_ai_mission(state, catalog, delta * dip_mult)
+		if bool(inb_step.get("completed", false)):
+			_clock_paused = true
+			_sync_clock_ui_and_map()
+			if _audio_mgr != null:
+				_audio_mgr.play_sfx("turn_advance")
+			SaveManagerScript.save_game(state)
+			_refresh_all()
+			_present_next_modal_if_needed()
+
+	# Neutrality Flashpoint Live Map Animation -> focus camera, animate intercept/blast, then auto-pause & open dispatch!
+	if typeof(state.active_flashpoint) == TYPE_DICTIONARY and not modal_blocking:
+		var fp_cur: Dictionary = state.active_flashpoint as Dictionary
+		if str(fp_cur.get("phase", "")) == "animating_on_map":
+			var fp_uid: String = "%s_%d_%d" % [str(fp_cur.get("id", "")), state.total_turns_elapsed, state.current_week]
+			if _focused_flashpoint_id != fp_uid and _world_map != null:
+				_focused_flashpoint_id = fp_uid
+				var inter_d: Dictionary = fp_cur.get("intercept_px", {}) as Dictionary
+				_world_map.call("focus_pixel_smooth", Vector2(float(inter_d.get("x", 1024.0)), float(inter_d.get("y", 512.0))), false)
+			var fp_step: Dictionary = NeutralityFlashpointsScript.advance_flashpoint_animation(state, delta)
+			if bool(fp_step.get("completed_animation", false)):
+				_clock_paused = true
+				_sync_clock_ui_and_map()
+				if _audio_mgr != null:
+					_audio_mgr.play_sfx("crisis_alert")
+				_refresh_all()
+				_present_next_modal_if_needed()
+
 	if not modal_blocking and eff_speed > 0:
 		var clk_res: Dictionary = WeeklyClockSystemScript.tick(state, catalog, _week_accum_sec, delta, eff_speed, true)
 		_week_accum_sec = float(clk_res.get("accum_sec", 0.0))
@@ -740,13 +820,14 @@ func _process(delta: float) -> void:
 				_refresh_all()
 				if _present_next_modal_if_needed():
 					pass
-				elif state.era_transition_ready and state.era < 3:
-					var tr_res: Dictionary = EraTransitionSystemScript.transition_to_next_era(state, catalog, true)
-					_refresh_all()
-					if bool(tr_res.get("ok", false)) and typeof(tr_res.get("transition", null)) == TYPE_DICTIONARY:
-						_turn_report_modal.show_era_transition(tr_res["transition"] as Dictionary, state.era)
-				elif state.victory_completed and typeof(state.last_turn_report) == TYPE_DICTIONARY:
-					_turn_report_modal.show_report(state.last_turn_report as Dictionary, state)
+				elif state.era_transition_ready or state.victory_completed:
+					_clock_paused = true
+					_sync_clock_ui_and_map()
+					if state.victory_completed and typeof(state.ending_record) == TYPE_DICTIONARY:
+						_shown_victory_campaign_id = state.campaign_id
+						_present_ending_with_legacy(state.ending_record as Dictionary)
+					elif typeof(state.last_turn_report) == TYPE_DICTIONARY:
+						_turn_report_modal.show_report(state.last_turn_report as Dictionary, state)
 
 
 func _on_pause_toggled() -> void:
@@ -940,10 +1021,56 @@ func _on_new_career_requested() -> void:
 
 func _refresh_entry_screens() -> void:
 	var summary: Dictionary = SaveManagerScript.peek_save_summary(catalog)
+	var legacy_prof: Dictionary = LegacyProfileManagerScript.load_profile()
 	if _title_screen != null:
 		_title_screen.call("refresh_save_state", summary, _audio_mgr)
 	if _nation_select != null:
-		_nation_select.populate(catalog, bool(summary.get("exists", false)), _audio_mgr)
+		_nation_select.populate(catalog, bool(summary.get("exists", false)), _audio_mgr, legacy_prof)
+
+
+func _open_legacy_hall_modal() -> void:
+	if _legacy_hall_modal == null:
+		return
+	var prof: Dictionary = LegacyProfileManagerScript.load_profile()
+	_legacy_hall_modal.call("open_modal", prof, _audio_mgr)
+
+
+func _open_weekly_challenge_modal() -> void:
+	if _weekly_challenge_modal == null:
+		return
+	var ch: Dictionary = WeeklyChallengeSystemScript.generate_challenge(catalog)
+	var prof: Dictionary = LegacyProfileManagerScript.load_profile()
+	var w_recs: Dictionary = prof.get("weekly_challenge_records", {}) as Dictionary
+	_weekly_challenge_modal.call("open_modal", ch, w_recs, _audio_mgr)
+
+
+func _on_start_weekly_challenge() -> void:
+	if settings != null:
+		settings.call("reset_for_new_career")
+	var weekly_state: RefCounted = WeeklyChallengeSystemScript.create_challenge_game_state(catalog)
+	SaveManagerScript.save_game(weekly_state)
+	enter_campaign(weekly_state)
+	if typeof(weekly_state.weekly_challenge_meta) == TYPE_DICTIONARY:
+		var wm: Dictionary = weekly_state.weekly_challenge_meta as Dictionary
+		_map_tab.show_feedback("DESAFIO SEMANAL %s: %s (%s)." % [
+			str(wm.get("week_key", "")),
+			str(wm.get("title", "")),
+			str(wm.get("modifier_label", ""))
+		])
+
+
+func _present_ending_with_legacy(ending_rec: Dictionary) -> void:
+	if state == null or _ending_modal == null or ending_rec.is_empty():
+		return
+	if _recorded_legacy_campaign_id != state.campaign_id:
+		_recorded_legacy_campaign_id = state.campaign_id
+		_last_legacy_result = LegacyProfileManagerScript.record_campaign_completion(state, catalog, ending_rec)
+		if typeof(state.weekly_challenge_meta) == TYPE_DICTIONARY:
+			var wm: Dictionary = state.weekly_challenge_meta as Dictionary
+			var wk_key: String = str(wm.get("week_key", WeeklyChallengeSystemScript.get_current_week_key()))
+			var sh_code: String = str(ending_rec.get("weekly_share_code", WeeklyChallengeSystemScript.build_share_code(wk_key, state.player_country_id, float(ending_rec.get("final_score", 0.0)))))
+			LegacyProfileManagerScript.record_weekly_challenge_result(wk_key, state.player_country_id, float(ending_rec.get("final_score", 0.0)), bool(ending_rec.get("is_victory", false)), sh_code)
+	_ending_modal.call("show_ending", ending_rec, state.era, _last_legacy_result)
 
 
 func _on_mute_toggled() -> void:
@@ -1006,12 +1133,14 @@ func _on_open_candidacy_prologue(country_id: String) -> void:
 		settings.call("reset_for_new_career")
 	var diff_mode: String = str(_nation_select.call("get_selected_difficulty")) if _nation_select != null else "medium"
 	var time_mode: String = str(_nation_select.call("get_selected_timeline")) if _nation_select != null else "historical"
+	var mastery_lvl: int = int(_nation_select.call("get_selected_mastery")) if _nation_select != null else 0
+	var dossier_id: String = str(_nation_select.call("get_selected_legacy_dossier")) if _nation_select != null else ""
 	_title_screen.visible = false
 	_nation_select.visible = false
 	_game_shell.visible = false
 	_update_viewport_gating()
 	_candidacy_screen.visible = true
-	_candidacy_screen.call("start_for_country", country_id, catalog, _audio_mgr, -1, diff_mode, time_mode)
+	_candidacy_screen.call("start_for_country", country_id, catalog, _audio_mgr, -1, diff_mode, time_mode, mastery_lvl, dossier_id)
 	if _advisor_overlay != null:
 		_advisor_overlay.call("set_era_style", 1)
 		_advisor_overlay.call("try_show_for_screen", "candidacy", settings, _audio_mgr)
@@ -1073,15 +1202,16 @@ func enter_campaign(campaign_state: RefCounted) -> void:
 	_update_viewport_gating()
 	_sync_clock_ui_and_map()
 	_top_hud.refresh(state, catalog)
-	_bottom_nav.set_turn_button_state(state.era_transition_ready, state.get_unresolved_crises().size(), state.era, state.victory_completed)
+	_bottom_nav.set_turn_button_state(state.era_transition_ready, state.get_unresolved_crises().size(), state.era, state.victory_completed, state.phase_index, state.pending_midterm_election)
 	_refresh_resource_strip()
 	_refresh_tab_if_dirty("map")
 	_layout_game_shell()
 	if _advisor_overlay != null:
 		_advisor_overlay.call("set_era_style", state.era)
 		_advisor_overlay.call("try_show_for_screen", "map", settings, _audio_mgr)
-	if state.total_turns_elapsed == 0 and state.timeline_mode == "divergent" and not state.alt_history_bulletins.is_empty() and _shown_bulletin_campaign_id != state.campaign_id:
+	if state.total_turns_elapsed == 0 and state.timeline_mode == "divergent" and not state.alt_history_bulletins.is_empty() and not state.alt_bulletin_acknowledged and _shown_bulletin_campaign_id != state.campaign_id:
 		_shown_bulletin_campaign_id = state.campaign_id
+		state.alt_bulletin_acknowledged = true
 		_crisis_modal.call("show_alt_history_bulletins", state.alt_history_bulletins, state.era)
 
 
@@ -1090,10 +1220,14 @@ func _on_start_new_campaign_direct(country_id: String) -> void:
 		settings.call("reset_for_new_career")
 	var diff_mode: String = str(_nation_select.call("get_selected_difficulty")) if _nation_select != null else "medium"
 	var time_mode: String = str(_nation_select.call("get_selected_timeline")) if _nation_select != null else "historical"
+	var mastery_lvl: int = int(_nation_select.call("get_selected_mastery")) if _nation_select != null else 0
+	var dossier_id: String = str(_nation_select.call("get_selected_legacy_dossier")) if _nation_select != null else ""
 	var dyn_seed: int = 193801
 	if time_mode == "divergent":
 		dyn_seed = int(absi(int(Time.get_ticks_usec()) ^ int(Time.get_unix_time_from_system() * 1000.0)) % 2000000000) + 1001
-	var new_state: RefCounted = GameStateScript.create_new(country_id, catalog, dyn_seed, diff_mode, time_mode)
+	var new_state: RefCounted = GameStateScript.create_new(country_id, catalog, dyn_seed, diff_mode, time_mode, [], mastery_lvl)
+	if not dossier_id.is_empty():
+		LegacyProfileManagerScript.apply_legacy_directive(new_state, dossier_id)
 	SaveManagerScript.save_game(new_state)
 	enter_campaign(new_state)
 
@@ -1104,6 +1238,9 @@ func _on_continue_save() -> void:
 		enter_campaign(loaded["state"] as RefCounted)
 		if bool(loaded.get("recovered_from_backup", false)):
 			_map_tab.show_feedback("Campanha restaurada com segurança a partir do backup íntegro (.bak).")
+		if _recap_modal != null and state != null and not state.game_over and not state.victory_completed:
+			var recap_data: Dictionary = RecapGeneratorScript.build_recap(state, catalog)
+			_recap_modal.call("show_recap", recap_data, state.era)
 
 
 func _on_map_gui_input(event: InputEvent) -> void:
@@ -1209,7 +1346,7 @@ func _refresh_all() -> void:
 		_advisor_overlay.call("set_era_style", state.era)
 	_top_hud.refresh(state, catalog)
 	_top_hud.set_time_state(_clock_paused, _active_speed_mode, state.current_week, state.era)
-	_bottom_nav.set_turn_button_state(state.era_transition_ready, state.get_unresolved_crises().size(), state.era, state.victory_completed)
+	_bottom_nav.set_turn_button_state(state.era_transition_ready, state.get_unresolved_crises().size(), state.era, state.victory_completed, state.phase_index, state.pending_midterm_election)
 	_refresh_resource_strip()
 	_refresh_force_sidebar()
 
@@ -1317,13 +1454,27 @@ func _present_next_modal_if_needed() -> bool:
 	if state == null:
 		return false
 	if state.game_over and typeof(state.ending_record) == TYPE_DICTIONARY:
-		_ending_modal.call("show_ending", state.ending_record as Dictionary, state.era)
+		_present_ending_with_legacy(state.ending_record as Dictionary)
 		return true
 	var pending_crises: Array = state.get_unresolved_crises()
 	if not pending_crises.is_empty():
 		var first_ac: Dictionary = pending_crises[0] as Dictionary
 		var crisis_def: Dictionary = catalog.get_crisis(str(first_ac.get("crisis_id", "")))
 		_crisis_modal.show_crisis(crisis_def, 1, pending_crises.size(), state.era)
+		return true
+	if typeof(state.active_flashpoint) == TYPE_DICTIONARY:
+		var fp_mod: Dictionary = state.active_flashpoint as Dictionary
+		if str(fp_mod.get("phase", "")) == "awaiting_decision":
+			_crisis_modal.call("show_flashpoint", fp_mod, state.era)
+			return true
+	if typeof(state.pending_clarification_dispatch) == TYPE_DICTIONARY:
+		_crisis_modal.call("show_clarification_dispatch", state.pending_clarification_dispatch as Dictionary, state.era)
+		return true
+	if typeof(state.pending_inbound_dilemma) == TYPE_DICTIONARY:
+		_crisis_modal.call("show_inbound_dilemma", state.pending_inbound_dilemma as Dictionary, state.era)
+		return true
+	if typeof(state.pending_storylet) == TYPE_DICTIONARY:
+		_crisis_modal.call("show_storylet", state.pending_storylet as Dictionary, state.era)
 		return true
 	if typeof(state.pending_occupation_choice) == TYPE_DICTIONARY:
 		_crisis_modal.call("show_occupation_choice", state.pending_occupation_choice as Dictionary, catalog, state.era)
@@ -1337,9 +1488,12 @@ func _present_next_modal_if_needed() -> bool:
 		if not dip_oid.is_empty() and dip_oid != _shown_diplomatic_outcome_id:
 			_present_diplomatic_outcome_popup(dip_out)
 			return true
+	if state.pending_midterm_election:
+		_open_midterm_election_screen()
+		return true
 	if state.victory_completed and typeof(state.ending_record) == TYPE_DICTIONARY and _shown_victory_campaign_id != state.campaign_id:
 		_shown_victory_campaign_id = state.campaign_id
-		_ending_modal.call("show_ending", state.ending_record as Dictionary, state.era)
+		_present_ending_with_legacy(state.ending_record as Dictionary)
 		return true
 	return false
 
@@ -1348,27 +1502,31 @@ func _on_next_turn_pressed() -> void:
 	if state == null:
 		return
 	if state.game_over and typeof(state.ending_record) == TYPE_DICTIONARY:
-		_ending_modal.call("show_ending", state.ending_record as Dictionary, state.era)
+		_present_ending_with_legacy(state.ending_record as Dictionary)
 		return
+	if typeof(state.active_flashpoint) == TYPE_DICTIONARY and str((state.active_flashpoint as Dictionary).get("phase", "")) == "animating_on_map":
+		NeutralityFlashpointsScript.complete_flashpoint_animation_immediately(state)
 	if _present_next_modal_if_needed():
 		return
 
 	if state.victory_completed:
 		if typeof(state.ending_record) == TYPE_DICTIONARY:
-			_ending_modal.call("show_ending", state.ending_record as Dictionary, state.era)
+			_present_ending_with_legacy(state.ending_record as Dictionary)
 		elif typeof(state.last_turn_report) == TYPE_DICTIONARY:
 			_turn_report_modal.show_report(state.last_turn_report as Dictionary, state)
 		return
 
-	if state.era_transition_ready and state.era < 3:
+	if state.era_transition_ready and state.phase_index < 5:
 		if _audio_mgr != null:
 			_audio_mgr.play_sfx("turn_advance")
-		var tr_res: Dictionary = EraTransitionSystemScript.transition_to_next_era(state, catalog, true)
+		var tr_res: Dictionary = EraTransitionSystemScript.transition_to_next_phase(state, catalog, true)
 		_refresh_all()
 		if bool(tr_res.get("ok", false)) and typeof(tr_res.get("transition", null)) == TYPE_DICTIONARY:
-			_turn_report_modal.show_era_transition(tr_res["transition"] as Dictionary, state.era)
-			if _advisor_overlay != null and settings != null:
-				var adv_key: String = "era2_workshop_unlock" if state.era == 2 else "era3_workshop_unlock"
+			var tr_dict: Dictionary = tr_res["transition"] as Dictionary
+			_turn_report_modal.show_era_transition(tr_dict, state.era)
+			var to_ph: int = int(tr_dict.get("to_phase", 0))
+			if _advisor_overlay != null and settings != null and (to_ph == 3 or to_ph == 5):
+				var adv_key: String = "era2_workshop_unlock" if to_ph == 3 else "era3_workshop_unlock"
 				_advisor_overlay.call("try_show_for_screen", adv_key, settings, _audio_mgr)
 		return
 
@@ -1379,10 +1537,10 @@ func _on_next_turn_pressed() -> void:
 		RandomEventSystemScript.try_trigger_organic_event(state, catalog, false)
 	_refresh_all()
 	if state.game_over and typeof(state.ending_record) == TYPE_DICTIONARY:
-		_ending_modal.call("show_ending", state.ending_record as Dictionary, state.era)
+		_present_ending_with_legacy(state.ending_record as Dictionary)
 	elif state.victory_completed and typeof(state.ending_record) == TYPE_DICTIONARY:
 		_shown_victory_campaign_id = state.campaign_id
-		_ending_modal.call("show_ending", state.ending_record as Dictionary, state.era)
+		_present_ending_with_legacy(state.ending_record as Dictionary)
 	elif bool(res.get("ok", false)) and typeof(res.get("report", null)) == TYPE_DICTIONARY:
 		_turn_report_modal.show_report(res["report"] as Dictionary, state)
 
@@ -1412,6 +1570,38 @@ func _on_crisis_choice(crisis_id: String, choice_id: String) -> void:
 
 func _on_random_event_choice(event_id: String, choice_id: String) -> void:
 	var res: Dictionary = RandomEventSystemScript.resolve_random_event(state, catalog, event_id, choice_id)
+	SaveManagerScript.save_game(state)
+	_map_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+	_present_next_modal_if_needed()
+
+
+func _on_storylet_choice(storylet_id: String, choice_id: String) -> void:
+	var res: Dictionary = StoryletEngineScript.resolve_storylet(state, catalog, storylet_id, choice_id)
+	SaveManagerScript.save_game(state)
+	_map_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+	_present_next_modal_if_needed()
+
+
+func _on_flashpoint_choice(flashpoint_id: String, choice_id: String) -> void:
+	var res: Dictionary = NeutralityFlashpointsScript.resolve_flashpoint(state, catalog, flashpoint_id, choice_id)
+	SaveManagerScript.save_game(state)
+	_map_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+	_present_next_modal_if_needed()
+
+
+func _on_clarification_choice(dispatch_id: String, choice_id: String) -> void:
+	var res: Dictionary = NeutralityFlashpointsScript.resolve_clarification_dispatch(state, catalog, dispatch_id, choice_id)
+	SaveManagerScript.save_game(state)
+	_map_tab.show_feedback(str(res.get("message", "")))
+	_refresh_all()
+	_present_next_modal_if_needed()
+
+
+func _on_inbound_dilemma_choice(dilemma_id: String, choice_id: String) -> void:
+	var res: Dictionary = DiplomacySystemScript.resolve_inbound_dilemma(state, catalog, dilemma_id, choice_id)
 	SaveManagerScript.save_game(state)
 	_map_tab.show_feedback(str(res.get("message", "")))
 	_refresh_all()
@@ -1611,3 +1801,74 @@ func _on_auto_recruit_changed(enabled: bool, target_divisions: int) -> void:
 	var res: Dictionary = ProductionPlannerScript.set_auto_recruit_config(state, enabled, target_divisions)
 	_map_tab.show_feedback(str(res.get("message", "")))
 	_refresh_all()
+
+
+func _open_midterm_election_screen() -> void:
+	if state == null or _candidacy_screen == null:
+		return
+	_clock_paused = true
+	_sync_clock_ui_and_map()
+	_game_shell.visible = false
+	_update_viewport_gating()
+	_candidacy_screen.visible = true
+	_candidacy_screen.call("start_midterm_for_state", state, catalog, _audio_mgr)
+
+
+func _on_midterm_election_completed(session: Dictionary) -> void:
+	if state == null:
+		return
+	var res: Dictionary = CandidacySystemScript.apply_midterm_election_to_state(state, session)
+	SaveManagerScript.save_game(state)
+	_candidacy_screen.visible = false
+	_game_shell.visible = true
+	_update_viewport_gating()
+	_map_tab.show_feedback(str(res.get("message", "")))
+	_country_tab.call("show_feedback", str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_megaproject_start(mp_id: String) -> void:
+	if state == null:
+		return
+	var res: Dictionary = MegaprojectSystemScript.start_megaproject(state, catalog, mp_id)
+	if bool(res.get("ok", false)):
+		SaveManagerScript.save_game(state)
+	_country_tab.call("show_feedback", str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_megaproject_pause_toggled() -> void:
+	if state == null:
+		return
+	var res: Dictionary = MegaprojectSystemScript.toggle_pause_megaproject(state)
+	if bool(res.get("ok", false)):
+		SaveManagerScript.save_game(state)
+	_country_tab.call("show_feedback", str(res.get("message", "")))
+	_refresh_all()
+
+
+func _on_continue_endgame_infinite() -> void:
+	if state == null:
+		return
+	var res: Dictionary = EraTransitionSystemScript.enter_endgame_infinite(state, catalog, true)
+	_ending_modal.visible = false
+	_refresh_all()
+	if bool(res.get("ok", false)) and typeof(res.get("transition", null)) == TYPE_DICTIONARY:
+		_turn_report_modal.show_era_transition(res["transition"] as Dictionary, state.era)
+
+
+func _on_export_empire_summary() -> void:
+	if state == null:
+		return
+	var res: Dictionary = MegaprojectSystemScript.export_empire_summary_to_file(state, catalog)
+	var msg: String = str(res.get("message", ""))
+	if bool(res.get("ok", false)) and DisplayServer.get_name() != "headless":
+		var txt: String = str(res.get("formatted_text", ""))
+		if not txt.is_empty():
+			DisplayServer.clipboard_set(txt)
+			msg += " (Copiado para a área de transferência!)"
+	if _ending_modal != null and _ending_modal.visible:
+		_ending_modal.call("show_export_feedback", msg)
+	if _country_tab != null:
+		_country_tab.call("show_feedback", msg)
+	_map_tab.show_feedback(msg)

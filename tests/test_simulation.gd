@@ -15,10 +15,11 @@ static func run(t: RefCounted) -> void:
 	var catalog: RefCounted = CatalogLoaderScript.new()
 	catalog.load_all()
 
-	# 1. Full 20-turn simulation without crashes (Brazil)
+	# 1. Full Phase 1 (32-turn WWII) simulation without crashes (Brazil)
 	var state: RefCounted = GameStateScript.create_new("bra", catalog, 193901)
 	var initial_tension: float = state.global_tension
-	for step: int in range(20):
+	t.assert_eq(state.max_turns_in_era, 32, "Fase 1 (2ª Guerra Mundial) deve ter 32 turnos")
+	for step: int in range(state.max_turns_in_era):
 		# Auto-resolve any active crisis deterministically with first choice
 		for ac_var: Variant in state.get_unresolved_crises():
 			var ac: Dictionary = ac_var as Dictionary
@@ -40,7 +41,7 @@ static func run(t: RefCounted) -> void:
 		var stock: Dictionary = state.nation.get("stockpile", {}) as Dictionary
 		t.assert_true(float(stock.get("ore", -1.0)) >= 0.0 and float(stock.get("oil", -1.0)) >= 0.0 and float(stock.get("food", -1.0)) >= 0.0, "Estoques >= 0")
 
-	t.assert_true(state.era_transition_ready, "Após 20 turnos, era_transition_ready deve ser true")
+	t.assert_true(state.era_transition_ready, "Após 32 turnos da Fase 1, era_transition_ready deve ser true")
 	t.assert_true(typeof(state.era_legacy) == TYPE_DICTIONARY, "era_legacy deve ser consolidado ao fim da Era 1")
 	t.assert_true(state.global_tension > initial_tension, "Tensão Global deve evoluir ao longo da Era 1")
 
