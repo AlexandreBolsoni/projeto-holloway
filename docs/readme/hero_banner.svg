@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 350" width="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#101214"/>
+      <stop offset="50%" stop-color="#141B24"/>
+      <stop offset="100%" stop-color="#0A1320"/>
+    </linearGradient>
+    <linearGradient id="eraBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#C9A24D"/>
+      <stop offset="50%" stop-color="#E08238"/>
+      <stop offset="100%" stop-color="#3CCEE8"/>
+    </linearGradient>
+    <linearGradient id="starGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2D685"/>
+      <stop offset="100%" stop-color="#9E7628"/>
+    </linearGradient>
+    <linearGradient id="starCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7EE8FA"/>
+      <stop offset="100%" stop-color="#1D8AA1"/>
+    </linearGradient>
+    <pattern id="tacGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Outer Tactical Plate -->
+  <rect width="1200" height="350" rx="20" fill="url(#bgGrad)"/>
+  <rect width="1200" height="350" rx="20" fill="url(#tacGrid)"/>
+  <rect x="1.5" y="1.5" width="1197" height="347" rx="19" fill="none" stroke="url(#eraBar)" stroke-width="2.5" stroke-opacity="0.75"/>
+
+  <!-- Top Era Accent Lip -->
+  <rect x="40" y="0" width="1120" height="5" rx="2.5" fill="url(#eraBar)"/>
+
+  <!-- Decorative Radar / Cartographic Arcs -->
+  <circle cx="155" cy="165" r="108" fill="none" stroke="#C9A24D" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <circle cx="155" cy="165" r="82" fill="#161E29" stroke="#3CCEE8" stroke-opacity="0.28" stroke-width="1.5"/>
+
+  <!-- Split Gold / Cyan Holloway Emblem Star -->
+  <g transform="translate(155,165)">
+    <!-- Left Half Gold (Era I/II Industrial) -->
+    <path d="M 0,-64 L -16,-20 L -62,-20 L -25,8 L -39,54 L 0,26 Z" fill="url(#starGold)"/>
+    <!-- Right Half Cyan (Era III / Orbital & Free Mode) -->
+    <path d="M 0,-64 L 16,-20 L 62,-20 L 25,8 L 39,54 L 0,26 Z" fill="url(#starCyan)"/>
+    <path d="M 0,-64 L 16,-20 L 62,-20 L 25,8 L 39,54 L 0,26 L -39,54 L -25,8 L -62,-20 L -16,-20 Z" fill="none" stroke="#F5F1E8" stroke-opacity="0.45" stroke-width="1.2"/>
+  </g>
+
+  <!-- Kicker -->
+  <text x="300" y="72" fill="#C9A24D" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="3.5">
+    ALTO COMANDO DE ESTADO · SIMULAÇÃO GEOPOLÍTICA · 1938–2040+
+  </text>
+
+  <!-- Main Title -->
+  <text x="298" y="136" fill="#F5F1E8" font-family="Segoe UI, Impact, Arial Black, sans-serif" font-size="62" font-weight="900" letter-spacing="2">
+    PROJETO HOLLOWAY
+  </text>
+
+  <!-- Subtitle -->
+  <text x="300" y="174" fill="#A8B7C0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="20" font-weight="400">
+    Conduza uma nação por 3 Eras históricas ou governe 40 países no Modo Livre com Oficina Militar 3D.
+  </text>
+
+  <!-- 3-Era Signature Gradient Bar (Authentic TitleScreen Replica) -->
+  <rect x="300" y="202" width="840" height="54" rx="12" fill="#0E131B" stroke="#263447" stroke-width="1.5"/>
+  <rect x="318" y="214" width="804" height="8" rx="4" fill="url(#eraBar)"/>
+  <text x="318" y="244" fill="#C9A24D" font-family="Consolas, monospace" font-size="13.5" font-weight="700" letter-spacing="1">I · AÇO &amp; PÓLVORA (1938)</text>
+  <text x="720" y="244" text-anchor="middle" fill="#E08238" font-family="Consolas, monospace" font-size="13.5" font-weight="700" letter-spacing="1">II · CORTINA &amp; ÁTOMO (1950)</text>
+  <text x="1122" y="244" text-anchor="end" fill="#3CCEE8" font-family="Consolas, monospace" font-size="13.5" font-weight="700" letter-spacing="1">III · MALHA &amp; ÓRBITA / MODO LIVRE</text>
+
+  <!-- Feature Pills -->
+  <g font-family="Consolas, Segoe UI, monospace" font-size="13" font-weight="700">
+    <rect x="300" y="276" width="146" height="34" rx="8" fill="#18261F" stroke="#52AD8F" stroke-width="1.2"/>
+    <text x="373" y="298" text-anchor="middle" fill="#6EE7B7">100% OFFLINE</text>
+
+    <rect x="458" y="276" width="166" height="34" rx="8" fill="#231E14" stroke="#C9A24D" stroke-width="1.2"/>
+    <text x="541" y="298" text-anchor="middle" fill="#F2D685">RETRATO 9:16 · 2.5D</text>
+
+    <rect x="636" y="276" width="176" height="34" rx="8" fill="#132230" stroke="#3CCEE8" stroke-width="1.2"/>
+    <text x="724" y="298" text-anchor="middle" fill="#7EE8FA">OFICINA 3D · 144 PEÇAS</text>
+
+    <rect x="824" y="276" width="154" height="34" rx="8" fill="#241A15" stroke="#E08238" stroke-width="1.2"/>
+    <text x="901" y="298" text-anchor="middle" fill="#FDBA74">GODOT 4.7.2 GLES3</text>
+
+    <rect x="990" y="276" width="150" height="34" rx="8" fill="#162336" stroke="#7B89F4" stroke-width="1.2"/>
+    <text x="1065" y="298" text-anchor="middle" fill="#C4CEFF">ZERO ANÚNCIOS</text>
+  </g>
+</svg>

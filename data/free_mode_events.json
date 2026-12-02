@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "events": [
+    {
+      "id": "fm_ev_semiconductors",
+      "category": "Tecnologia",
+      "title": "Cúpula Global de Semicondutores",
+      "description": "Consórcios asiáticos e europeus oferecem instalar fábricas de microchips estratégicos no seu país mediante incentivos fiscais imediatos.",
+      "choices": [
+        {
+          "id": "subsidize",
+          "label": "Financiar polo de chips (−$ 28M · +18 P&D · +3 Indústria)",
+          "effects": {"treasury": -28.0, "research_points": 18.0, "industry": 3.0, "legitimacy": 4.0}
+        },
+        {
+          "id": "tax_lightly",
+          "label": "Parceria moderada (+$ 10M · +8 P&D)",
+          "effects": {"treasury": 10.0, "research_points": 8.0, "legitimacy": 2.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_strait_bottleneck",
+      "category": "Comércio Marítimo",
+      "title": "Congestionamento em Estreito Marítimo",
+      "description": "Um megacargueiro encalhou numa rota oceânica vital, encarecendo o frete global de petróleo e minério neste trimestre.",
+      "choices": [
+        {
+          "id": "escort_corridor",
+          "label": "Enviar escolta e rebocadores (−$ 16M · +10 PET · +5 Legitimidade)",
+          "effects": {"treasury": -16.0, "oil": 10.0, "legitimacy": 5.0}
+        },
+        {
+          "id": "strategic_reserves",
+          "label": "Liberar reservas internas (+$ 14M · −6 PET)",
+          "effects": {"treasury": 14.0, "oil": -6.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_rare_earths",
+      "category": "Recursos",
+      "title": "Descoberta de Jazida de Lítio e Terras Raras",
+      "description": "Geólogos nacionais localizaram reservas de alta pureza essenciais para baterias, drones e blindagens modernas.",
+      "choices": [
+        {
+          "id": "state_extraction",
+          "label": "Exploração estatal acelerada (−$ 18M · +22 MIN · +10 P&D)",
+          "effects": {"treasury": -18.0, "ore": 22.0, "research_points": 10.0}
+        },
+        {
+          "id": "export_concession",
+          "label": "Exportar concessão comercial (+$ 36M · +8 MIN)",
+          "effects": {"treasury": 36.0, "ore": 8.0, "legitimacy": 2.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_port_strike",
+      "category": "Economia",
+      "title": "Paralisação Portuária Nacional",
+      "description": "Estivadores e operadores logísticos exigem reajuste salarial e modernização da segurança nos principais terminais mercantes.",
+      "choices": [
+        {
+          "id": "negotiate",
+          "label": "Atender demandas e modernizar (−$ 22M · +6 Aprovação · +2 Indústria)",
+          "effects": {"treasury": -22.0, "approval": 6.0, "industry": 2.0, "legitimacy": 4.0}
+        },
+        {
+          "id": "emergency_decree",
+          "label": "Intervenção emergencial nos portos (+$ 8M · −5 Aprovação · +4 Temor)",
+          "effects": {"treasury": 8.0, "approval": -5.0, "fear": 4.0, "legitimacy": -4.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_cyber_exchange",
+      "category": "Ciberdefesa",
+      "title": "Ataque Cibernético ao Sistema Bancário",
+      "description": "Um grupo clandestino tentou drenar liquidez da bolsa nacional e paralisar sistemas aduaneiros.",
+      "choices": [
+        {
+          "id": "cyber_shield",
+          "label": "Investir em escudo cibernético (−$ 20M · +14 P&D · +4 Legitimidade)",
+          "effects": {"treasury": -20.0, "research_points": 14.0, "legitimacy": 4.0}
+        },
+        {
+          "id": "counter_hack",
+          "label": "Contra-ataque sigiloso (+$ 12M · +6 Temor · −3 Legitimidade)",
+          "effects": {"treasury": 12.0, "fear": 6.0, "legitimacy": -3.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_aviation_boom",
+      "category": "Aviação Civil",
+      "title": "Expansão das Rotas Aéreas Internacionais",
+      "description": "Companhias aéreas propõem transformar suas capitais em hubs intercontinentais de passageiros e carga expressa.",
+      "choices": [
+        {
+          "id": "expand_airports",
+          "label": "Ampliar aeroportos internacionais (−$ 24M · +4 Indústria · +5 Aprovação)",
+          "effects": {"treasury": -24.0, "industry": 4.0, "approval": 5.0, "legitimacy": 3.0}
+        },
+        {
+          "id": "collect_tariffs",
+          "label": "Cobrar tarifas aeroportuárias extras (+$ 26M)",
+          "effects": {"treasury": 26.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_oil_shock",
+      "category": "Energia",
+      "title": "Oscilação Bruta no Preço do Barril",
+      "description": "Cortes súbitos de produção internacional elevaram o preço do combustível marítimo e de aviação.",
+      "choices": [
+        {
+          "id": "buy_hedge",
+          "label": "Comprar contrato futuro de petróleo (−$ 20M · +18 PET)",
+          "effects": {"treasury": -20.0, "oil": 18.0}
+        },
+        {
+          "id": "ration_fuel",
+          "label": "Racionamento temporário (+$ 10M · −3 Aprovação)",
+          "effects": {"treasury": 10.0, "approval": -3.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_defense_expo",
+      "category": "Defesa",
+      "title": "Feira Internacional de Defesa & Aeroespaço",
+      "description": "Delegações estrangeiras visitam sua Oficina Militar interessadas em parcerias de engenharia e demonstrações navais e aéreas.",
+      "choices": [
+        {
+          "id": "showcase_tech",
+          "label": "Expor doutrina moderna (+$ 22M · +10 P&D)",
+          "effects": {"treasury": 22.0, "research_points": 10.0}
+        },
+        {
+          "id": "recruit_cadets",
+          "label": "Campanha nacional de alistamento (−$ 14M · +1 Divisão)",
+          "effects": {"treasury": -14.0, "divisions": 1}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_green_harvest",
+      "category": "Agronegócio",
+      "title": "Safra Recorde & Corredor de Grãos",
+      "description": "Condições climáticas favoráveis e agricultura de precisão elevaram drasticamente a colheita nacional.",
+      "choices": [
+        {
+          "id": "export_grains",
+          "label": "Exportar excedente por navios mercantes (+$ 32M · +8 ALI)",
+          "effects": {"treasury": 32.0, "food": 8.0, "legitimacy": 3.0}
+        },
+        {
+          "id": "build_food_stock",
+          "label": "Formar estoque estratégico (+24 ALI · +4 Aprovação)",
+          "effects": {"food": 24.0, "approval": 4.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_un_peace_forum",
+      "category": "Diplomacia",
+      "title": "Fórum Extraordinário de Mediação Global",
+      "description": "Embaixadores convidam sua chancelaria a sediar negociações multilaterais de redução de atritos regionais.",
+      "choices": [
+        {
+          "id": "host_summit",
+          "label": "Sediar a cúpula de paz (−$ 16M · +10 Legitimidade · −4 Temor)",
+          "effects": {"treasury": -16.0, "legitimacy": 10.0, "fear": -4.0}
+        },
+        {
+          "id": "send_observer",
+          "label": "Enviar apenas observadores (+3 Legitimidade)",
+          "effects": {"legitimacy": 3.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_health_breakthrough",
+      "category": "Saúde Pública",
+      "title": "Avanço em Biotecnologia e Vacinas",
+      "description": "Centros universitários desenvolveram uma nova linha de imunizantes com alto potencial de exportação.",
+      "choices": [
+        {
+          "id": "public_campaign",
+          "label": "Distribuir gratuitamente à população (−$ 14M · +5 Saúde · +6 Aprovação)",
+          "effects": {"treasury": -14.0, "health": 5.0, "approval": 6.0, "legitimacy": 5.0}
+        },
+        {
+          "id": "export_patents",
+          "label": "Licenciar patentes no exterior (+$ 28M · +8 P&D)",
+          "effects": {"treasury": 28.0, "research_points": 8.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_ev_diplomatic_leak",
+      "category": "Bastidores",
+      "title": "Vazamento de Telegramas Diplomáticos",
+      "description": "Documentos sigilosos sobre conversas bilaterais vazaram para a imprensa internacional.",
+      "choices": [
+        {
+          "id": "transparent_clarify",
+          "label": "Nota oficial transparente (−$ 10M · +5 Legitimidade)",
+          "effects": {"treasury": -10.0, "legitimacy": 5.0}
+        },
+        {
+          "id": "silence_inquiry",
+          "label": "Abafar a investigação (+5 Temor · −4 Legitimidade · +8 P&D)",
+          "effects": {"fear": 5.0, "legitimacy": -4.0, "research_points": 8.0}
+        }
+      ]
+    }
+  ]
+}

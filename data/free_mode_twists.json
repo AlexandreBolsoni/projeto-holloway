@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "twists": [
+    {
+      "id": "twist_01_leaked_dossier",
+      "number": 1,
+      "icon": "spy",
+      "trigger_rule": "intrigue_exposed_or_instigated",
+      "title": "Dossiê Vazado na Imprensa Mundial",
+      "body": "Um agente ligado às operações de bastidores de {country} foi interceptado no exterior. A imprensa internacional publicou relatórios secretos ligando seu governo a manobras contra {rival}.",
+      "choices": [
+        {
+          "id": "deny_and_bribe",
+          "label": "Pagar contenção midiática (-$ 28M · -4 Legit.)",
+          "story_tag": "Conteve vazamento de inteligência com fundo reservado",
+          "effects": {"treasury": -28.0, "legitimacy": -4.0}
+        },
+        {
+          "id": "public_purge",
+          "label": "Assumir erro e demitir chefe da agência (-10 Legit. · -5 Temor)",
+          "story_tag": "Reestruturou os bastidores após o Dossiê Vazado",
+          "effects": {"legitimacy": -10.0, "fear": -5.0, "rival_tension": -6.0}
+        },
+        {
+          "id": "double_down",
+          "label": "Ignorar escândalo e mostrar força (+8 Temor · -14 Legit. · +14 P&D)",
+          "story_tag": "Desafiou abertamente a imprensa mundial",
+          "effects": {"fear": 8.0, "legitimacy": -14.0, "research_points": 14.0, "rival_tension": 8.0}
+        }
+      ]
+    },
+    {
+      "id": "twist_02_rivals_unite",
+      "number": 2,
+      "icon": "warning",
+      "trigger_rule": "rivals_high_tension",
+      "title": "Os Rivais Fazem as Pazes Contra Você",
+      "body": "Cansadas de disputas paralelas, potências como {rival} selaram um cessar-fogo relâmpago para concentrar pressão diplomática e militar contra a ascensão de {country}.",
+      "choices": [
+        {
+          "id": "diplomatic_concession",
+          "label": "Oferecer garantias comerciais (-$ 24M · -10 Tensão rival · +5 Legit.)",
+          "story_tag": "Desarmou aproximação hostil de rivais com diplomacia",
+          "effects": {"treasury": -24.0, "rival_tension": -10.0, "legitimacy": 5.0}
+        },
+        {
+          "id": "fortify_borders",
+          "label": "Mobilizar reservas e minério (+18 Minério · +12 Petróleo · +6 Temor)",
+          "story_tag": "Enfrentou o bloco rival com mobilização imediata",
+          "effects": {"ore": 18.0, "oil": 12.0, "fear": 6.0, "rival_tension": 6.0}
+        }
+      ]
+    },
+    {
+      "id": "twist_03_provinces_spring",
+      "number": 3,
+      "icon": "sword",
+      "trigger_rule": "occupied_ge_3",
+      "title": "A Primavera das Províncias",
+      "body": "Movimentos autonomistas coordenaram protestos simultâneos em {occupied_target} e outras regiões ocupadas por {country}, exigindo descentralização ou retirada.",
+      "choices": [
+        {
+          "id": "civic_autonomy",
+          "label": "Conceder fundos de autonomia (-$ 30M · pacifica províncias · +6 Legit.)",
+          "story_tag": "Acalmou a Primavera das Províncias via pacto civil",
+          "effects": {"treasury": -30.0, "legitimacy": 6.0, "global_unrest_delta": -20.0}
+        },
+        {
+          "id": "curfew_order",
+          "label": "Impor administração emergencial nas províncias (+6 Temor · -8 Legit. · +14 agitação)",
+          "story_tag": "Conteve a Primavera das Províncias por decreto administrativo",
+          "effects": {"fear": 6.0, "legitimacy": -8.0, "global_unrest_delta": 14.0}
+        }
+      ]
+    },
+    {
+      "id": "twist_04_geneva_summit",
+      "number": 4,
+      "icon": "dove",
+      "trigger_rule": "turn_ge_10_tension",
+      "title": "Cúpula da Paz em Genebra",
+      "body": "A Suíça convocou uma conferência global de emergência para reduzir a corrida armamentista e esfriar tensões mundiais envolvendo {country} e {rival}.",
+      "choices": [
+        {
+          "id": "sign_geneva",
+          "label": "Assinar o Protocolo de Genebra (+10 Legit. · -8 Tensão Global · -6 Temor)",
+          "story_tag": "Subscreveu o Protocolo de Paz de Genebra",
+          "effects": {"legitimacy": 10.0, "fear": -6.0, "global_tension_delta": -8.0}
+        },
+        {
+          "id": "boycott_geneva",
+          "label": "Recusar restrições à Oficina (+22 P&D · +16 Minério · -6 Legit.)",
+          "story_tag": "Manteve liberdade total de P&D recusando Genebra",
+          "effects": {"research_points": 22.0, "ore": 16.0, "legitimacy": -6.0, "fear": 5.0}
+        }
+      ]
+    },
+    {
+      "id": "twist_05_oil_lithium_cartel",
+      "number": 5,
+      "icon": "oil",
+      "trigger_rule": "turn_ge_6_market",
+      "title": "Guerra Comercial do Petróleo e Lítio",
+      "body": "Um cartel internacional restringiu embarques de petróleo e minerais críticos, triplicando custos logísticos para a indústria de {country}.",
+      "choices": [
+        {
+          "id": "emergency_reserve",
+          "label": "Comprar reservas de emergência (-$ 32M · +24 Petróleo · +16 Minério)",
+          "story_tag": "Superou o choque do Cartel com reservas estratégicas",
+          "effects": {"treasury": -32.0, "oil": 24.0, "ore": 16.0}
+        },
+        {
+          "id": "domestic_rationing",
+          "label": "Racionamento industrial (+$ 14M · -4 Indústria · +10 Petróleo)",
+          "story_tag": "Atravessou o choque energético via racionamento",
+          "effects": {"treasury": 14.0, "industry": -4.0, "oil": 10.0}
+        }
+      ]
+    },
+    {
+      "id": "twist_06_ally_betrayal",
+      "number": 6,
+      "icon": "handshake",
+      "trigger_rule": "strong_ally_turn_8",
+      "title": "Traição do Aliado Mais Próximo",
+      "body": "{ally}, parceiro que prosperou ao lado de {country}, anunciou realinhamento estratégico contestando sua liderança em {region}.",
+      "choices": [
+        {
+          "id": "renegotiate_pact",
+          "label": "Oferecer concessão comercial (-$ 26M · preserva paz com aliado)",
+          "story_tag": "Contornou a ruptura do aliado mais próximo com concessões",
+          "effects": {"treasury": -26.0, "ally_tension": -10.0, "legitimacy": 3.0}
+        },
+        {
+          "id": "sever_ties",
+          "label": "Cancelar pactos e reagir com firmeza (+8 Temor · +14 Minério · quebra aliança)",
+          "story_tag": "Rompeu com aliado traidor reafirmando soberania",
+          "effects": {"fear": 8.0, "ore": 14.0, "ally_tension": 28.0, "cancel_ally_treaties": true}
+        }
+      ]
+    },
+    {
+      "id": "twist_07_apogee_election_crisis",
+      "number": 7,
+      "icon": "approval",
+      "trigger_rule": "apogee_overstretch",
+      "title": "Crise Eleitoral no Apogeu do Império",
+      "body": "Mesmo no auge territorial de {country}, a oposição interna denuncia o custo da máquina bélica e exige cortes imediatos sob risco de paralisação política.",
+      "choices": [
+        {
+          "id": "social_dividend",
+          "label": "Distribuir dividendo civil (-$ 35M · +12 Aprovação · +6 Legit.)",
+          "story_tag": "Pacificado o apogeu imperial com dividendo social",
+          "effects": {"treasury": -35.0, "approval": 12.0, "legitimacy": 6.0}
+        },
+        {
+          "id": "emergency_decree",
+          "label": "Governar por decreto estratégico (+$ 20M · -10 Aprovação · +7 Temor)",
+          "story_tag": "Sustentou a máquina bélica por decreto no apogeu",
+          "effects": {"treasury": 20.0, "approval": -10.0, "fear": 7.0}
+        }
+      ]
+    },
+    {
+      "id": "twist_08_arms_dealer_blackmail",
+      "number": 8,
+      "icon": "treasury",
+      "trigger_rule": "arms_sales_active",
+      "title": "Chantagem do Mercador de Armas",
+      "body": "Um intermediário do mercado bélico ameaça vazar contratos lucrativos ligando exportações de {country} aos dois lados de conflitos ativos.",
+      "choices": [
+        {
+          "id": "pay_silence",
+          "label": "Pagar pelo silêncio definitivo (-$ 38M · +1 guerra alimentada)",
+          "story_tag": "Comprou o silêncio do sindicato de armas",
+          "effects": {"treasury": -38.0, "arms_sales_delta": 1}
+        },
+        {
+          "id": "arrest_broker",
+          "label": "Prender o intermediário e assumir o lucro (+$ 45M · -10 Legit. · +5 Temor)",
+          "story_tag": "Assumiu o lucro bélico desafiando sanções",
+          "effects": {"treasury": 45.0, "legitimacy": -10.0, "fear": 5.0, "arms_sales_delta": 1}
+        }
+      ]
+    },
+    {
+      "id": "twist_09_governor_rebellion",
+      "number": 9,
+      "icon": "flag_white",
+      "trigger_rule": "occupied_high_unrest",
+      "title": "Rebelião de um Governador de Ocupação",
+      "body": "O governador militar em {occupied_target} desafiou ordens da capital de {country} e ameaça declarar independência levando parte da guarnição.",
+      "choices": [
+        {
+          "id": "crush_rebellion",
+          "label": "Enviar intervenção imediata (-$ 26M · +5 Temor · retoma controle)",
+          "story_tag": "Restaurou a autoridade central na província",
+          "effects": {"treasury": -26.0, "fear": 5.0, "occupied_unrest_delta": -30.0}
+        },
+        {
+          "id": "grant_independence",
+          "label": "Negociar retirada pacífica (+10 Legit. · libera território de forma pacífica)",
+          "story_tag": "Evitou guerra civil colonial negociando saída honrosa",
+          "effects": {"legitimacy": 10.0, "release_occupied": true}
+        }
+      ]
+    },
+    {
+      "id": "twist_10_last_bastion",
+      "number": 10,
+      "icon": "crown",
+      "trigger_rule": "share_ge_85",
+      "title": "O Último Bastião",
+      "body": "Com {country} controlando mais de 85% do planeta, as últimas nações livres lideradas por {rival} lançaram uma ofensiva final unificada contra sua hegemonia.",
+      "choices": [
+        {
+          "id": "total_victory_push",
+          "label": "Mobilização total para selar o século (+24 Minério · +24 Petróleo · Tensão 95)",
+          "story_tag": "Enfrentou O Último Bastião em ofensiva total",
+          "effects": {"ore": 24.0, "oil": 24.0, "last_bastion_surge": true}
+        },
+        {
+          "id": "offer_federation",
+          "label": "Propor tratado de federação global (-$ 45M · +12 Legit. · -10 Tensão)",
+          "story_tag": "Ofereceu paz federativa ao Último Bastião",
+          "effects": {"treasury": -45.0, "legitimacy": 12.0, "global_tension_delta": -10.0}
+        }
+      ]
+    }
+  ]
+}

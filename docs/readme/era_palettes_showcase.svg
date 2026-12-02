@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="100%">
+  <rect width="1200" height="440" rx="18" fill="#0B0F15"/>
+  <rect x="1" y="1" width="1198" height="438" rx="17" fill="none" stroke="#223042" stroke-width="1.5"/>
+
+  <text x="32" y="42" fill="#F5F1E8" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="1.5">
+    IDENTIDADE VISUAL ADAPTATIVA · AS 3 PALETAS DE ERA + BLOCOS GEOPOLÍTICOS (HollowayTheme)
+  </text>
+  <text x="32" y="66" fill="#9AA9BC" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+    A interface Liquid Glass, tipografia, luzes e música mudam organicamente conforme sua nação avança na história ou entra no Modo Livre.
+  </text>
+
+  <!-- CARD 1: ERA I -->
+  <g transform="translate(28, 88)">
+    <rect width="368" height="248" rx="16" fill="#191D23" stroke="#C9A24D" stroke-width="2"/>
+    <rect x="0" y="0" width="368" height="8" rx="4" fill="#C9A24D"/>
+    <text x="20" y="36" fill="#C9A24D" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="800">◆ ERA I · AÇO &amp; PÓLVORA</text>
+    <text x="20" y="57" fill="#BDB7AB" font-family="Consolas, monospace" font-size="13">1938–1949 · Industrial Clássica · Barlow Condensed</text>
+
+    <!-- Swatches -->
+    <g transform="translate(20, 76)" font-family="Consolas, monospace" font-size="12">
+      <rect x="0" y="0" width="48" height="36" rx="7" fill="#101214" stroke="#3A424E"/>
+      <text x="56" y="16" fill="#F5F1E8" font-weight="700">Base</text>
+      <text x="56" y="31" fill="#BDB7AB">#101214</text>
+
+      <rect x="166" y="0" width="48" height="36" rx="7" fill="#191D23" stroke="#3A424E"/>
+      <text x="222" y="16" fill="#F5F1E8" font-weight="700">Surface</text>
+      <text x="222" y="31" fill="#BDB7AB">#191D23</text>
+
+      <rect x="0" y="50" width="48" height="36" rx="7" fill="#C9A24D"/>
+      <text x="56" y="66" fill="#C9A24D" font-weight="700">Accent Ouro</text>
+      <text x="56" y="81" fill="#BDB7AB">#C9A24D</text>
+
+      <rect x="166" y="50" width="48" height="36" rx="7" fill="#5B9EA6"/>
+      <text x="222" y="66" fill="#5B9EA6" font-weight="700">Secundário</text>
+      <text x="222" y="81" fill="#BDB7AB">#5B9EA6</text>
+
+      <rect x="0" y="100" width="48" height="36" rx="7" fill="#6CA37C"/>
+      <text x="56" y="116" fill="#6CA37C" font-weight="700">Status OK</text>
+      <text x="56" y="131" fill="#BDB7AB">#6CA37C</text>
+
+      <rect x="166" y="100" width="48" height="36" rx="7" fill="#D95B5B"/>
+      <text x="222" y="116" fill="#D95B5B" font-weight="700">Alerta/Guerra</text>
+      <text x="222" y="131" fill="#BDB7AB">#D95B5B</text>
+    </g>
+  </g>
+
+  <!-- CARD 2: ERA II -->
+  <g transform="translate(416, 88)">
+    <rect width="368" height="248" rx="16" fill="#161D22" stroke="#E08238" stroke-width="2"/>
+    <rect x="0" y="0" width="368" height="8" rx="4" fill="#E08238"/>
+    <text x="20" y="36" fill="#E08238" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="800">▪ ERA II · CORTINA &amp; ÁTOMO</text>
+    <text x="20" y="57" fill="#A8B7C0" font-family="Consolas, monospace" font-size="13">1950–1989 · Guerra Fria &amp; P&amp;D · Barlow Condensed</text>
+
+    <g transform="translate(20, 76)" font-family="Consolas, monospace" font-size="12">
+      <rect x="0" y="0" width="48" height="36" rx="7" fill="#0E1214" stroke="#32444F"/>
+      <text x="56" y="16" fill="#EEF3F5" font-weight="700">Base</text>
+      <text x="56" y="31" fill="#A8B7C0">#0E1214</text>
+
+      <rect x="166" y="0" width="48" height="36" rx="7" fill="#161D22" stroke="#32444F"/>
+      <text x="222" y="16" fill="#EEF3F5" font-weight="700">Surface</text>
+      <text x="222" y="31" fill="#A8B7C0">#161D22</text>
+
+      <rect x="0" y="50" width="48" height="36" rx="7" fill="#E08238"/>
+      <text x="56" y="66" fill="#E08238" font-weight="700">Accent Âmbar</text>
+      <text x="56" y="81" fill="#A8B7C0">#E08238</text>
+
+      <rect x="166" y="50" width="48" height="36" rx="7" fill="#4AA8AD"/>
+      <text x="222" y="66" fill="#4AA8AD" font-weight="700">Radar Frio</text>
+      <text x="222" y="81" fill="#A8B7C0">#4AA8AD</text>
+
+      <rect x="0" y="100" width="48" height="36" rx="7" fill="#52AD8F"/>
+      <text x="56" y="116" fill="#52AD8F" font-weight="700">Status OK</text>
+      <text x="56" y="131" fill="#A8B7C0">#52AD8F</text>
+
+      <rect x="166" y="100" width="48" height="36" rx="7" fill="#D85B52"/>
+      <text x="222" y="116" fill="#D85B52" font-weight="700">Alerta/Crise</text>
+      <text x="222" y="131" fill="#A8B7C0">#D85B52</text>
+    </g>
+  </g>
+
+  <!-- CARD 3: ERA III & MODO LIVRE -->
+  <g transform="translate(804, 88)">
+    <rect width="368" height="248" rx="16" fill="#131A27" stroke="#3CCEE8" stroke-width="2"/>
+    <rect x="0" y="0" width="368" height="8" rx="4" fill="#3CCEE8"/>
+    <text x="20" y="36" fill="#3CCEE8" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="800">┼ ERA III &amp; MODO LIVRE (2026+)</text>
+    <text x="20" y="57" fill="#A5BBD6" font-family="Consolas, monospace" font-size="13">1990–2040+ · Malha Orbital &amp; Sandbox · Rajdhani</text>
+
+    <g transform="translate(20, 76)" font-family="Consolas, monospace" font-size="12">
+      <rect x="0" y="0" width="48" height="36" rx="7" fill="#090C11" stroke="#2B3E5E"/>
+      <text x="56" y="16" fill="#F3F8FC" font-weight="700">Base</text>
+      <text x="56" y="31" fill="#A5BBD6">#090C11</text>
+
+      <rect x="166" y="0" width="48" height="36" rx="7" fill="#131A27" stroke="#2B3E5E"/>
+      <text x="222" y="16" fill="#F3F8FC" font-weight="700">Surface</text>
+      <text x="222" y="31" fill="#A5BBD6">#131A27</text>
+
+      <rect x="0" y="50" width="48" height="36" rx="7" fill="#3CCEE8"/>
+      <text x="56" y="66" fill="#3CCEE8" font-weight="700">Ciano Orbital</text>
+      <text x="56" y="81" fill="#A5BBD6">#3CCEE8</text>
+
+      <rect x="166" y="50" width="48" height="36" rx="7" fill="#7B89F4"/>
+      <text x="222" y="66" fill="#7B89F4" font-weight="700">Violeta Ciber</text>
+      <text x="222" y="81" fill="#A5BBD6">#7B89F4</text>
+
+      <rect x="0" y="100" width="48" height="36" rx="7" fill="#38C995"/>
+      <text x="56" y="116" fill="#38C995" font-weight="700">Status OK</text>
+      <text x="56" y="131" fill="#A5BBD6">#38C995</text>
+
+      <rect x="166" y="100" width="48" height="36" rx="7" fill="#E86464"/>
+      <text x="222" y="116" fill="#E86464" font-weight="700">Tensão/Guerra</text>
+      <text x="222" y="131" fill="#A5BBD6">#E86464</text>
+    </g>
+  </g>
+
+  <!-- BOTTOM STRIP: GEOPOLITICAL BLOC COLORS -->
+  <rect x="28" y="354" width="1144" height="64" rx="12" fill="#111822" stroke="#243244" stroke-width="1.2"/>
+  <text x="46" y="391" fill="#F5F1E8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="800" letter-spacing="1">BLOCOS:</text>
+
+  <g font-family="Consolas, monospace" font-size="12.5" font-weight="700">
+    <circle cx="142" cy="386" r="9" fill="#3B82C4"/>
+    <text x="158" y="391" fill="#A5BBD6">Aliado / Alfa #3B82C4</text>
+
+    <circle cx="342" cy="386" r="9" fill="#C84B31"/>
+    <text x="358" y="391" fill="#F5B7A9">Eixo #C84B31</text>
+
+    <circle cx="486" cy="386" r="9" fill="#8E3B8E"/>
+    <text x="502" y="391" fill="#DFB5DF">Oriental / Beta #8E3B8E</text>
+
+    <circle cx="702" cy="386" r="9" fill="#2BAE84"/>
+    <text x="718" y="391" fill="#9EE6CD">Liga do Sul #2BAE84</text>
+
+    <circle cx="892" cy="386" r="9" fill="#D9822B"/>
+    <text x="908" y="391" fill="#FAD1A5">Pacífico #D9822B</text>
+
+    <circle cx="1052" cy="386" r="9" fill="#5E736A"/>
+    <text x="1068" y="391" fill="#C4D4CD">Neutro #5E736A</text>
+  </g>
+</svg>

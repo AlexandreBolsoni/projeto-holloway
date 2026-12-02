@@ -32,6 +32,7 @@ const FLAG_PATHS: Dictionary = {
 	"jpn": "res://assets/flags/jpn.svg"
 }
 
+var _bg_rect: ColorRect
 var _safe_margin: MarginContainer
 var _content: VBoxContainer
 var _poll_bar: GradientProgressBar
@@ -45,16 +46,17 @@ var _session: Dictionary = {}
 var _live_state_ref: RefCounted
 var _catalog: RefCounted
 var _audio_mgr: RefCounted
+var _free_mode_2026: bool = false
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var pal: Dictionary = HollowayThemeScript.get_era_palette(1)
 
-	var bg: ColorRect = ColorRect.new()
-	bg.color = pal["base"] as Color
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	_bg_rect = ColorRect.new()
+	_bg_rect.color = pal["base"] as Color
+	_bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_bg_rect)
 	add_child(HollowayThemeScript.create_subtle_grain_overlay())
 
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -118,15 +120,17 @@ func start_for_country(
 	difficulty_mode: String = "medium",
 	timeline_mode: String = "historical",
 	mastery_level: int = 0,
-	legacy_dossier_id: String = ""
+	legacy_dossier_id: String = "",
+	free_mode_2026: bool = false
 ) -> void:
 	_catalog = catalog
 	_audio_mgr = audio_mgr
 	_live_state_ref = null
+	_free_mode_2026 = free_mode_2026
 	var seed_val: int = custom_seed
 	if seed_val <= 0:
 		seed_val = int(absi(int(Time.get_ticks_usec()) ^ int(Time.get_unix_time_from_system() * 1000.0)) % 2000000000) + 1001
-	_session = CandidacySystemScript.start_candidacy(country_id, catalog, seed_val, true, [], difficulty_mode, timeline_mode, mastery_level, legacy_dossier_id)
+	_session = CandidacySystemScript.start_candidacy(country_id, catalog, seed_val, not free_mode_2026, [], difficulty_mode, timeline_mode, mastery_level, legacy_dossier_id)
 	_build_shell_once()
 	_refresh_view(false)
 
@@ -139,9 +143,17 @@ func start_midterm_for_state(
 	_catalog = catalog
 	_audio_mgr = audio_mgr
 	_live_state_ref = live_state
+	_free_mode_2026 = false
 	_session = CandidacySystemScript.start_midterm_election(live_state, catalog)
 	_build_shell_once()
 	_refresh_view(false)
+
+
+func _get_theme_era() -> int:
+	if _free_mode_2026:
+		return 3
+	var is_midterm: bool = (str(_session.get("mode", "prologue")) == "midterm")
+	return _live_state_ref.era if (is_midterm and _live_state_ref != null) else 1
 
 
 func _build_shell_once() -> void:
@@ -150,8 +162,10 @@ func _build_shell_once() -> void:
 		child.queue_free()
 
 	var is_midterm: bool = (str(_session.get("mode", "prologue")) == "midterm")
-	var era_idx: int = _live_state_ref.era if (is_midterm and _live_state_ref != null) else 1
+	var era_idx: int = _get_theme_era()
 	var pal: Dictionary = HollowayThemeScript.get_era_palette(era_idx)
+	if _bg_rect != null:
+		_bg_rect.color = pal["base"] as Color
 	var disp_f: Font = HollowayThemeScript.get_font_display(era_idx)
 	var mono_f: Font = HollowayThemeScript.get_font_mono()
 	var cid: String = str(_session.get("country_id", "bra"))
@@ -195,6 +209,8 @@ func _build_shell_once() -> void:
 	var t_lbl: Label = Label.new()
 	if is_midterm:
 		t_lbl.text = "%s · PLEITO NACIONAL (%s)" % [str(country.get("name", cid)).to_upper(), str(_session.get("year_label", ""))]
+	elif _free_mode_2026:
+		t_lbl.text = "%s · ELEIÇÃO 2026" % str(country.get("name", cid)).to_upper()
 	else:
 		t_lbl.text = "%s · PRÓLOGO ELEITORAL" % str(country.get("name", cid)).to_upper()
 	t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -216,6 +232,8 @@ func _build_shell_once() -> void:
 			if not s_def.is_empty():
 				scen_titles.append(str(s_def.get("title", "")))
 		sub_lbl.text = "Linha Divergente 1938: %s · 5 debates adaptativos." % " + ".join(PackedStringArray(scen_titles))
+	elif _free_mode_2026:
+		sub_lbl.text = "Modo Livre 2026 · 5 debates contemporâneos que calibram seu orçamento, legitimidade e posse."
 	else:
 		sub_lbl.text = "14 dias e 5 debates que calibram sua aprovação e metas do Turno 1."
 	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -236,7 +254,7 @@ func _build_shell_once() -> void:
 
 	# Continuous Gradient Polling Card (24 px capsule + luminous 50% marker)
 	var poll_card: PanelContainer = PanelContainer.new()
-	poll_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(1, false, 22, Color(0, 0, 0, 0), 18))
+	poll_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era_idx, false, 22, Color(0, 0, 0, 0), 18))
 	_content.add_child(poll_card)
 
 	var pv: VBoxContainer = VBoxContainer.new()
@@ -295,8 +313,9 @@ func _build_shell_once() -> void:
 
 
 func _refresh_view(animate_poll: bool) -> void:
-	var pal: Dictionary = HollowayThemeScript.get_era_palette(1)
-	var disp_f: Font = HollowayThemeScript.get_font_display(1)
+	var era_idx: int = _get_theme_era()
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(era_idx)
+	var disp_f: Font = HollowayThemeScript.get_font_display(era_idx)
 	var mono_f: Font = HollowayThemeScript.get_font_mono()
 	var polling: float = float(_session.get("polling_pct", 50.0))
 	var majority: bool = (polling >= 50.0)
@@ -485,9 +504,10 @@ func _build_active_debate(pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
 	var is_repercussion: bool = bool(debate.get("is_repercussion", false))
 	var vote_mult: float = float(debate.get("vote_multiplier", 1.0))
 
+	var era_idx: int = _get_theme_era()
 	var stage_card: PanelContainer = PanelContainer.new()
 	var tint_col: Color = (pal["warn"] as Color) if is_repercussion else Color(0, 0, 0, 0)
-	stage_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(1, false, 22, tint_col, 18))
+	stage_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era_idx, false, 22, tint_col, 18))
 	_body_box.add_child(stage_card)
 
 	var sv: VBoxContainer = VBoxContainer.new()
@@ -497,7 +517,7 @@ func _build_active_debate(pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
 	var tot_days: int = maxi(1, int(_session.get("total_days", 14)))
 	sv.add_child(TacticalDividerScript.new().setup(
 		"DIA %d DE %d · DEBATE %d/%d · %s" % [day_num, tot_days, deb_idx, total_deb, str(debate.get("pillar_label", "")).to_upper()],
-		1,
+		era_idx,
 		pal["accent"] as Color
 	))
 
@@ -602,7 +622,7 @@ func _build_decree_button(
 	btn.name = "Decree_%s" % cid
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	UIFxScript.style_secondary(btn, 1, stance_col, pal["text_primary"] as Color, 0, 0, 16)
+	UIFxScript.style_secondary(btn, _get_theme_era(), stance_col, pal["text_primary"] as Color, 0, 0, 16)
 	btn.pressed.connect(func() -> void:
 		CandidacySystemScript.answer_debate(_session, _catalog, cid)
 		_refresh_view(true)
@@ -742,10 +762,11 @@ func _build_inauguration_popup_modal(pal: Dictionary, disp_f: Font, mono_f: Font
 	vcenter.alignment = BoxContainer.ALIGNMENT_CENTER
 	modal_margin.add_child(vcenter)
 
+	var era_idx: int = _get_theme_era()
 	var modal_card: PanelContainer = PanelContainer.new()
 	modal_card.name = "InaugurationModalCard"
 	modal_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	modal_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(1, 22, 28, 28, 0.96, pal["accent"] as Color))
+	modal_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era_idx, 22, 28, 28, 0.96, pal["accent"] as Color))
 	vcenter.add_child(modal_card)
 
 	var sv: VBoxContainer = VBoxContainer.new()
@@ -753,7 +774,12 @@ func _build_inauguration_popup_modal(pal: Dictionary, disp_f: Font, mono_f: Font
 	modal_card.add_child(sv)
 
 	var kicker: Label = Label.new()
-	kicker.text = "APURAÇÃO DO PLEITO NACIONAL · %s" % str(_session.get("year_label", "")) if is_midterm else "CERIMÔNIA DE POSSE · JANEIRO DE 1938"
+	if is_midterm:
+		kicker.text = "APURAÇÃO DO PLEITO NACIONAL · %s" % str(_session.get("year_label", ""))
+	elif _free_mode_2026:
+		kicker.text = "CERIMÔNIA DE POSSE · JANEIRO DE 2026"
+	else:
+		kicker.text = "CERIMÔNIA DE POSSE · JANEIRO DE 1938"
 	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kicker.add_theme_font_size_override("font_size", 24)
 	kicker.add_theme_color_override("font_color", pal["accent"] as Color)
@@ -864,12 +890,12 @@ func _build_inauguration_popup_modal(pal: Dictionary, disp_f: Font, mono_f: Font
 
 	var start_btn: Button = Button.new()
 	start_btn.name = "StartMandateButton"
-	start_btn.text = "ASSUMIR GOVERNO · FORMAR GABINETE (1938 T1)"
+	start_btn.text = "ASSUMIR GOVERNO · FORMAR GABINETE (2026 T1)" if _free_mode_2026 else "ASSUMIR GOVERNO · FORMAR GABINETE (1938 T1)"
 	start_btn.custom_minimum_size = Vector2(0, 128)
 	start_btn.add_theme_font_size_override("font_size", 28)
 	if disp_f != null:
 		start_btn.add_theme_font_override("font", disp_f)
-	UIFxScript.style_primary(start_btn, 1, Color(0, 0, 0, 0), true, 24, 18, 16)
+	UIFxScript.style_primary(start_btn, era_idx, pal["accent"] as Color, true, 24, 18, 16)
 	IconRegistryScript.apply_button_icon(start_btn, "nav_cabinet", Color("#0D1014"))
 	start_btn.pressed.connect(func() -> void:
 		if _audio_mgr != null:

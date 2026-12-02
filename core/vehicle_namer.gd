@@ -70,11 +70,11 @@ const NAMES_BY_COUNTRY: Dictionary = {
 		"tank": {
 			"light": ["BT-7 Rápido", "PT-76 Anfíbio", "BMP-2", "BMD-4"],
 			"medium": ["T-34/85", "T-54/55", "T-62M", "T-72B3"],
-			"heavy": ["KV-1 Kliment", "IS-2 Stalin", "IS-3", "T-80U", "T-90M Proryv"],
+			"heavy": ["KV-1 Kliment", "IS-2 Guardião", "IS-3", "T-80U", "T-90M Proryv"],
 			"advanced": ["T-14 Armata", "Uran-9 Autônomo", "T-95 Chernyy Oryol", "Vanguard-X"]
 		},
 		"aircraft": {
-			"light": ["Yak-3", "La-7", "MiG-15 Fagot", "MiG-21 Fishbed"],
+			"light": ["Yak-3", "La-7", "MiG-15 Bis", "MiG-21 Fishbed"],
 			"medium": ["Il-2 Sturmovik", "MiG-29 Fulcrum", "Su-25 Frogfoot", "MiG-25 Foxbat"],
 			"heavy": ["Tu-2", "Tu-95 Bear", "Su-27 Flanker", "Tu-160 Blackjack"],
 			"advanced": ["Su-57 Felon", "S-70 Okhotnik", "Su-75 Checkmate", "MiG-41 Interceptador"]
@@ -82,7 +82,7 @@ const NAMES_BY_COUNTRY: Dictionary = {
 		"ship": {
 			"light": ["Projeto 7 Gnevny", "Corveta Steregushchiy", "Submarino Kilo", "Projeto 1124 Grisha"],
 			"medium": ["Cruzador Kirov", "Projeto 956 Sovremenny", "Fragata Gorshkov", "Submarino Akula"],
-			"heavy": ["Sovetsky Soyuz", "Cruzador Moskva", "Kuznetsov", "Submarino Typhoon"],
+			"heavy": ["Sovetsky Soyuz", "Cruzador Ladoga", "Kuznetsov", "Submarino Typhoon"],
 			"advanced": ["Lider Nuclear-X", "Borei-A Furtivo", "Trimarã Ártico Aegis", "Kirov Ciber"]
 		}
 	},
@@ -117,7 +117,7 @@ const NAMES_BY_COUNTRY: Dictionary = {
 			"light": ["A6M Zero", "Ki-43 Hayabusa", "F-1 Apoio", "T-4 Impulso"],
 			"medium": ["Ki-84 Hayate", "N1K2 Shiden-Kai", "F-2 Viper Zero", "F-15J Kai"],
 			"heavy": ["G4M Betty", "P-1 Patrulha", "C-2 Estratégico", "G8N Renzan"],
-			"advanced": ["X-2 Shinshin", "F-X Godzilla", "Hayabusa UCAV", "Amaterasu Vetorial"]
+			"advanced": ["X-2 Shinshin", "F-X Shinden-II", "Hayabusa UCAV", "Amaterasu Vetorial"]
 		},
 		"ship": {
 			"light": ["Shimakaze", "Yukikaze", "Submarino Soryu", "Fragata Mogami"],
@@ -177,13 +177,13 @@ const NAMES_BY_COUNTRY: Dictionary = {
 			"light": ["Azarakhsh", "Kowsar", "Saeqeh", "Simorgh Leve"],
 			"medium": ["HESA Shafaq", "F-14AM Persa", "Qaher Caça", "Alvand Interceptador"],
 			"heavy": ["Persépolis Estratégico", "Damavand Patrulha", "Hormuz Pesado"],
-			"advanced": ["Qaher-313 Furtivo", "Shahed-191 UCAV", "Karrar Drone-X", "Simurgh Vetorial"]
+			"advanced": ["Qaher-313 Furtivo", "Simorgh-191 UCAV", "Karrar Drone-X", "Simurgh Vetorial"]
 		},
 		"ship": {
 			"light": ["Sina Corveta", "Submarino Ghadir", "Paykan", "Fateh"],
 			"medium": ["Fragata Jamaran", "Fragata Sahand", "Fragata Dena", "Alvand"],
 			"heavy": ["Makran Base", "Khalij Fars", "Ciro Grande", "Hormuz Cruzador"],
-			"advanced": ["Shahid Soleimani Trimarã", "Dena Aegis-X", "Fateh Furtivo", "Persia Orbital"]
+			"advanced": ["Persépolis Trimarã", "Dena Aegis-X", "Fateh Furtivo", "Persia Orbital"]
 		}
 	}
 }

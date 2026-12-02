@@ -18,6 +18,10 @@ const TestPacingAndDifficultyScript = preload("res://tests/test_pacing_and_diffi
 const TestStoryletsAndAltHistoryScript = preload("res://tests/test_storylets_and_alt_history.gd")
 const TestNeutralityAndMarketScript = preload("res://tests/test_neutrality_and_market.gd")
 const TestRetentionAndEndingsScript = preload("res://tests/test_retention_and_endings.gd")
+const TestFreeModeCoreScript = preload("res://tests/test_free_mode_core.gd")
+const TestFreeModeEndingsScript = preload("res://tests/test_free_mode_endings.gd")
+const TestStoreUxComplianceScript = preload("res://tests/test_store_ux_compliance.gd")
+const TestStoreContentPolicyScript = preload("res://tests/test_store_content_policy.gd")
 const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 
@@ -133,6 +137,46 @@ func _run_all() -> void:
 	var v10_status: String = "PASS" if t_v10.failed == 0 else "FAIL"
 	print("[%s] 17. v1.0.0: Retenção Offline, Recap, 9 Finais/E Se?, Derrota Produtiva, Maestria 1-10 & Desafio Semanal (%d ok, %d falhas)" % [v10_status, t_v10.passed, t_v10.failed])
 	for err: String in t_v10.failures:
+		print("  -> " + err)
+
+	# 18. v1.1.0 MODO LIVRE (Sandbox 40 Nações, Utility AI, Posse Dinâmica, Tratados Vinculantes & Intriga A<->B)
+	var t_v11: RefCounted = TestAssertScript.new()
+	await TestFreeModeCoreScript.run(t_v11, self)
+	total_passed += t_v11.passed
+	total_failed += t_v11.failed
+	var v11_status: String = "PASS" if t_v11.failed == 0 else "FAIL"
+	print("[%s] 18. v1.1.0: MODO LIVRE (40 Nações, Utility AI, Posse Dinâmica, Tratados Vinculantes & Intriga) (%d ok, %d falhas)" % [v11_status, t_v11.passed, t_v11.failed])
+	for err: String in t_v11.failures:
+		print("  -> " + err)
+
+	# 19. v1.1.0 Fase ML-2: Sobrecarga Imperial, Coalizão Global, 10 Reviravoltas & 8 Finais na Sala de Legado
+	var t_v11b: RefCounted = TestAssertScript.new()
+	await TestFreeModeEndingsScript.run(t_v11b, self)
+	total_passed += t_v11b.passed
+	total_failed += t_v11b.failed
+	var v11b_status: String = "PASS" if t_v11b.failed == 0 else "FAIL"
+	print("[%s] 19. v1.1.0: MODO LIVRE — Sobrecarga Imperial, Coalizão, 10 Reviravoltas & 8 Finais na Sala de Legado (%d ok, %d falhas)" % [v11b_status, t_v11b.passed, t_v11b.failed])
+	for err: String in t_v11b.failures:
+		print("  -> " + err)
+
+	# 20. Conformidade de Lojas: Botão Voltar Android, Ciclo de Vida Background, About/Licenças/Privacidade & Higiene
+	var t_store: RefCounted = TestAssertScript.new()
+	await TestStoreUxComplianceScript.run(t_store, self)
+	total_passed += t_store.passed
+	total_failed += t_store.failed
+	var store_status: String = "PASS" if t_store.failed == 0 else "FAIL"
+	print("[%s] 20. Conformidade de Lojas: Voltar Android, Background/Pause/Audio, Sobre/Licenças/Privacidade & Higiene (%d ok, %d falhas)" % [store_status, t_store.passed, t_store.failed])
+	for err: String in t_store.failures:
+		print("  -> " + err)
+
+	# 21. Conformidade de Conteúdo (Apple 1.1.1 / 1.1.2 / 1.1.7 + Google Play Sensitive Events / Hate Speech)
+	var t_policy: RefCounted = TestAssertScript.new()
+	TestStoreContentPolicyScript.run(t_policy)
+	total_passed += t_policy.passed
+	total_failed += t_policy.failed
+	var policy_status: String = "PASS" if t_policy.failed == 0 else "FAIL"
+	print("[%s] 21. Conformidade de Conteúdo: Auditoria Apple 1.1 / Google Play em Todos os JSONs, Países, Veículos & Bandeiras (%d ok, %d falhas)" % [policy_status, t_policy.passed, t_policy.failed])
+	for err: String in t_policy.failures:
 		print("  -> " + err)
 
 	print("--------------------------------------------------")

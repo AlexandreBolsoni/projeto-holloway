@@ -237,7 +237,7 @@ func show_era_transition(transition_record: Dictionary, new_era: int) -> void:
 	if to_phase == 3 or (to_phase == 0 and new_era == 2):
 		lines.append("\nNOVOS POLOS DA ERA CORTINA & ÁTOMO:")
 		lines.append("• Polo Alfa: liderado por %s" % str(transition_record.get("pole_alpha_name", "Alfa")))
-		lines.append("• Polo Beta: liderado por %s" % str(transition_record.get("pole_beta_name", "Beta")))
+		lines.append("• Polo Beta: liderado por %s" % str(transition_record.get("pole_beta_name", "Polo Beta")))
 		lines.append("• Operações de Espionagem liberadas na aba Mapa e P&D acelerado (+25%).")
 	elif to_phase == 5 or (to_phase == 0 and new_era == 3):
 		var mods: Array = transition_record.get("auto_unlocked_modules", []) as Array

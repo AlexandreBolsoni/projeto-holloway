@@ -1,0 +1,537 @@
+{
+  "schema_version": 1,
+  "storylets": [
+    {
+      "id": "st_am_bioceanic",
+      "region": "americas",
+      "icon": "globe",
+      "min_turn": 2,
+      "title": "Corredor Bioceânico nas Américas",
+      "body": "Consórcios logísticos propõem ligar os portos de {country} a {neighbor} por uma ferrovia transcontinental de alta capacidade, acelerando exportações e influência hemisférica.",
+      "choices": [
+        {
+          "id": "fund_corridor",
+          "label": "Financiar o Corredor (-$ 22M · +6 Indústria · +5 Legit.)",
+          "story_tag": "Liderou o Corredor Bioceânico Continental",
+          "effects": {"treasury": -22.0, "industry": 6.0, "legitimacy": 5.0, "neighbor_tension": -8.0}
+        },
+        {
+          "id": "toll_corridor",
+          "label": "Cobrar tarifas de trânsito (+$ 18M · +10 Minério)",
+          "story_tag": "Monetizou rotas terrestres regionais",
+          "effects": {"treasury": 18.0, "ore": 10.0, "neighbor_tension": 4.0}
+        }
+      ]
+    },
+    {
+      "id": "st_am_energy_pact",
+      "region": "americas",
+      "icon": "oil",
+      "min_turn": 4,
+      "title": "Fórum Energético Hemisférico",
+      "body": "Produtores e refinarias de {country} debatem um acordo de segurança energética frente à volatilidade provocada por {rival} no mercado global.",
+      "choices": [
+        {
+          "id": "green_heavy",
+          "label": "Expandir energia limpa e refino (+18 Petróleo · +14 P&D)",
+          "story_tag": "Construiu autonomia energética hemisférica",
+          "effects": {"treasury": -16.0, "oil": 18.0, "research_points": 14.0}
+        },
+        {
+          "id": "export_surge",
+          "label": "Priorizar exportação imediata (+$ 28M · +12 Alimentos)",
+          "story_tag": "Transformou superávit energético em caixa",
+          "effects": {"treasury": 28.0, "food": 12.0}
+        }
+      ]
+    },
+    {
+      "id": "st_am_security",
+      "region": "americas",
+      "icon": "shield",
+      "min_turn": 6,
+      "title": "Cúpula de Defesa Continental",
+      "body": "Navios de patrulha de {rival} cruzam rotas próximas à zona econômica de {country}. {neighbor} consulta sua chancelaria sobre uma resposta coordenada.",
+      "choices": [
+        {
+          "id": "joint_patrol",
+          "label": "Patrulha conjunta com {neighbor} (+5 Legit. · -6 Tensão vizinha)",
+          "story_tag": "Articulou escudo marítimo continental",
+          "effects": {"treasury": -12.0, "legitimacy": 5.0, "neighbor_tension": -6.0}
+        },
+        {
+          "id": "solo_deterrence",
+          "label": "Desdobrar {flagship_unit} em manobra solo (+5 Temor · +12 P&D)",
+          "story_tag": "Projetou dissuasão soberana no Atlântico e Pacífico",
+          "effects": {"fear": 5.0, "research_points": 12.0, "rival_tension": 5.0}
+        }
+      ]
+    },
+    {
+      "id": "st_eu_industrial",
+      "region": "europe",
+      "icon": "economy",
+      "min_turn": 2,
+      "title": "Cinturão Industrial Europeu 2030",
+      "body": "Parques de manufatura avançada em {country} disputam contratos estratégicos com {neighbor} diante da reindustrialização europeia.",
+      "choices": [
+        {
+          "id": "co_invest",
+          "label": "Consórcio industrial conjunto (+6 Indústria · +16 P&D · -$ 20M)",
+          "story_tag": "Integrou o Cinturão Industrial Europeu",
+          "effects": {"treasury": -20.0, "industry": 6.0, "research_points": 16.0, "neighbor_tension": -6.0}
+        },
+        {
+          "id": "protect_firms",
+          "label": "Subsídio exclusivo nacional (+16 Minério · +$ 16M)",
+          "story_tag": "Priorizou campeãs industriais nacionais",
+          "effects": {"treasury": 16.0, "ore": 16.0, "fear": 2.0}
+        }
+      ]
+    },
+    {
+      "id": "st_eu_winter_grid",
+      "region": "europe",
+      "icon": "oil",
+      "min_turn": 4,
+      "title": "Choque na Rede Elétrica de Inverno",
+      "body": "Um inverno rigoroso e atritos com {rival} elevam a demanda por combustíveis em {country}. A população exige garantia de abastecimento.",
+      "choices": [
+        {
+          "id": "strategic_buy",
+          "label": "Garantir reservas térmicas (+22 Petróleo · +4 Saúde · -$ 20M)",
+          "story_tag": "Blindou a rede energética durante o inverno crítico",
+          "effects": {"treasury": -20.0, "oil": 22.0, "health": 4.0, "legitimacy": 4.0}
+        },
+        {
+          "id": "ration_industry",
+          "label": "Racionamento coordenado (+$ 14M · -3 Saúde)",
+          "story_tag": "Impôs austeridade energética de emergência",
+          "effects": {"treasury": 14.0, "health": -3.0, "oil": 8.0}
+        }
+      ]
+    },
+    {
+      "id": "st_eu_air_shield",
+      "region": "europe",
+      "icon": "aircraft",
+      "min_turn": 6,
+      "title": "Escudo Aéreo Integrado",
+      "body": "Generais de {country} propõem integrar sensores de longo alcance e esquadrões de {flagship_unit} com países vizinhos.",
+      "choices": [
+        {
+          "id": "integrate_radar",
+          "label": "Integrar defesa aérea regional (+18 P&D · +5 Legit. · -$ 16M)",
+          "story_tag": "Inaugurou o Escudo Aéreo Multinacional",
+          "effects": {"treasury": -16.0, "research_points": 18.0, "legitimacy": 5.0}
+        },
+        {
+          "id": "sovereign_radar",
+          "label": "Manter comando soberano exclusivo (+6 Temor · +14 Minério)",
+          "story_tag": "Preservou autonomia absoluta de defesa aérea",
+          "effects": {"fear": 6.0, "ore": 14.0}
+        }
+      ]
+    },
+    {
+      "id": "st_af_mineral_corridor",
+      "region": "africa",
+      "icon": "ore",
+      "min_turn": 2,
+      "title": "Rota dos Minerais Críticos",
+      "body": "Novas reservas de cobalto, lítio e minério de ferro descobertas em {country} atraem propostas de investimento de {ally} e pressão comercial de {rival}.",
+      "choices": [
+        {
+          "id": "national_refine",
+          "label": "Refinar localmente (+24 Minério · +5 Indústria · -$ 15M)",
+          "story_tag": "Dominou o beneficiamento de minerais críticos",
+          "effects": {"treasury": -15.0, "ore": 24.0, "industry": 5.0}
+        },
+        {
+          "id": "auction_rights",
+          "label": "Leiloar concessões estratégicas (+$ 36M · +10 P&D)",
+          "story_tag": "Capitalizou o Tesouro com minérios estratégicos",
+          "effects": {"treasury": 36.0, "research_points": 10.0}
+        }
+      ]
+    },
+    {
+      "id": "st_af_trade_union",
+      "region": "africa",
+      "icon": "handshake",
+      "min_turn": 4,
+      "title": "Pacto Aduaneiro Continental",
+      "body": "Embaixadores de {neighbor} convidam {country} a liderar uma zona de livre comércio com tarifas reduzidas e ferrovias integradas.",
+      "choices": [
+        {
+          "id": "lead_union",
+          "label": "Liderar o Pacto Aduaneiro (+7 Legit. · +16 Alimentos · -$ 12M)",
+          "story_tag": "Consolidou o bloco comercial africano",
+          "effects": {"treasury": -12.0, "legitimacy": 7.0, "food": 16.0, "neighbor_tension": -8.0}
+        },
+        {
+          "id": "bilateral_only",
+          "label": "Negociar apenas acordos bilaterais (+$ 20M · +8 Minério)",
+          "story_tag": "Manteve política aduaneira independente",
+          "effects": {"treasury": 20.0, "ore": 8.0}
+        }
+      ]
+    },
+    {
+      "id": "st_af_maritime_gate",
+      "region": "africa",
+      "icon": "ship",
+      "min_turn": 6,
+      "title": "Segurança nas Rotas de Suez e do Cabo",
+      "body": "Navios mercantes que cruzam o entorno de {country} enfrentam seguros elevados devido a tensões globais envolvendo {rival}.",
+      "choices": [
+        {
+          "id": "escort_lanes",
+          "label": "Escolta naval e modernização portuária (+$ 22M · +4 Legit.)",
+          "story_tag": "Garantiu a segurança das rotas marítimas vitais",
+          "effects": {"treasury": 22.0, "legitimacy": 4.0, "oil": -6.0}
+        },
+        {
+          "id": "raise_dues",
+          "label": "Elevar pedágios marítimos (+$ 34M · +4 Temor)",
+          "story_tag": "Expandiu receitas soberanas sobre corredores navais",
+          "effects": {"treasury": 34.0, "fear": 4.0, "rival_tension": 4.0}
+        }
+      ]
+    },
+    {
+      "id": "st_ea_strait_energy",
+      "region": "eurasia",
+      "icon": "oil",
+      "min_turn": 2,
+      "title": "Estreitos Estratégicos e Petróleo",
+      "body": "Flutuações nas rotas de petróleo próximas a {country} colocam {neighbor} e {rival} em alerta máximo. Sua decisão definirá os preços do trimestre.",
+      "choices": [
+        {
+          "id": "stabilize_supply",
+          "label": "Garantir fluxo estável (+$ 24M · +6 Legit. · +14 Petróleo)",
+          "story_tag": "Atuou como fiador da estabilidade energética euroasiática",
+          "effects": {"treasury": 24.0, "legitimacy": 6.0, "oil": 14.0, "neighbor_tension": -6.0}
+        },
+        {
+          "id": "leverage_oil",
+          "label": "Usar reservas como pressão geopolítica (+24 Petróleo · +6 Temor)",
+          "story_tag": "Usou o controle energético como alavanca estratégica",
+          "effects": {"oil": 24.0, "fear": 6.0, "rival_tension": 6.0}
+        }
+      ]
+    },
+    {
+      "id": "st_ea_levant_summit",
+      "region": "eurasia",
+      "icon": "dove",
+      "min_turn": 4,
+      "title": "Cúpula de Mediação Euroasiática",
+      "body": "Chancelarias regionais buscam um mediador respeitado para conter atritos fronteiriços perto de {country} e {neighbor}.",
+      "choices": [
+        {
+          "id": "host_summit",
+          "label": "Sedia a cúpula de paz (+8 Legit. · -8 Tensão vizinha · -$ 14M)",
+          "story_tag": "Tornou-se capital da mediação diplomática",
+          "effects": {"treasury": -14.0, "legitimacy": 8.0, "neighbor_tension": -8.0}
+        },
+        {
+          "id": "arm_guard",
+          "label": "Reforçar guarnições e reservas (+16 Minério · +14 P&D)",
+          "story_tag": "Priorizou prontidão militar nas fronteiras euroasiáticas",
+          "effects": {"ore": 16.0, "research_points": 14.0, "fear": 3.0}
+        }
+      ]
+    },
+    {
+      "id": "st_ea_silk_rail",
+      "region": "eurasia",
+      "icon": "market",
+      "min_turn": 6,
+      "title": "Eixo Ferroviário Transcontinental",
+      "body": "Trens de carga de alta velocidade prometem ligar polos industriais de {country} a mercados da Ásia e da Europa, contornando bloqueios marítimos.",
+      "choices": [
+        {
+          "id": "build_hub",
+          "label": "Construir terminal intermodal (+6 Indústria · +$ 22M)",
+          "story_tag": "Erguido como entroncamento logístico transcontinental",
+          "effects": {"industry": 6.0, "treasury": 22.0}
+        },
+        {
+          "id": "tech_freight",
+          "label": "Automatizar alfândega com IA (+22 P&D · +12 Alimentos)",
+          "story_tag": "Digitalizou o comércio terrestre de longa distância",
+          "effects": {"research_points": 22.0, "food": 12.0}
+        }
+      ]
+    },
+    {
+      "id": "st_ap_chips",
+      "region": "asia_oceania",
+      "icon": "science",
+      "min_turn": 2,
+      "title": "Guerra dos Semicondutores no Pacífico",
+      "body": "Fábricas de chips de 2 nanômetros em {country} recebem encomendas recordes enquanto {rival} impõe restrições a componentes estratégicos.",
+      "choices": [
+        {
+          "id": "fab_expansion",
+          "label": "Expandir fundições nacionais (+28 P&D · +5 Indústria · -$ 20M)",
+          "story_tag": "Liderou a soberania em semicondutores do Pacífico",
+          "effects": {"treasury": -20.0, "research_points": 28.0, "industry": 5.0}
+        },
+        {
+          "id": "export_chips",
+          "label": "Vender excedentes no mercado global (+$ 34M · +4 Legit.)",
+          "story_tag": "Lucrou como fornecedor global de microeletrônica",
+          "effects": {"treasury": 34.0, "legitimacy": 4.0}
+        }
+      ]
+    },
+    {
+      "id": "st_ap_straits",
+      "region": "asia_oceania",
+      "icon": "ship",
+      "min_turn": 4,
+      "title": "Liberdade de Navegação no Indo-Pacífico",
+      "body": "Exercícios navais de {rival} pressionam rotas mercantes vitais entre {country} e {neighbor}. Armadores exigem garantias imediatas.",
+      "choices": [
+        {
+          "id": "naval_presence",
+          "label": "Patrulhar rotas com {flagship_unit} (+5 Temor · +12 P&D)",
+          "story_tag": "Assegurou a projeção naval no Indo-Pacífico",
+          "effects": {"fear": 5.0, "research_points": 12.0, "oil": -6.0}
+        },
+        {
+          "id": "maritime_accord",
+          "label": "Propor código de conduta naval (+7 Legit. · -6 Tensão rival)",
+          "story_tag": "Estabeleceu protocolos de navegação pacífica",
+          "effects": {"legitimacy": 7.0, "rival_tension": -6.0}
+        }
+      ]
+    },
+    {
+      "id": "st_ap_typhoon_grid",
+      "region": "asia_oceania",
+      "icon": "health",
+      "min_turn": 6,
+      "title": "Plano de Resiliência Climática do Pacífico",
+      "body": "Supertufões sazonais exigem barragens inteligentes e hospitais móveis em {country} para proteger portos e cadeias produtivas.",
+      "choices": [
+        {
+          "id": "build_barriers",
+          "label": "Construir defesas costeiras (+6 Saúde · +16 Alimentos · -$ 16M)",
+          "story_tag": "Tornou-se referência em infraestrutura resiliente",
+          "effects": {"treasury": -16.0, "health": 6.0, "food": 16.0, "legitimacy": 4.0}
+        },
+        {
+          "id": "insurance_fund",
+          "label": "Criar fundo mútuo com {neighbor} (+$ 14M · +10 P&D)",
+          "story_tag": "Coordenou resposta climática regional",
+          "effects": {"treasury": 14.0, "research_points": 10.0, "neighbor_tension": -5.0}
+        }
+      ]
+    },
+    {
+      "id": "st_gen_trade_boom",
+      "region": "all",
+      "requires_treaty": true,
+      "icon": "handshake",
+      "min_turn": 3,
+      "title": "Expansão das Rotas Mercantes com {ally}",
+      "body": "Os navios cargueiros e voos comerciais entre {country} e {ally} batem recorde trimestral. Empresas propõem ampliar o acordo bilateral.",
+      "choices": [
+        {
+          "id": "deepen_trade",
+          "label": "Ampliar zona de comércio (+$ 26M · +14 Minério · +4 Legit.)",
+          "story_tag": "Consolidou eixo mercantil próspero",
+          "effects": {"treasury": 26.0, "ore": 14.0, "legitimacy": 4.0, "ally_tension": -6.0}
+        },
+        {
+          "id": "tech_exchange",
+          "label": "Incluir intercâmbio científico (+24 P&D · +12 Alimentos)",
+          "story_tag": "Transformou aliança comercial em parceria científica",
+          "effects": {"research_points": 24.0, "food": 12.0}
+        }
+      ]
+    },
+    {
+      "id": "st_gen_flagship_showcase",
+      "region": "all",
+      "icon": "tank",
+      "min_turn": 4,
+      "title": "Feira Internacional de Defesa · Destaque {flagship_unit}",
+      "body": "Adidos militares estrangeiros visitam o hangar de {country} impressionados com o desempenho de {flagship_unit}. Delegações oferecem contratos.",
+      "choices": [
+        {
+          "id": "license_export",
+          "label": "Licenciar componentes civis-militares (+$ 32M · +4 Legit.)",
+          "story_tag": "Exportou engenharia de ponta da Oficina Nacional",
+          "effects": {"treasury": 32.0, "legitimacy": 4.0}
+        },
+        {
+          "id": "keep_classified",
+          "label": "Manter tecnologia sigilosa (+24 P&D · +5 Temor)",
+          "story_tag": "Manteve superioridade doutrinária classificada",
+          "effects": {"research_points": 24.0, "fear": 5.0}
+        }
+      ]
+    },
+    {
+      "id": "st_gen_cyber_ai",
+      "region": "all",
+      "icon": "cyber",
+      "min_turn": 5,
+      "title": "Cúpula de Inteligência Artificial e Soberania Digital",
+      "body": "Centros de pesquisa de {country} desenvolvem um modelo de IA estratégica capaz de otimizar logística industrial ou defesa cibernética contra {rival}.",
+      "choices": [
+        {
+          "id": "ai_economy",
+          "label": "Aplicar na indústria e saúde (+5 Indústria · +5 Saúde · +14 P&D)",
+          "story_tag": "Pioneiro em automação civil de alta produtividade",
+          "effects": {"industry": 5.0, "health": 5.0, "research_points": 14.0, "treasury": -14.0}
+        },
+        {
+          "id": "ai_cyber",
+          "label": "Aplicar em ciberdefesa nacional (+26 P&D · +4 Temor)",
+          "story_tag": "Blindou o Estado com escudo cibernético autônomo",
+          "effects": {"research_points": 26.0, "fear": 4.0}
+        }
+      ]
+    },
+    {
+      "id": "st_gen_embassy_leak",
+      "region": "all",
+      "icon": "spy",
+      "min_turn": 5,
+      "title": "Telegramas Vazados na Embaixada de {rival}",
+      "body": "Sua inteligência intercepta relatórios confidenciais mostrando que {rival} monitora rotas comerciais de {country}. Como reagir?",
+      "choices": [
+        {
+          "id": "publish_leaks",
+          "label": "Expor na imprensa internacional (+7 Legit. · +5 Tensão rival)",
+          "story_tag": "Venceu batalha de narrativa diplomática",
+          "effects": {"legitimacy": 7.0, "rival_tension": 5.0}
+        },
+        {
+          "id": "quiet_leverage",
+          "label": "Usar sigilosamente nos bastidores (+$ 20M · +18 P&D)",
+          "story_tag": "Convergiu inteligência silenciosa em vantagem estratégica",
+          "effects": {"treasury": 20.0, "research_points": 18.0}
+        }
+      ]
+    },
+    {
+      "id": "st_gen_occupied_council",
+      "region": "all",
+      "requires_occupied": true,
+      "icon": "building",
+      "min_turn": 3,
+      "title": "Conselho Civil em {occupied_target}",
+      "body": "Lideranças locais de {occupied_target} pedem autonomia administrativa e investimentos básicos para reduzir a agitação sob o governo de {country}.",
+      "choices": [
+        {
+          "id": "invest_autonomy",
+          "label": "Investir em infraestrutura local (-$ 18M · +7 Legit. · pacifica província)",
+          "story_tag": "Estabilizou territórios integrados via desenvolvimento civil",
+          "effects": {"treasury": -18.0, "legitimacy": 7.0, "reduce_unrest": 22.0}
+        },
+        {
+          "id": "strict_garrison",
+          "label": "Manter administração militar rígida (+$ 18M · +12 Minério · +5 Temor)",
+          "story_tag": "Implantou governança militar rigorosa em províncias",
+          "effects": {"treasury": 18.0, "ore": 12.0, "fear": 5.0, "legitimacy": -4.0}
+        }
+      ]
+    },
+    {
+      "id": "st_gen_war_logistics",
+      "region": "all",
+      "requires_war": true,
+      "icon": "sword",
+      "min_turn": 2,
+      "title": "Esforço de Guerra e Moral das Tropas",
+      "body": "Com frentes abertas envolvendo {country}, comandantes solicitam suprimentos extras para sustentar tanques, caças e divisões no front.",
+      "choices": [
+        {
+          "id": "emergency_supply",
+          "label": "Mobilizar comboios estratégicos (+20 Petróleo · +18 Minério · -$ 20M)",
+          "story_tag": "Manteve cadeia logística invicta em tempos de guerra",
+          "effects": {"treasury": -20.0, "oil": 20.0, "ore": 18.0}
+        },
+        {
+          "id": "war_bonds",
+          "label": "Emitir títulos de defesa nacional (+$ 36M · +14 Alimentos)",
+          "story_tag": "Financiou a defesa nacional com apoio cívico",
+          "effects": {"treasury": 36.0, "food": 14.0}
+        }
+      ]
+    },
+    {
+      "id": "st_gen_ocean_cable",
+      "region": "all",
+      "coastal_only": true,
+      "icon": "satellite",
+      "min_turn": 4,
+      "title": "Cabos Submarinos de Fibra Óptica",
+      "body": "Operadoras globais propõem ancorar novos cabos intercontinentais na costa de {country}, conectando centros financeiros a {ally}.",
+      "choices": [
+        {
+          "id": "host_cables",
+          "label": "Sedia o hub submarino (+$ 24M · +20 P&D)",
+          "story_tag": "Tornou-se nó central de telecomunicações oceânicas",
+          "effects": {"treasury": 24.0, "research_points": 20.0}
+        },
+        {
+          "id": "encrypt_hub",
+          "label": "Exigir criptografia estatal (+4 Legit. · +4 Indústria)",
+          "story_tag": "Estabeleceu soberania de dados nos cabos submarinos",
+          "effects": {"legitimacy": 4.0, "industry": 4.0, "research_points": 12.0}
+        }
+      ]
+    },
+    {
+      "id": "st_gen_climate_harvest",
+      "region": "all",
+      "icon": "food",
+      "min_turn": 5,
+      "title": "Revolução Agroindustrial em {country}",
+      "body": "Sensores de precisão e biotecnologia agrícola prometem elevar drasticamente a colheita de {country}, gerando excedentes para exportação ou estoque.",
+      "choices": [
+        {
+          "id": "stockpile_harvest",
+          "label": "Reforçar segurança alimentar (+26 Alimentos · +5 Saúde)",
+          "story_tag": "Alcançou autossuficiência alimentar de longo prazo",
+          "effects": {"food": 26.0, "health": 5.0}
+        },
+        {
+          "id": "export_food",
+          "label": "Exportar excedente para {neighbor} (+$ 28M · +4 Legit.)",
+          "story_tag": "Consolidou-se como celeiro estratégico regional",
+          "effects": {"treasury": 28.0, "legitimacy": 4.0, "neighbor_tension": -5.0}
+        }
+      ]
+    },
+    {
+      "id": "st_gen_civic_reform",
+      "region": "all",
+      "icon": "approval",
+      "min_turn": 7,
+      "title": "Pacto Institucional da Década",
+      "body": "O perfil de liderança de {country} ({archetype}) desperta debates no parlamento sobre modernização fiscal e transparência do Estado.",
+      "choices": [
+        {
+          "id": "approve_reform",
+          "label": "Aprovar pacto de eficiência (+8 Legit. · +4 Indústria · +$ 16M)",
+          "story_tag": "Inaugurou era de estabilidade institucional moderna",
+          "effects": {"legitimacy": 8.0, "industry": 4.0, "treasury": 16.0}
+        },
+        {
+          "id": "centralize_command",
+          "label": "Concentrar recursos em defesa e P&D (+22 P&D · +16 Minério · +4 Temor)",
+          "story_tag": "Priorizou agilidade estratégica de comando",
+          "effects": {"research_points": 22.0, "ore": 16.0, "fear": 4.0}
+        }
+      ]
+    }
+  ]
+}

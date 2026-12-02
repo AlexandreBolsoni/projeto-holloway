@@ -6,6 +6,7 @@ extends RefCounted
 ##   Escada de Maestria (Quarta Estrela Oculta 1–10) e recordes de Desafios Semanais.
 
 const SaveManagerScript = preload("res://core/save_manager.gd")
+const FreeModeEndingsScript = preload("res://core/free_mode/free_mode_endings.gd")
 
 const PROFILE_SCHEMA_VERSION: int = 1
 const DEFAULT_PROFILE_PATH: String = "user://profile_legacy.json"
@@ -180,15 +181,21 @@ static func create_empty_profile() -> Dictionary:
 		"highest_mastery_unlocked": 0,
 		"highest_mastery_cleared": 0,
 		"unlocked_endings": {},
+		"free_mode_unlocked_endings": {},
 		"declassified_dossiers": [],
 		"vehicle_museum": [],
 		"campaign_chronicles": [],
+		"free_mode_chronicles": [],
 		"weekly_challenge_records": {}
 	}
 
 
 static func get_all_endings_catalog() -> Array:
 	return ALL_ENDINGS_CATALOG.duplicate(true)
+
+
+static func get_free_mode_endings_catalog() -> Array:
+	return FreeModeEndingsScript.get_catalog()
 
 
 static func get_declassified_dossiers_catalog() -> Array:
@@ -417,6 +424,81 @@ static func record_weekly_challenge_result(
 	return {"ok": true, "profile": profile}
 
 
+static func record_free_mode_completion(
+	state: RefCounted,
+	ending_record: Dictionary,
+	path: String = DEFAULT_PROFILE_PATH
+) -> Dictionary:
+	var profile: Dictionary = load_profile(path)
+	if state == null or ending_record.is_empty():
+		return {"ok": false, "profile": profile}
+
+	var eid: String = str(ending_record.get("id", "fm_defeat_internal_fragmentation"))
+	var is_victory: bool = bool(ending_record.get("is_victory", false))
+	var score: float = float(ending_record.get("final_score", 0.0))
+	var cid: String = str(ending_record.get("country_id", state.player_country_id))
+	var c_name: String = str(ending_record.get("country_name", state.get_nation_name(cid)))
+	var end_date: String = str(ending_record.get("ended_at_date", state.get_date_label()))
+	var peak_sh: float = clampf(float(ending_record.get("peak_territory_share", state.peak_territory_share)), 0.0, 1.0)
+
+	var fm_unlocked: Dictionary = (profile.get("free_mode_unlocked_endings", {}) as Dictionary).duplicate(true)
+	var newly_unlocked: bool = not fm_unlocked.has(eid)
+	var prev_e: Dictionary = (fm_unlocked.get(eid, {}) as Dictionary).duplicate(true)
+	var prev_best: float = float(prev_e.get("best_score", -1.0))
+	fm_unlocked[eid] = {
+		"count": int(prev_e.get("count", 0)) + 1,
+		"best_score": maxf(prev_best, score),
+		"country_id": cid if score >= prev_best else str(prev_e.get("country_id", cid)),
+		"country_name": c_name if score >= prev_best else str(prev_e.get("country_name", c_name)),
+		"date": end_date,
+		"peak_share": maxf(float(prev_e.get("peak_share", 0.0)), peak_sh),
+		"is_victory": is_victory
+	}
+	profile["free_mode_unlocked_endings"] = fm_unlocked
+
+	var fm_chrons: Array = (profile.get("free_mode_chronicles", []) as Array).duplicate(true)
+	fm_chrons.insert(0, {
+		"ending_id": eid,
+		"ending_title": str(ending_record.get("title", "")),
+		"is_victory": is_victory,
+		"country_id": cid,
+		"country_name": c_name,
+		"date": end_date,
+		"turns": int(ending_record.get("total_turns", state.turn)),
+		"territories": int(ending_record.get("territories_owned", 0)),
+		"peak_share": peak_sh,
+		"score": score
+	})
+	if fm_chrons.size() > MAX_CHRONICLES:
+		fm_chrons.resize(MAX_CHRONICLES)
+	profile["free_mode_chronicles"] = fm_chrons
+
+	save_profile(profile, path)
+	var suggestion: Dictionary = pick_free_mode_counterfactual(profile, eid)
+	return {
+		"ok": true,
+		"profile": profile,
+		"newly_unlocked_ending": newly_unlocked,
+		"counterfactual_suggestion": suggestion
+	}
+
+
+static func pick_free_mode_counterfactual(profile: Dictionary, current_ending_id: String) -> Dictionary:
+	var unlocked: Dictionary = profile.get("free_mode_unlocked_endings", {}) as Dictionary
+	var cat: Array = get_free_mode_endings_catalog()
+	for e_v: Variant in cat:
+		var e: Dictionary = e_v as Dictionary
+		var eid: String = str(e.get("id", ""))
+		if eid != current_ending_id and bool(e.get("is_victory", false)) and not unlocked.has(eid):
+			return e.duplicate(true)
+	for e_v2: Variant in cat:
+		var e2: Dictionary = e_v2 as Dictionary
+		var eid2: String = str(e2.get("id", ""))
+		if eid2 != current_ending_id and not unlocked.has(eid2):
+			return e2.duplicate(true)
+	return {}
+
+
 static func pick_counterfactual_suggestion(profile: Dictionary, current_ending_id: String) -> Dictionary:
 	var unlocked: Dictionary = profile.get("unlocked_endings", {}) as Dictionary
 	# Prefer locked Victory endings first so players always have a tantalizing "What if?" goal!
@@ -513,12 +595,16 @@ static func _sanitize_profile(raw: Dictionary) -> Dictionary:
 	base["highest_mastery_cleared"] = clampi(int(raw.get("highest_mastery_cleared", 0)), 0, 10)
 	if typeof(raw.get("unlocked_endings", null)) == TYPE_DICTIONARY:
 		base["unlocked_endings"] = (raw["unlocked_endings"] as Dictionary).duplicate(true)
+	if typeof(raw.get("free_mode_unlocked_endings", null)) == TYPE_DICTIONARY:
+		base["free_mode_unlocked_endings"] = (raw["free_mode_unlocked_endings"] as Dictionary).duplicate(true)
 	if typeof(raw.get("declassified_dossiers", null)) == TYPE_ARRAY:
 		base["declassified_dossiers"] = (raw["declassified_dossiers"] as Array).duplicate(true)
 	if typeof(raw.get("vehicle_museum", null)) == TYPE_ARRAY:
 		base["vehicle_museum"] = (raw["vehicle_museum"] as Array).duplicate(true)
 	if typeof(raw.get("campaign_chronicles", null)) == TYPE_ARRAY:
 		base["campaign_chronicles"] = (raw["campaign_chronicles"] as Array).duplicate(true)
+	if typeof(raw.get("free_mode_chronicles", null)) == TYPE_ARRAY:
+		base["free_mode_chronicles"] = (raw["free_mode_chronicles"] as Array).duplicate(true)
 	if typeof(raw.get("weekly_challenge_records", null)) == TYPE_DICTIONARY:
 		base["weekly_challenge_records"] = (raw["weekly_challenge_records"] as Dictionary).duplicate(true)
 	return base

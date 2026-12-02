@@ -78,7 +78,9 @@ const ICON_MAP: Dictionary = {
 	"trash": "res://assets/icons/trash.svg",
 	"arrow_left": "res://assets/icons/arrow_left.svg",
 	"chevron_left": "res://assets/icons/chevron_left.svg",
-	"chevron_right": "res://assets/icons/chevron_right.svg"
+	"chevron_right": "res://assets/icons/chevron_right.svg",
+	"lock": "res://assets/icons/lock.svg",
+	"lock_open": "res://assets/icons/lock_open.svg"
 }
 
 

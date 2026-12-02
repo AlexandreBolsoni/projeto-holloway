@@ -523,6 +523,12 @@ func _on_skip_pressed() -> void:
 	tutorial_skipped.emit()
 
 
+func dismiss_via_back() -> void:
+	if _settings != null and not _current_screen_id.is_empty() and not _opened_via_help:
+		_settings.call("mark_advisor_seen", _current_screen_id, _settings_path)
+	_close_overlay()
+
+
 func _close_overlay() -> void:
 	_is_typing = false
 	_playing_recorded_voice = false

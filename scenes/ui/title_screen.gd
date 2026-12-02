@@ -8,6 +8,7 @@ extends Control
 
 signal continue_career_requested()
 signal new_career_requested()
+signal free_mode_requested()
 signal weekly_challenge_requested()
 signal legacy_hall_requested()
 signal settings_requested()
@@ -17,7 +18,7 @@ const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
-const APP_VERSION_LABEL: String = "v1.0.1"
+const APP_VERSION_LABEL: String = "v1.1.0"
 const DEVELOPER_CREDITS: String = "Desenvolvido por Alexandre Hackbart Bolsoni"
 
 const EMBLEM_PATH: String = "res://assets/icon.png"
@@ -46,6 +47,7 @@ var _low_power_mode: bool = false
 
 var _continue_btn: Button
 var _new_career_btn: Button
+var _free_mode_btn: Button
 var _weekly_btn: Button
 var _legacy_btn: Button
 var _settings_btn: Button
@@ -290,31 +292,47 @@ func _ready() -> void:
 
 	var modes_row: HBoxContainer = HBoxContainer.new()
 	modes_row.name = "RetentionModesRow"
-	modes_row.add_theme_constant_override("separation", 12)
+	modes_row.add_theme_constant_override("separation", 10)
 	btn_box.add_child(modes_row)
+
+	_free_mode_btn = Button.new()
+	_free_mode_btn.name = "FreeModeButton"
+	_free_mode_btn.text = "MODO LIVRE"
+	_free_mode_btn.clip_text = true
+	_free_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_free_mode_btn.custom_minimum_size = Vector2(0, 102)
+	_free_mode_btn.add_theme_font_size_override("font_size", 22)
+	if disp_f != null:
+		_free_mode_btn.add_theme_font_override("font", disp_f)
+	UIFxScript.style_secondary(_free_mode_btn, 1, pal3["accent"] as Color, pal1["text_primary"] as Color, 10, 12, 16)
+	IconRegistryScript.apply_button_icon(_free_mode_btn, "globe", pal3["accent"] as Color)
+	_free_mode_btn.pressed.connect(func() -> void: free_mode_requested.emit())
+	modes_row.add_child(_free_mode_btn)
 
 	_weekly_btn = Button.new()
 	_weekly_btn.name = "WeeklyChallengeButton"
-	_weekly_btn.text = "DESAFIO SEMANAL"
+	_weekly_btn.text = "SEMANAL"
+	_weekly_btn.clip_text = true
 	_weekly_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_weekly_btn.custom_minimum_size = Vector2(0, 102)
-	_weekly_btn.add_theme_font_size_override("font_size", 25)
+	_weekly_btn.add_theme_font_size_override("font_size", 22)
 	if disp_f != null:
 		_weekly_btn.add_theme_font_override("font", disp_f)
-	UIFxScript.style_secondary(_weekly_btn, 1, pal1["accent_secondary"] as Color, pal1["text_primary"] as Color, 16, 12, 16)
+	UIFxScript.style_secondary(_weekly_btn, 1, pal1["accent_secondary"] as Color, pal1["text_primary"] as Color, 10, 12, 16)
 	IconRegistryScript.apply_button_icon(_weekly_btn, "clock", pal1["accent_secondary"] as Color)
 	_weekly_btn.pressed.connect(func() -> void: weekly_challenge_requested.emit())
 	modes_row.add_child(_weekly_btn)
 
 	_legacy_btn = Button.new()
 	_legacy_btn.name = "LegacyHallButton"
-	_legacy_btn.text = "SALA DE LEGADO"
+	_legacy_btn.text = "LEGADO"
+	_legacy_btn.clip_text = true
 	_legacy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_legacy_btn.custom_minimum_size = Vector2(0, 102)
-	_legacy_btn.add_theme_font_size_override("font_size", 25)
+	_legacy_btn.add_theme_font_size_override("font_size", 22)
 	if disp_f != null:
 		_legacy_btn.add_theme_font_override("font", disp_f)
-	UIFxScript.style_secondary(_legacy_btn, 1, pal1["accent"] as Color, pal1["text_primary"] as Color, 16, 12, 16)
+	UIFxScript.style_secondary(_legacy_btn, 1, pal1["accent"] as Color, pal1["text_primary"] as Color, 10, 12, 16)
 	IconRegistryScript.apply_button_icon(_legacy_btn, "trophy", pal1["accent"] as Color)
 	_legacy_btn.pressed.connect(func() -> void: legacy_hall_requested.emit())
 	modes_row.add_child(_legacy_btn)
@@ -399,6 +417,7 @@ func refresh_save_state(save_summary: Dictionary, audio_mgr: RefCounted = null) 
 		_audio_mgr = audio_mgr
 	UIFxScript.bind_button(_continue_btn, _audio_mgr, "click", false)
 	UIFxScript.bind_button(_new_career_btn, _audio_mgr, "click", false)
+	UIFxScript.bind_button(_free_mode_btn, _audio_mgr, "click", false)
 	UIFxScript.bind_button(_weekly_btn, _audio_mgr, "click", false)
 	UIFxScript.bind_button(_legacy_btn, _audio_mgr, "click", false)
 	UIFxScript.bind_button(_settings_btn, _audio_mgr, "click", false)

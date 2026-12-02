@@ -34,6 +34,7 @@ const FLAG_PATHS: Dictionary = {
 	"jpn": "res://assets/flags/jpn.svg"
 }
 
+var _bg_rect: ColorRect
 var _safe_margin: MarginContainer
 var _scroll: ScrollContainer
 var _content: VBoxContainer
@@ -44,6 +45,7 @@ var _catalog_ref: RefCounted
 var _audio_mgr: RefCounted
 var _active_ministry: String = "defense"
 var _selections: Dictionary = {"defense": "", "economy": "", "health": "", "science": ""}
+var _free_mode_2026: bool = false
 
 
 func _ready() -> void:
@@ -51,10 +53,10 @@ func _ready() -> void:
 	visible = false
 
 	var pal: Dictionary = HollowayThemeScript.get_era_palette(1)
-	var bg: ColorRect = ColorRect.new()
-	bg.color = pal["base"] as Color
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	_bg_rect = ColorRect.new()
+	_bg_rect.color = pal["base"] as Color
+	_bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_bg_rect)
 	add_child(HollowayThemeScript.create_subtle_grain_overlay())
 
 	_safe_margin = MarginContainer.new()
@@ -101,10 +103,11 @@ func _apply_safe_area() -> void:
 	_safe_margin.add_theme_constant_override("margin_bottom", 22 + bot_in)
 
 
-func start_for_state(campaign_state: RefCounted, catalog: RefCounted, audio_mgr: RefCounted = null) -> void:
+func start_for_state(campaign_state: RefCounted, catalog: RefCounted, audio_mgr: RefCounted = null, free_mode_2026: bool = false) -> void:
 	_state_ref = campaign_state
 	_catalog_ref = catalog
 	_audio_mgr = audio_mgr
+	_free_mode_2026 = free_mode_2026
 	_active_ministry = "defense"
 	_selections = {"defense": "", "economy": "", "health": "", "science": ""}
 	_rebuild_ui()
@@ -144,8 +147,10 @@ func _rebuild_ui() -> void:
 	if _state_ref == null or _catalog_ref == null:
 		return
 
-	var era: int = _state_ref.era
+	var era: int = 3 if _free_mode_2026 else _state_ref.era
 	var pal: Dictionary = HollowayThemeScript.get_era_palette(era)
+	if _bg_rect != null:
+		_bg_rect.color = pal["base"] as Color
 	var accent: Color = pal["accent"] as Color
 	var sec_acc: Color = pal["accent_secondary"] as Color
 	var ok_col: Color = pal["ok"] as Color

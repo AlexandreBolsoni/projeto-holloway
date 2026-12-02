@@ -1,0 +1,369 @@
+{
+  "schema_version": 1,
+  "mode_id": "free_mode_contemporary",
+  "start_year": 2026,
+  "default_tension_min": 5.0,
+  "default_tension_max": 25.0,
+  "nations": [
+    {
+      "id": "bra", "iso_a3": "BRA", "map_index": 1, "name": "Brasil", "region": "americas", "region_label": "Américas",
+      "archetype": "peacemaker", "is_coastal": true, "map_color": "#2E8B57",
+      "neighbors": ["arg", "bol", "col", "sen", "ago", "usa"],
+      "description": "Potência sul-americana de forte vocação diplomática, agroenergia e liderança atlântica.",
+      "starting_stats": {"treasury": 145.0, "industry": 62.0, "health": 64.0, "sanitation": 58.0, "research": 54.0, "approval": 64.0, "divisions": 8, "stockpile": {"ore": 34.0, "oil": 28.0, "food": 40.0}},
+      "resource_output": {"ore": 16.0, "oil": 13.0, "food": 18.0},
+      "initial_tensions": {"arg": 12.0, "col": 10.0, "bol": 11.0, "usa": 14.0, "sen": 8.0, "ago": 9.0}
+    },
+    {
+      "id": "usa", "iso_a3": "USA", "map_index": 2, "name": "Estados Unidos", "region": "americas", "region_label": "Américas",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#3A6EA5",
+      "neighbors": ["can", "mex", "gbr", "jpn", "bra", "rus"],
+      "description": "Superpotência bioceânica com vasta base industrial, P&D de ponta e projeção naval global.",
+      "starting_stats": {"treasury": 240.0, "industry": 88.0, "health": 76.0, "sanitation": 84.0, "research": 86.0, "approval": 60.0, "divisions": 13, "stockpile": {"ore": 38.0, "oil": 42.0, "food": 44.0}},
+      "resource_output": {"ore": 16.0, "oil": 19.0, "food": 20.0},
+      "initial_tensions": {"chn": 15.0, "rus": 15.0, "irn": 14.0, "can": 6.0, "mex": 11.0, "gbr": 7.0}
+    },
+    {
+      "id": "can", "iso_a3": "CAN", "map_index": 3, "name": "Canadá", "region": "americas", "region_label": "Américas",
+      "archetype": "peacemaker", "is_coastal": true, "map_color": "#C95B5B",
+      "neighbors": ["usa", "gbr", "fra", "rus"],
+      "description": "Nação ártica rica em minérios, energia e instituições estáveis voltadas à mediação global.",
+      "starting_stats": {"treasury": 165.0, "industry": 70.0, "health": 82.0, "sanitation": 86.0, "research": 74.0, "approval": 68.0, "divisions": 6, "stockpile": {"ore": 34.0, "oil": 36.0, "food": 32.0}},
+      "resource_output": {"ore": 16.0, "oil": 16.0, "food": 14.0},
+      "initial_tensions": {"usa": 6.0, "rus": 19.0, "chn": 16.0, "gbr": 7.0}
+    },
+    {
+      "id": "mex", "iso_a3": "MEX", "map_index": 4, "name": "México", "region": "americas", "region_label": "Américas",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#459B6D",
+      "neighbors": ["usa", "col", "esp", "bra"],
+      "description": "Plataforma industrial norte-americana com rotas no Pacífico e Golfo do México.",
+      "starting_stats": {"treasury": 125.0, "industry": 60.0, "health": 60.0, "sanitation": 58.0, "research": 48.0, "approval": 61.0, "divisions": 7, "stockpile": {"ore": 26.0, "oil": 28.0, "food": 28.0}},
+      "resource_output": {"ore": 12.0, "oil": 13.0, "food": 13.0},
+      "initial_tensions": {"usa": 14.0, "col": 11.0, "esp": 10.0}
+    },
+    {
+      "id": "arg", "iso_a3": "ARG", "map_index": 5, "name": "Argentina", "region": "americas", "region_label": "Américas",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#5DA9E9",
+      "neighbors": ["bra", "bol", "gbr", "zaf"],
+      "description": "Grande produtora de alimentos, lítio e gás natural com ambição tecnológica no Cone Sul.",
+      "starting_stats": {"treasury": 105.0, "industry": 50.0, "health": 64.0, "sanitation": 62.0, "research": 52.0, "approval": 56.0, "divisions": 6, "stockpile": {"ore": 24.0, "oil": 24.0, "food": 38.0}},
+      "resource_output": {"ore": 11.0, "oil": 11.0, "food": 17.0},
+      "initial_tensions": {"bra": 12.0, "gbr": 20.0, "bol": 10.0}
+    },
+    {
+      "id": "col", "iso_a3": "COL", "map_index": 6, "name": "Colômbia", "region": "americas", "region_label": "Américas",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#D4A838",
+      "neighbors": ["bra", "mex", "usa", "bol"],
+      "description": "Guardiã dos acessos ao Caribe e Pacífico com exército experiente e reservas energéticas.",
+      "starting_stats": {"treasury": 105.0, "industry": 48.0, "health": 60.0, "sanitation": 56.0, "research": 44.0, "approval": 59.0, "divisions": 6, "stockpile": {"ore": 22.0, "oil": 24.0, "food": 26.0}},
+      "resource_output": {"ore": 10.0, "oil": 11.0, "food": 12.0},
+      "initial_tensions": {"bra": 10.0, "mex": 11.0, "usa": 11.0}
+    },
+    {
+      "id": "bol", "iso_a3": "BOL", "map_index": 7, "name": "Bolívia", "region": "americas", "region_label": "Américas",
+      "archetype": "peacemaker", "is_coastal": false, "map_color": "#B38A36",
+      "neighbors": ["bra", "arg", "col"],
+      "description": "Coração mineral dos Andes concentrando reservas estratégicas de lítio e estanho.",
+      "starting_stats": {"treasury": 85.0, "industry": 36.0, "health": 50.0, "sanitation": 46.0, "research": 36.0, "approval": 60.0, "divisions": 5, "stockpile": {"ore": 36.0, "oil": 16.0, "food": 22.0}},
+      "resource_output": {"ore": 18.0, "oil": 8.0, "food": 10.0},
+      "initial_tensions": {"bra": 11.0, "arg": 10.0, "col": 9.0}
+    },
+    {
+      "id": "esp", "iso_a3": "ESP", "map_index": 8, "name": "Espanha", "region": "europe", "region_label": "Europa",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#D4882A",
+      "neighbors": ["fra", "mar", "sen", "ita", "gbr"],
+      "description": "Ponte entre Europa, Mediterrâneo e Atlântico Ocidental, com marinha moderna e comércio ativo.",
+      "starting_stats": {"treasury": 150.0, "industry": 68.0, "health": 80.0, "sanitation": 82.0, "research": 68.0, "approval": 62.0, "divisions": 7, "stockpile": {"ore": 22.0, "oil": 18.0, "food": 32.0}},
+      "resource_output": {"ore": 10.0, "oil": 7.0, "food": 15.0},
+      "initial_tensions": {"sen": 14.0, "mar": 19.0, "fra": 8.0, "gbr": 11.0}
+    },
+    {
+      "id": "fra", "iso_a3": "FRA", "map_index": 9, "name": "França", "region": "europe", "region_label": "Europa",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#4169B8",
+      "neighbors": ["esp", "deu", "gbr", "ita", "che", "sen", "mar"],
+      "description": "Potência nuclear e aeroespacial europeia com influência direta na África Ocidental e Atlântico.",
+      "starting_stats": {"treasury": 185.0, "industry": 76.0, "health": 82.0, "sanitation": 84.0, "research": 78.0, "approval": 60.0, "divisions": 9, "stockpile": {"ore": 26.0, "oil": 20.0, "food": 36.0}},
+      "resource_output": {"ore": 12.0, "oil": 8.0, "food": 16.0},
+      "initial_tensions": {"rus": 14.0, "tur": 13.0, "deu": 7.0, "sen": 12.0, "esp": 8.0}
+    },
+    {
+      "id": "deu", "iso_a3": "DEU", "map_index": 10, "name": "Alemanha", "region": "europe", "region_label": "Europa",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#6E7A8A",
+      "neighbors": ["fra", "pol", "che", "ita", "gbr"],
+      "description": "Motor industrial e de engenharia da Europa Central, líder em manufatura pesada e P&D.",
+      "starting_stats": {"treasury": 200.0, "industry": 86.0, "health": 82.0, "sanitation": 86.0, "research": 82.0, "approval": 62.0, "divisions": 8, "stockpile": {"ore": 30.0, "oil": 16.0, "food": 30.0}},
+      "resource_output": {"ore": 14.0, "oil": 6.0, "food": 13.0},
+      "initial_tensions": {"rus": 14.0, "pol": 11.0, "fra": 7.0, "che": 6.0}
+    },
+    {
+      "id": "gbr", "iso_a3": "GBR", "map_index": 11, "name": "Reino Unido", "region": "europe", "region_label": "Europa",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#9B4F6B",
+      "neighbors": ["fra", "deu", "esp", "usa", "can", "arg"],
+      "description": "Potência naval, financeira e de inteligência conectando o Atlântico Norte aos mercados globais.",
+      "starting_stats": {"treasury": 190.0, "industry": 74.0, "health": 80.0, "sanitation": 84.0, "research": 80.0, "approval": 60.0, "divisions": 8, "stockpile": {"ore": 22.0, "oil": 26.0, "food": 26.0}},
+      "resource_output": {"ore": 10.0, "oil": 12.0, "food": 11.0},
+      "initial_tensions": {"rus": 14.0, "arg": 15.0, "usa": 7.0, "fra": 9.0}
+    },
+    {
+      "id": "ita", "iso_a3": "ITA", "map_index": 12, "name": "Itália", "region": "europe", "region_label": "Europa",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#4F8F64",
+      "neighbors": ["fra", "che", "deu", "esp", "egy", "tur"],
+      "description": "Península central do Mediterrâneo com forte indústria naval, aeroespacial e rotas marítimas.",
+      "starting_stats": {"treasury": 155.0, "industry": 72.0, "health": 80.0, "sanitation": 80.0, "research": 68.0, "approval": 60.0, "divisions": 7, "stockpile": {"ore": 22.0, "oil": 16.0, "food": 30.0}},
+      "resource_output": {"ore": 10.0, "oil": 7.0, "food": 14.0},
+      "initial_tensions": {"tur": 15.0, "egy": 12.0, "fra": 9.0, "che": 6.0}
+    },
+    {
+      "id": "pol", "iso_a3": "POL", "map_index": 13, "name": "Polônia", "region": "europe", "region_label": "Europa",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#C46373",
+      "neighbors": ["deu", "ukr", "rus"],
+      "description": "Escudo terrestre do Leste Europeu com rápida modernização blindada e defesa territorial.",
+      "starting_stats": {"treasury": 130.0, "industry": 64.0, "health": 72.0, "sanitation": 74.0, "research": 60.0, "approval": 64.0, "divisions": 8, "stockpile": {"ore": 26.0, "oil": 16.0, "food": 30.0}},
+      "resource_output": {"ore": 12.0, "oil": 7.0, "food": 14.0},
+      "initial_tensions": {"rus": 14.0, "ukr": 10.0, "deu": 11.0}
+    },
+    {
+      "id": "che", "iso_a3": "CHE", "map_index": 14, "name": "Suíça", "region": "europe", "region_label": "Europa",
+      "archetype": "peacemaker", "is_coastal": false, "map_color": "#B84242",
+      "neighbors": ["fra", "deu", "ita"],
+      "description": "Fortaleza alpina neutra, centro global de finanças, cúpulas de mediação e alta tecnologia.",
+      "starting_stats": {"treasury": 210.0, "industry": 74.0, "health": 90.0, "sanitation": 92.0, "research": 84.0, "approval": 76.0, "divisions": 6, "stockpile": {"ore": 18.0, "oil": 14.0, "food": 24.0}},
+      "resource_output": {"ore": 8.0, "oil": 5.0, "food": 10.0},
+      "initial_tensions": {"deu": 6.0, "fra": 6.0, "ita": 6.0}
+    },
+    {
+      "id": "ukr", "iso_a3": "UKR", "map_index": 15, "name": "Ucrânia", "region": "europe", "region_label": "Europa",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#3C82C4",
+      "neighbors": ["pol", "rus", "tur"],
+      "description": "Polo agrícola, siderúrgico e de engenharia às margens do Mar Negro com corredores logísticos continentais.",
+      "starting_stats": {"treasury": 100.0, "industry": 54.0, "health": 62.0, "sanitation": 64.0, "research": 58.0, "approval": 66.0, "divisions": 8, "stockpile": {"ore": 30.0, "oil": 16.0, "food": 40.0}},
+      "resource_output": {"ore": 14.0, "oil": 7.0, "food": 19.0},
+      "initial_tensions": {"rus": 14.0, "pol": 10.0, "tur": 11.0}
+    },
+    {
+      "id": "sen", "iso_a3": "SEN", "map_index": 16, "name": "Senegal", "region": "africa", "region_label": "África",
+      "archetype": "peacemaker", "is_coastal": true, "map_color": "#369973",
+      "neighbors": ["mar", "esp", "nga", "bra", "fra"],
+      "description": "Hub atlântico da África Ocidental, estável e estratégico entre Europa, África e América do Sul.",
+      "starting_stats": {"treasury": 95.0, "industry": 40.0, "health": 54.0, "sanitation": 50.0, "research": 38.0, "approval": 65.0, "divisions": 5, "stockpile": {"ore": 20.0, "oil": 18.0, "food": 26.0}},
+      "resource_output": {"ore": 9.0, "oil": 9.0, "food": 13.0},
+      "initial_tensions": {"esp": 14.0, "mar": 11.0, "fra": 12.0, "bra": 8.0, "nga": 10.0}
+    },
+    {
+      "id": "mar", "iso_a3": "MAR", "map_index": 17, "name": "Marrocos", "region": "africa", "region_label": "África",
+      "archetype": "opportunist", "is_coastal": true, "map_color": "#B84E3A",
+      "neighbors": ["esp", "sen", "fra", "egy"],
+      "description": "Sentinela do Estreito de Gibraltar com reservas mundiais de fosfatos e ambição atlântica.",
+      "starting_stats": {"treasury": 110.0, "industry": 50.0, "health": 58.0, "sanitation": 56.0, "research": 44.0, "approval": 62.0, "divisions": 6, "stockpile": {"ore": 28.0, "oil": 14.0, "food": 26.0}},
+      "resource_output": {"ore": 14.0, "oil": 6.0, "food": 12.0},
+      "initial_tensions": {"esp": 19.0, "sen": 11.0, "fra": 13.0}
+    },
+    {
+      "id": "egy", "iso_a3": "EGY", "map_index": 18, "name": "Egito", "region": "africa", "region_label": "África",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#C99A49",
+      "neighbors": ["isr", "sau", "eth", "mar", "ita", "tur"],
+      "description": "Guardião do Canal de Suez com grande exército terrestre e posição vital entre três continentes.",
+      "starting_stats": {"treasury": 115.0, "industry": 52.0, "health": 58.0, "sanitation": 54.0, "research": 46.0, "approval": 59.0, "divisions": 8, "stockpile": {"ore": 22.0, "oil": 24.0, "food": 26.0}},
+      "resource_output": {"ore": 10.0, "oil": 11.0, "food": 12.0},
+      "initial_tensions": {"eth": 15.0, "isr": 13.0, "tur": 13.0, "sau": 9.0}
+    },
+    {
+      "id": "nga", "iso_a3": "NGA", "map_index": 19, "name": "Nigéria", "region": "africa", "region_label": "África",
+      "archetype": "opportunist", "is_coastal": true, "map_color": "#2E7D54",
+      "neighbors": ["sen", "ago", "eth", "zaf"],
+      "description": "Gigante demográfico e petrolífero da África Ocidental com rápido crescimento urbano e militar.",
+      "starting_stats": {"treasury": 115.0, "industry": 48.0, "health": 48.0, "sanitation": 44.0, "research": 40.0, "approval": 58.0, "divisions": 7, "stockpile": {"ore": 22.0, "oil": 36.0, "food": 30.0}},
+      "resource_output": {"ore": 10.0, "oil": 17.0, "food": 14.0},
+      "initial_tensions": {"sen": 10.0, "ago": 13.0, "zaf": 14.0}
+    },
+    {
+      "id": "zaf", "iso_a3": "ZAF", "map_index": 20, "name": "África do Sul", "region": "africa", "region_label": "África",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#4F9A76",
+      "neighbors": ["ago", "eth", "nga", "bra", "arg"],
+      "description": "Potência mineral e industrial do Cabo da Boa Esperança conectando Atlântico e Índico.",
+      "starting_stats": {"treasury": 120.0, "industry": 58.0, "health": 56.0, "sanitation": 56.0, "research": 54.0, "approval": 58.0, "divisions": 6, "stockpile": {"ore": 38.0, "oil": 16.0, "food": 28.0}},
+      "resource_output": {"ore": 18.0, "oil": 7.0, "food": 13.0},
+      "initial_tensions": {"ago": 11.0, "nga": 14.0, "bra": 8.0}
+    },
+    {
+      "id": "eth", "iso_a3": "ETH", "map_index": 21, "name": "Etiópia", "region": "africa", "region_label": "África",
+      "archetype": "regional_protector", "is_coastal": false, "map_color": "#6E8E42",
+      "neighbors": ["egy", "sau", "nga", "zaf"],
+      "description": "Planalto populoso do Chifre da África com grande contingente terrestre e hidrelétricas estratégicas.",
+      "starting_stats": {"treasury": 90.0, "industry": 40.0, "health": 46.0, "sanitation": 42.0, "research": 36.0, "approval": 60.0, "divisions": 7, "stockpile": {"ore": 20.0, "oil": 12.0, "food": 28.0}},
+      "resource_output": {"ore": 10.0, "oil": 5.0, "food": 14.0},
+      "initial_tensions": {"egy": 15.0, "sau": 12.0}
+    },
+    {
+      "id": "ago", "iso_a3": "AGO", "map_index": 22, "name": "Angola", "region": "africa", "region_label": "África",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#AD4D42",
+      "neighbors": ["zaf", "nga", "bra"],
+      "description": "Exportadora atlântica de petróleo e diamantes com laços marítimos diretos com a América do Sul.",
+      "starting_stats": {"treasury": 105.0, "industry": 42.0, "health": 48.0, "sanitation": 44.0, "research": 36.0, "approval": 60.0, "divisions": 6, "stockpile": {"ore": 26.0, "oil": 34.0, "food": 22.0}},
+      "resource_output": {"ore": 12.0, "oil": 16.0, "food": 10.0},
+      "initial_tensions": {"zaf": 11.0, "nga": 13.0, "bra": 9.0}
+    },
+    {
+      "id": "rus", "iso_a3": "RUS", "map_index": 23, "name": "Rússia", "region": "eurasia", "region_label": "Oriente Médio & Eurásia",
+      "archetype": "opportunist", "is_coastal": true, "map_color": "#3E7A56",
+      "neighbors": ["ukr", "pol", "kaz", "chn", "tur", "irn", "jpn", "usa"],
+      "description": "Nação euroasiática de amplas reservas de petróleo, minério, indústria pesada e pesquisa científica.",
+      "starting_stats": {"treasury": 185.0, "industry": 74.0, "health": 66.0, "sanitation": 68.0, "research": 74.0, "approval": 60.0, "divisions": 12, "stockpile": {"ore": 44.0, "oil": 48.0, "food": 36.0}},
+      "resource_output": {"ore": 20.0, "oil": 22.0, "food": 16.0},
+      "initial_tensions": {"ukr": 14.0, "usa": 15.0, "pol": 14.0, "gbr": 14.0, "chn": 10.0, "kaz": 11.0}
+    },
+    {
+      "id": "tur", "iso_a3": "TUR", "map_index": 24, "name": "Turquia", "region": "eurasia", "region_label": "Oriente Médio & Eurásia",
+      "archetype": "opportunist", "is_coastal": true, "map_color": "#C24A4A",
+      "neighbors": ["ukr", "rus", "irn", "isr", "egy", "ita"],
+      "description": "Encruzilhada do Bósforo com indústria aeroespacial própria, rotas marítimas e diplomacia pendular.",
+      "starting_stats": {"treasury": 135.0, "industry": 64.0, "health": 70.0, "sanitation": 70.0, "research": 60.0, "approval": 60.0, "divisions": 9, "stockpile": {"ore": 26.0, "oil": 18.0, "food": 32.0}},
+      "resource_output": {"ore": 12.0, "oil": 8.0, "food": 15.0},
+      "initial_tensions": {"rus": 13.0, "isr": 14.0, "irn": 13.0, "fra": 13.0}
+    },
+    {
+      "id": "irn", "iso_a3": "IRN", "map_index": 25, "name": "Irã", "region": "eurasia", "region_label": "Oriente Médio & Eurásia",
+      "archetype": "opportunist", "is_coastal": true, "map_color": "#4C8C68",
+      "neighbors": ["tur", "sau", "pak", "rus", "kaz", "isr"],
+      "description": "Planalto persa estratégico junto ao Estreito de Ormuz com vastas reservas energéticas e indústria própria.",
+      "starting_stats": {"treasury": 125.0, "industry": 56.0, "health": 62.0, "sanitation": 60.0, "research": 56.0, "approval": 56.0, "divisions": 9, "stockpile": {"ore": 26.0, "oil": 46.0, "food": 26.0}},
+      "resource_output": {"ore": 12.0, "oil": 21.0, "food": 12.0},
+      "initial_tensions": {"isr": 14.0, "usa": 14.0, "sau": 14.0, "tur": 13.0}
+    },
+    {
+      "id": "sau", "iso_a3": "SAU", "map_index": 26, "name": "Arábia Saudita", "region": "eurasia", "region_label": "Oriente Médio & Eurásia",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#2A7A4B",
+      "neighbors": ["egy", "isr", "irn", "eth", "ind"],
+      "description": "Líder energética global de reservas petrolíferas gigantescas e fundos soberanos estratégicos.",
+      "starting_stats": {"treasury": 215.0, "industry": 60.0, "health": 72.0, "sanitation": 74.0, "research": 58.0, "approval": 64.0, "divisions": 7, "stockpile": {"ore": 20.0, "oil": 54.0, "food": 22.0}},
+      "resource_output": {"ore": 9.0, "oil": 25.0, "food": 9.0},
+      "initial_tensions": {"irn": 14.0, "egy": 9.0, "isr": 12.0}
+    },
+    {
+      "id": "isr", "iso_a3": "ISR", "map_index": 27, "name": "Israel", "region": "eurasia", "region_label": "Oriente Médio & Eurásia",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#4E89C8",
+      "neighbors": ["egy", "sau", "tur", "irn"],
+      "description": "Polo de alta tecnologia, pesquisa científica, ciberdefesa e engenharia no Mediterrâneo Oriental.",
+      "starting_stats": {"treasury": 160.0, "industry": 70.0, "health": 82.0, "sanitation": 84.0, "research": 86.0, "approval": 62.0, "divisions": 8, "stockpile": {"ore": 16.0, "oil": 18.0, "food": 22.0}},
+      "resource_output": {"ore": 7.0, "oil": 8.0, "food": 10.0},
+      "initial_tensions": {"irn": 14.0, "tur": 14.0, "egy": 13.0, "sau": 12.0}
+    },
+    {
+      "id": "kaz", "iso_a3": "KAZ", "map_index": 28, "name": "Cazaquistão", "region": "eurasia", "region_label": "Oriente Médio & Eurásia",
+      "archetype": "peacemaker", "is_coastal": false, "map_color": "#4EA8B8",
+      "neighbors": ["rus", "chn", "irn"],
+      "description": "Eixo terrestre da Eurásia rico em urânio, minérios e petróleo praticando diplomacia multivetorial.",
+      "starting_stats": {"treasury": 120.0, "industry": 54.0, "health": 64.0, "sanitation": 62.0, "research": 50.0, "approval": 64.0, "divisions": 6, "stockpile": {"ore": 38.0, "oil": 36.0, "food": 28.0}},
+      "resource_output": {"ore": 18.0, "oil": 17.0, "food": 13.0},
+      "initial_tensions": {"rus": 12.0, "chn": 11.0, "irn": 10.0}
+    },
+    {
+      "id": "chn", "iso_a3": "CHN", "map_index": 29, "name": "China", "region": "asia_oceania", "region_label": "Ásia & Oceania",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#C44536",
+      "neighbors": ["rus", "kaz", "ind", "pak", "vnm", "kor", "jpn", "idn"],
+      "description": "Potência industrial e tecnológica asiática com enorme capacidade fabril, naval e de semicondutores.",
+      "starting_stats": {"treasury": 235.0, "industry": 90.0, "health": 74.0, "sanitation": 74.0, "research": 84.0, "approval": 64.0, "divisions": 13, "stockpile": {"ore": 44.0, "oil": 32.0, "food": 42.0}},
+      "resource_output": {"ore": 20.0, "oil": 13.0, "food": 19.0},
+      "initial_tensions": {"usa": 15.0, "ind": 15.0, "jpn": 15.0, "vnm": 14.0, "rus": 10.0, "pak": 8.0}
+    },
+    {
+      "id": "ind", "iso_a3": "IND", "map_index": 30, "name": "Índia", "region": "asia_oceania", "region_label": "Ásia & Oceania",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#D9822B",
+      "neighbors": ["chn", "pak", "vnm", "idn", "sau", "aus"],
+      "description": "Democracia populosa em rápida ascensão espacial, naval e digital no Oceano Índico.",
+      "starting_stats": {"treasury": 175.0, "industry": 70.0, "health": 60.0, "sanitation": 56.0, "research": 70.0, "approval": 66.0, "divisions": 12, "stockpile": {"ore": 36.0, "oil": 22.0, "food": 42.0}},
+      "resource_output": {"ore": 16.0, "oil": 9.0, "food": 20.0},
+      "initial_tensions": {"pak": 15.0, "chn": 15.0, "usa": 11.0, "aus": 9.0}
+    },
+    {
+      "id": "jpn", "iso_a3": "JPN", "map_index": 31, "name": "Japão", "region": "asia_oceania", "region_label": "Ásia & Oceania",
+      "archetype": "peacemaker", "is_coastal": true, "map_color": "#C96A7B",
+      "neighbors": ["chn", "kor", "rus", "usa", "aus", "idn"],
+      "description": "Arquipélago de altíssima robótica, frota moderna e disciplina industrial dependente de rotas marítimas.",
+      "starting_stats": {"treasury": 205.0, "industry": 84.0, "health": 88.0, "sanitation": 90.0, "research": 86.0, "approval": 64.0, "divisions": 8, "stockpile": {"ore": 18.0, "oil": 14.0, "food": 24.0}},
+      "resource_output": {"ore": 7.0, "oil": 5.0, "food": 10.0},
+      "initial_tensions": {"chn": 15.0, "rus": 14.0, "kor": 12.0, "usa": 7.0}
+    },
+    {
+      "id": "kor", "iso_a3": "KOR", "map_index": 32, "name": "Coreia do Sul", "region": "asia_oceania", "region_label": "Ásia & Oceania",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#4A7AC2",
+      "neighbors": ["chn", "jpn", "usa"],
+      "description": "Polo mundial de semicondutores, estaleiros e blindados de exportação em alta prontidão.",
+      "starting_stats": {"treasury": 170.0, "industry": 82.0, "health": 84.0, "sanitation": 86.0, "research": 84.0, "approval": 62.0, "divisions": 9, "stockpile": {"ore": 18.0, "oil": 14.0, "food": 22.0}},
+      "resource_output": {"ore": 8.0, "oil": 5.0, "food": 9.0},
+      "initial_tensions": {"chn": 18.0, "jpn": 14.0, "usa": 8.0}
+    },
+    {
+      "id": "idn", "iso_a3": "IDN", "map_index": 33, "name": "Indonésia", "region": "asia_oceania", "region_label": "Ásia & Oceania",
+      "archetype": "peacemaker", "is_coastal": true, "map_color": "#B8564B",
+      "neighbors": ["aus", "vnm", "ind", "chn", "jpn"],
+      "description": "Maior arquipélago do mundo, senhora de níquel estratégico e dos estreitos entre Índico e Pacífico.",
+      "starting_stats": {"treasury": 135.0, "industry": 60.0, "health": 60.0, "sanitation": 58.0, "research": 50.0, "approval": 65.0, "divisions": 8, "stockpile": {"ore": 36.0, "oil": 26.0, "food": 34.0}},
+      "resource_output": {"ore": 17.0, "oil": 12.0, "food": 16.0},
+      "initial_tensions": {"aus": 12.0, "chn": 15.0, "vnm": 10.0}
+    },
+    {
+      "id": "vnm", "iso_a3": "VNM", "map_index": 34, "name": "Vietnã", "region": "asia_oceania", "region_label": "Ásia & Oceania",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#C75A44",
+      "neighbors": ["chn", "ind", "idn"],
+      "description": "Forte tradição defensiva e polo fabril em expansão acelerada no Mar do Sul da China.",
+      "starting_stats": {"treasury": 115.0, "industry": 58.0, "health": 64.0, "sanitation": 62.0, "research": 50.0, "approval": 66.0, "divisions": 8, "stockpile": {"ore": 24.0, "oil": 20.0, "food": 34.0}},
+      "resource_output": {"ore": 11.0, "oil": 9.0, "food": 16.0},
+      "initial_tensions": {"chn": 19.0, "idn": 10.0, "ind": 9.0}
+    },
+    {
+      "id": "pak", "iso_a3": "PAK", "map_index": 35, "name": "Paquistão", "region": "asia_oceania", "region_label": "Ásia & Oceania",
+      "archetype": "opportunist", "is_coastal": true, "map_color": "#387854",
+      "neighbors": ["ind", "chn", "irn"],
+      "description": "Potência nuclear sul-asiática com forte exército terrestre e corredores estratégicos ao Mar Arábico.",
+      "starting_stats": {"treasury": 95.0, "industry": 46.0, "health": 50.0, "sanitation": 46.0, "research": 48.0, "approval": 56.0, "divisions": 9, "stockpile": {"ore": 22.0, "oil": 16.0, "food": 30.0}},
+      "resource_output": {"ore": 10.0, "oil": 7.0, "food": 14.0},
+      "initial_tensions": {"ind": 15.0, "irn": 13.0, "chn": 8.0}
+    },
+    {
+      "id": "aus", "iso_a3": "AUS", "map_index": 36, "name": "Austrália", "region": "asia_oceania", "region_label": "Ásia & Oceania",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#C4913B",
+      "neighbors": ["idn", "jpn", "ind", "usa"],
+      "description": "Continente-ilha rico em ferro, lítio e gás natural com marinha oceânica avançada no Indo-Pacífico.",
+      "starting_stats": {"treasury": 175.0, "industry": 70.0, "health": 84.0, "sanitation": 86.0, "research": 74.0, "approval": 68.0, "divisions": 6, "stockpile": {"ore": 44.0, "oil": 28.0, "food": 34.0}},
+      "resource_output": {"ore": 21.0, "oil": 13.0, "food": 15.0},
+      "initial_tensions": {"chn": 17.0, "idn": 12.0, "usa": 7.0, "jpn": 8.0}
+    },
+    {
+      "id": "irq", "iso_a3": "IRQ", "map_index": 37, "name": "Iraque", "region": "eurasia", "region_label": "Oriente Médio & Eurásia",
+      "archetype": "pragmatist", "is_coastal": true, "map_color": "#A37846",
+      "neighbors": ["irn", "sau", "tur", "isr", "pse"],
+      "description": "Encruzilhada mesopotâmica de imensas reservas petrolíferas entre o Golfo Pérsico e o Levante.",
+      "starting_stats": {"treasury": 115.0, "industry": 48.0, "health": 56.0, "sanitation": 54.0, "research": 42.0, "approval": 56.0, "divisions": 7, "stockpile": {"ore": 18.0, "oil": 46.0, "food": 24.0}},
+      "resource_output": {"ore": 8.0, "oil": 22.0, "food": 11.0},
+      "initial_tensions": {"irn": 13.0, "sau": 12.0, "tur": 13.0, "isr": 14.0}
+    },
+    {
+      "id": "pse", "iso_a3": "PSE", "map_index": 38, "name": "Palestina", "region": "eurasia", "region_label": "Oriente Médio & Eurásia",
+      "archetype": "regional_protector", "is_coastal": true, "map_color": "#2E8B63",
+      "neighbors": ["isr", "egy", "sau", "irq"],
+      "description": "Território de relevância histórica e diplomática no Mediterrâneo Oriental, voltado ao comércio, reconstrução e acordos regionais.",
+      "starting_stats": {"treasury": 70.0, "industry": 36.0, "health": 54.0, "sanitation": 50.0, "research": 44.0, "approval": 58.0, "divisions": 4, "stockpile": {"ore": 12.0, "oil": 10.0, "food": 18.0}},
+      "resource_output": {"ore": 5.0, "oil": 4.0, "food": 9.0},
+      "initial_tensions": {"isr": 14.0, "egy": 11.0, "irn": 10.0, "tur": 9.0}
+    },
+    {
+      "id": "prk", "iso_a3": "PRK", "map_index": 39, "name": "Coreia do Norte", "region": "asia_oceania", "region_label": "Ásia & Oceania",
+      "archetype": "opportunist", "is_coastal": true, "map_color": "#8E3B46",
+      "neighbors": ["kor", "chn", "rus", "jpn"],
+      "description": "Nação da Península Coreana com indústria pesada, infraestrutura mineral e estratégia de autonomia regional.",
+      "starting_stats": {"treasury": 80.0, "industry": 44.0, "health": 50.0, "sanitation": 48.0, "research": 54.0, "approval": 54.0, "divisions": 10, "stockpile": {"ore": 30.0, "oil": 12.0, "food": 18.0}},
+      "resource_output": {"ore": 14.0, "oil": 5.0, "food": 9.0},
+      "initial_tensions": {"kor": 14.0, "jpn": 14.0, "usa": 14.0, "chn": 10.0, "rus": 9.0}
+    },
+    {
+      "id": "ven", "iso_a3": "VEN", "map_index": 40, "name": "Venezuela", "region": "americas", "region_label": "Américas",
+      "archetype": "opportunist", "is_coastal": true, "map_color": "#B56A2E",
+      "neighbors": ["bra", "col", "mex", "usa"],
+      "description": "Detentora das maiores reservas provadas de petróleo do planeta na fachada caribenha da América do Sul.",
+      "starting_stats": {"treasury": 95.0, "industry": 44.0, "health": 54.0, "sanitation": 52.0, "research": 40.0, "approval": 54.0, "divisions": 6, "stockpile": {"ore": 20.0, "oil": 52.0, "food": 20.0}},
+      "resource_output": {"ore": 9.0, "oil": 24.0, "food": 10.0},
+      "initial_tensions": {"usa": 14.0, "col": 13.0, "bra": 12.0}
+    }
+  ]
+}

@@ -194,7 +194,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	# TitleScreen Credits & Clean Footer check (v0.7.0 + Alexandre Hackbart Bolsoni, zero generic technical tagline)
 	var title_screen: Control = main.get_node("TitleScreen") as Control
 	var title_txt: String = _collect_all_label_text(title_screen)
-	t.assert_contains(title_txt, "v1.0.1", "Menu Inicial deve exibir a versão v1.0.1")
+	t.assert_contains(title_txt, "v1.1.0", "Menu Inicial deve exibir a versão v1.1.0")
 	t.assert_contains(title_txt, "Alexandre Hackbart Bolsoni", "Menu Inicial deve creditar o desenvolvedor Alexandre Hackbart Bolsoni")
 	t.assert_true(title_txt.find("100% OFFLINE") == -1 and title_txt.find("SIMULAÇÃO DETERMINÍSTICA") == -1, "Menu Inicial não deve mais exibir textos técnicos genéricos")
 

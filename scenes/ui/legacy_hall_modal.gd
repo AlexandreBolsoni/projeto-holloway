@@ -86,13 +86,16 @@ func _ready() -> void:
 		_summary_lbl.add_theme_font_override("font", mono_f)
 	title_col.add_child(_summary_lbl)
 
-	# Sub-tab Selector Row
-	var tab_row: HBoxContainer = HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(tab_row)
+	# Sub-tab Selector Grid (2x2 clean fit on 9:16 and 9:20 vertical screens!)
+	var tab_grid: GridContainer = GridContainer.new()
+	tab_grid.columns = 2
+	tab_grid.add_theme_constant_override("h_separation", 8)
+	tab_grid.add_theme_constant_override("v_separation", 8)
+	vbox.add_child(tab_grid)
 
 	for spec_v: Variant in [
-		{"id": "endings", "label": "9 FINAIS · E SE?"},
+		{"id": "endings", "label": "HISTÓRIA (9 FINAIS)"},
+		{"id": "free_mode", "label": "MODO LIVRE (8 FINAIS)"},
 		{"id": "dossiers", "label": "DOSSIÊS & MUSEU"},
 		{"id": "chronicle", "label": "CRÔNICA & MAESTRIA"}
 	]:
@@ -102,7 +105,7 @@ func _ready() -> void:
 		tbtn.name = "LegacyTab_%s" % tid
 		tbtn.text = str(sp["label"])
 		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tbtn.custom_minimum_size = Vector2(0, 86)
+		tbtn.custom_minimum_size = Vector2(0, 74)
 		tbtn.add_theme_font_size_override("font_size", 23)
 		if disp_f != null:
 			tbtn.add_theme_font_override("font", disp_f)
@@ -110,7 +113,7 @@ func _ready() -> void:
 			_active_subtab = tid
 			_render_active_subtab()
 		)
-		tab_row.add_child(tbtn)
+		tab_grid.add_child(tbtn)
 		_tab_buttons[tid] = tbtn
 
 	_scroll = ScrollContainer.new()
@@ -157,13 +160,15 @@ func open_modal(profile: Dictionary, audio_mgr: RefCounted = null) -> void:
 	_margin.add_theme_constant_override("margin_bottom", 26 + bot_in)
 
 	var unlocked_endings: Dictionary = _profile.get("unlocked_endings", {}) as Dictionary
+	var fm_unlocked: Dictionary = _profile.get("free_mode_unlocked_endings", {}) as Dictionary
 	var dossiers: Array = _profile.get("declassified_dossiers", []) as Array
 	var museum: Array = _profile.get("vehicle_museum", []) as Array
 	var mastery_hi: int = int(_profile.get("highest_mastery_unlocked", 0))
 	var mastery_txt: String = (" · Maestria %d/10" % mastery_hi) if mastery_hi > 0 else ""
 
-	_summary_lbl.text = "%d/9 Finais · %d/9 Dossiês · %d Veículos no Museu%s" % [
+	_summary_lbl.text = "%d/9 História · %d/8 Modo Livre · %d/9 Dossiês · %d Museu%s" % [
 		unlocked_endings.size(),
+		fm_unlocked.size(),
 		dossiers.size(),
 		museum.size(),
 		mastery_txt
@@ -193,12 +198,103 @@ func _render_active_subtab() -> void:
 
 	if _active_subtab == "endings":
 		_build_endings_tree(pal, disp_f, mono_f)
+	elif _active_subtab == "free_mode":
+		_build_free_mode_endings_tree(disp_f, mono_f)
 	elif _active_subtab == "dossiers":
 		_build_dossiers_and_museum(pal, disp_f, mono_f)
 	else:
 		_build_chronicle_and_mastery(pal, disp_f, mono_f)
 
 	UIFxScript.enable_touch_scroll_passthrough(_scroll)
+
+
+func _build_free_mode_endings_tree(disp_f: Font, mono_f: Font) -> void:
+	var pal3: Dictionary = HollowayThemeScript.get_era_palette(3)
+	var unlocked: Dictionary = _profile.get("free_mode_unlocked_endings", {}) as Dictionary
+	var cat: Array = LegacyProfileManagerScript.get_free_mode_endings_catalog()
+	_content_box.add_child(TacticalDividerScript.new().setup("MODO LIVRE · 4 VITÓRIAS & 4 QUEDAS (%d/8)" % unlocked.size(), 3, pal3["accent"] as Color))
+
+	for end_var: Variant in cat:
+		var meta: Dictionary = end_var as Dictionary
+		var eid: String = str(meta.get("id", ""))
+		var is_open: bool = unlocked.has(eid)
+		var is_vic: bool = bool(meta.get("is_victory", true))
+		var border_col: Color = (pal3["ok"] if is_vic else pal3["danger"]) as Color if is_open else Color(0.26, 0.34, 0.44, 0.60)
+
+		var card: PanelContainer = PanelContainer.new()
+		card.name = "LegacyFreeEndingCard_%s" % eid
+		card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(3, is_open, 18, border_col, 14))
+		_content_box.add_child(card)
+
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		card.add_child(row)
+
+		var ic_name: String = str(meta.get("badge_icon", "trophy")) if is_open else "help"
+		var ic_tint: Color = border_col if is_open else Color(0.45, 0.54, 0.64, 0.85)
+		var ic: TextureRect = IconRegistryScript.make_icon_rect(ic_name, 34, ic_tint)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(ic)
+
+		var col: VBoxContainer = VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 4)
+		row.add_child(col)
+
+		var t_lbl: Label = Label.new()
+		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t_lbl.add_theme_font_size_override("font_size", 27)
+		if disp_f != null:
+			t_lbl.add_theme_font_override("font", disp_f)
+		if is_open:
+			var rec: Dictionary = unlocked[eid] as Dictionary
+			t_lbl.text = "%s (%s)" % [str(meta.get("title", eid)), "VITÓRIA" if is_vic else "QUEDA HISTÓRICA"]
+			t_lbl.add_theme_color_override("font_color", pal3["text_primary"] as Color)
+			col.add_child(t_lbl)
+
+			var stat_lbl: Label = Label.new()
+			stat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			stat_lbl.text = "Alcançado %dx · Melhor: %.1f pts (%s · %s · Pico %.0f%%)" % [
+				int(rec.get("count", 1)),
+				float(rec.get("best_score", 0.0)),
+				str(rec.get("country_name", "")),
+				str(rec.get("date", "2026")),
+				float(rec.get("peak_share", 0.0)) * 100.0
+			]
+			stat_lbl.add_theme_font_size_override("font_size", 22)
+			stat_lbl.add_theme_color_override("font_color", border_col)
+			if mono_f != null:
+				stat_lbl.add_theme_font_override("font", mono_f)
+			col.add_child(stat_lbl)
+		else:
+			t_lbl.text = "%s (BLOQUEADO)" % str(meta.get("mystery_title", "Final Livre Secreto"))
+			t_lbl.add_theme_color_override("font_color", pal3["text_secondary"] as Color)
+			col.add_child(t_lbl)
+
+			var hint_lbl: Label = Label.new()
+			hint_lbl.text = str(meta.get("counterfactual_hint", ""))
+			hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			hint_lbl.add_theme_font_size_override("font_size", 22)
+			hint_lbl.add_theme_color_override("font_color", pal3["accent"] as Color)
+			col.add_child(hint_lbl)
+
+	var fm_chrons: Array = _profile.get("free_mode_chronicles", []) as Array
+	if not fm_chrons.is_empty():
+		_content_box.add_child(TacticalDividerScript.new().setup("REGISTROS RECENTES DO MODO LIVRE (%d)" % fm_chrons.size(), 3, pal3["accent_secondary"] as Color))
+		for ci: int in range(mini(6, fm_chrons.size())):
+			var ch: Dictionary = fm_chrons[ci] as Dictionary
+			var cl: Label = Label.new()
+			cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cl.text = "• %s — %s (%s · Turno %d · %.0f pts)" % [
+				str(ch.get("ending_title", "")),
+				str(ch.get("country_name", "")),
+				str(ch.get("date", "2026")),
+				int(ch.get("turns", 1)),
+				float(ch.get("score", 0.0))
+			]
+			cl.add_theme_font_size_override("font_size", 22)
+			cl.add_theme_color_override("font_color", pal3["text_secondary"] as Color)
+			_content_box.add_child(cl)
 
 
 func _build_endings_tree(pal: Dictionary, disp_f: Font, mono_f: Font) -> void:

@@ -336,7 +336,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	var proj_txt: String = FileAccess.get_file_as_string("res://project.godot")
 	t.assert_contains(proj_txt, "boot_splash/show_image=false", "project.godot deve ocultar a splash padrão da logo Godot")
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
-	t.assert_contains(exp_txt, "version/name=\"1.0.1\"", "export_presets.cfg deve estar configurado para versão 1.0.1")
+	t.assert_contains(exp_txt, "version/name=\"1.1.0\"", "export_presets.cfg deve estar configurado para versão 1.1.0")
 	t.assert_contains(exp_txt, "permissions/internet=false", "APK deve manter permissions/internet=false (100% offline)")
 
 	_cleanup_test_files()

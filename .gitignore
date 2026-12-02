@@ -20,6 +20,9 @@ android/
 *.ipa
 *.keystore
 *.jks
+*.p12
+*.mobileprovision
+*.cer
 
 # Local saves / test logs
 *.log

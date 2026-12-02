@@ -1,0 +1,437 @@
+{
+  "schema_version": 1,
+  "debates": [
+    {
+      "id": "fm_deb_health_1",
+      "pillar": "health",
+      "pillar_label": "Saúde & Infraestrutura",
+      "title": "Modernização do Sistema de Saúde Digital em {country}",
+      "prompt": "Em 2026, hospitais públicos de {country} enfrentam pressão demográfica e custos crescentes com biotecnologia. Qual será sua prioridade imediata no primeiro ano de mandato?",
+      "tutorial_hint": "Saúde alta mantém a estabilidade e a legitimidade popular durante crises prolongadas.",
+      "choices": [
+        {
+          "id": "fm_h1_prom",
+          "stance": "promise",
+          "tag": "Rede Hospitalar 2030",
+          "label": "Expandir rede hospitalar e telemedicina nacional",
+          "description": "Ganha amplo apoio popular e eleva a Saúde inicial (+6 Saúde T1), comprometendo o orçamento social.",
+          "vote_delta": 6.0,
+          "budget_shift": {"health": 8, "defense": -4},
+          "start_bonus": {"health": 6.0},
+          "promise": {
+            "id": "fm_prom_health_1",
+            "title": "Atingir 68+ de Saúde Nacional",
+            "metric": "health",
+            "operator": ">=",
+            "target": 68.0,
+            "deadline_turn": 4
+          }
+        },
+        {
+          "id": "fm_h1_bal",
+          "stance": "balanced",
+          "tag": "Gestão Integrada",
+          "label": "Parceria público-privada focada em prevenção",
+          "description": "Equilibra o orçamento sem assumir promessa rígida e entrega pequeno reforço fiscal (+$ 10M Caixa).",
+          "vote_delta": 2.0,
+          "budget_shift": {"health": 2},
+          "start_bonus": {"treasury": 10.0}
+        },
+        {
+          "id": "fm_h1_aus",
+          "stance": "austere",
+          "tag": "Ajuste Fiscal",
+          "label": "Conter gastos sociais para blindar o Tesouro",
+          "description": "Perde votos imediatos, mas injeta reserva sólida (+$ 22M Caixa) para investir em indústria e defesa.",
+          "vote_delta": -3.5,
+          "budget_shift": {"health": -6, "industry": 6},
+          "start_bonus": {"treasury": 22.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_deb_health_2",
+      "pillar": "health",
+      "pillar_label": "Saúde & Segurança Alimentar",
+      "title": "Segurança Alimentar e Cadeia de Abastecimento",
+      "prompt": "Oscilações climáticas globais pressionam o preço dos alimentos em {country}. Como seu governo protegerá a população e as reservas estratégicas?",
+      "tutorial_hint": "Estoques de Alimentos (ALI) sustentam o país e abastecem divisões mobilizadas.",
+      "choices": [
+        {
+          "id": "fm_h2_prom",
+          "stance": "promise",
+          "tag": "Estoques Soberanos",
+          "label": "Criar reserva estratégica agrícola nacional",
+          "description": "Garante +22 Alimentos no Turno 1 e conquista forte apoio popular nas cidades.",
+          "vote_delta": 5.5,
+          "budget_shift": {"health": 6, "industry": 2, "defense": -4},
+          "start_bonus": {"food": 22.0}
+        },
+        {
+          "id": "fm_h2_bal",
+          "stance": "balanced",
+          "tag": "Importação Diversificada",
+          "label": "Diversificar fornecedores regionais com {neighbor}",
+          "description": "Postura moderada com +12 Alimentos e +$ 8M no Caixa inicial.",
+          "vote_delta": 2.5,
+          "budget_shift": {"health": 2},
+          "start_bonus": {"food": 12.0, "treasury": 8.0}
+        },
+        {
+          "id": "fm_h2_aus",
+          "stance": "austere",
+          "tag": "Livre Mercado Agrícola",
+          "label": "Desregular tarifas e priorizar exportações",
+          "description": "Reduz votos urbanos, porém fortalece as contas públicas (+$ 20M Caixa).",
+          "vote_delta": -3.0,
+          "budget_shift": {"industry": 6, "health": -4},
+          "start_bonus": {"treasury": 20.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_deb_ind_1",
+      "pillar": "industry",
+      "pillar_label": "Indústria & Energia",
+      "title": "Autonomia Energética e Refinarias de {country}",
+      "prompt": "A disputa global por petróleo e minérios críticos ameaça a indústria de {country}. Qual estratégia energética guiará seu mandato?",
+      "tutorial_hint": "Petróleo (PET) e Minério (MIN) movem divisões e abastecem a Oficina 3D.",
+      "choices": [
+        {
+          "id": "fm_i1_prom",
+          "stance": "promise",
+          "tag": "Plano Industrial Verde-Pesado",
+          "label": "Acelerar extração mineral e parques industriais",
+          "description": "Impulsiona a base produtiva com +18 Minério e +14 Petróleo no Turno 1.",
+          "vote_delta": 5.0,
+          "budget_shift": {"industry": 8, "health": -4},
+          "start_bonus": {"ore": 18.0, "oil": 14.0},
+          "promise": {
+            "id": "fm_prom_ind_1",
+            "title": "Elevar a Indústria Nacional para 65+",
+            "metric": "industry",
+            "operator": ">=",
+            "target": 65.0,
+            "deadline_turn": 4
+          }
+        },
+        {
+          "id": "fm_i1_bal",
+          "stance": "balanced",
+          "tag": "Transição Gradual",
+          "label": "Combinar contratos externos e refino doméstico",
+          "description": "Entrega equilíbrio entre recursos (+10 Petróleo) e reserva financeira (+$ 10M).",
+          "vote_delta": 2.5,
+          "budget_shift": {"industry": 4},
+          "start_bonus": {"oil": 10.0, "treasury": 10.0}
+        },
+        {
+          "id": "fm_i1_aus",
+          "stance": "austere",
+          "tag": "Superávit Primário",
+          "label": "Cortar subsídios industriais e acumular reservas",
+          "description": "Desagrada o setor fabril, mas entrega +$ 25M extras no Tesouro Nacional.",
+          "vote_delta": -3.5,
+          "budget_shift": {"industry": -4, "science": 4},
+          "start_bonus": {"treasury": 25.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_deb_ind_2",
+      "pillar": "industry",
+      "pillar_label": "Indústria & Comércio",
+      "title": "Corredores Portuários e Comércio Marítimo",
+      "prompt": "Empresários de {country} cobram investimentos em portos e logística para ampliar rotas mercantes globais. Qual decreto você defende?",
+      "tutorial_hint": "Tratados Comerciais ampliam rotas marítimas e aéreas no Mapa Vivo 3D.",
+      "choices": [
+        {
+          "id": "fm_i2_prom",
+          "stance": "promise",
+          "tag": "Mega-Portos 2026",
+          "label": "Modernizar portos e subsidiar frota mercante",
+          "description": "Gera entusiasmo econômico e garante +16 Minério e +$ 12M iniciais.",
+          "vote_delta": 5.0,
+          "budget_shift": {"industry": 6, "defense": -2},
+          "start_bonus": {"ore": 16.0, "treasury": 12.0}
+        },
+        {
+          "id": "fm_i2_bal",
+          "stance": "balanced",
+          "tag": "Concessões Logísticas",
+          "label": "Abrir concessões privadas sob regulação estatal",
+          "description": "Mantém estabilidade eleitoral e soma +$ 14M no Caixa inicial.",
+          "vote_delta": 2.0,
+          "budget_shift": {"industry": 2},
+          "start_bonus": {"treasury": 14.0}
+        },
+        {
+          "id": "fm_i2_aus",
+          "stance": "austere",
+          "tag": "Protecionismo Estrito",
+          "label": "Tributar importações para reforçar o caixa estatal",
+          "description": "Enfrenta críticas comerciais, mas acrescenta +$ 24M imediatos ao Tesouro.",
+          "vote_delta": -2.5,
+          "budget_shift": {"industry": 4, "health": -2},
+          "start_bonus": {"treasury": 24.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_deb_def_1",
+      "pillar": "defense",
+      "pillar_label": "Defesa & Soberania",
+      "title": "Doutrina Militar de {country} Frente a {rival}",
+      "prompt": "Analistas alertam para a modernização militar de potências como {rival}. Qual deve ser o porte das Forças Armadas de {country} na posse?",
+      "tutorial_hint": "Divisões e projetos 3D da Oficina protegem suas fronteiras e intimidam rivais.",
+      "choices": [
+        {
+          "id": "fm_d1_prom",
+          "stance": "promise",
+          "tag": "Dissuasão Moderna",
+          "label": "Expandir divisões e encomendar novos blindados 3D",
+          "description": "Aumenta apoio nacionalista e entrega +16 Minério +10 Petróleo para a Oficina.",
+          "vote_delta": 4.5,
+          "budget_shift": {"defense": 8, "health": -4},
+          "start_bonus": {"ore": 16.0, "oil": 10.0},
+          "promise": {
+            "id": "fm_prom_def_1",
+            "title": "Manter 10+ Divisões Mobilizadas",
+            "metric": "divisions",
+            "operator": ">=",
+            "target": 10.0,
+            "deadline_turn": 4
+          }
+        },
+        {
+          "id": "fm_d1_bal",
+          "stance": "balanced",
+          "tag": "Defesa Inteligente",
+          "label": "Priorizar tecnologia e guarnições enxutas",
+          "description": "Equilibra Defesa e Ciência (+14 P&D iniciais) sem elevar o temor externo.",
+          "vote_delta": 2.5,
+          "budget_shift": {"defense": 2, "science": 4},
+          "start_bonus": {"research_points": 14.0}
+        },
+        {
+          "id": "fm_d1_aus",
+          "stance": "austere",
+          "tag": "Dividendo da Paz",
+          "label": "Reduzir gastos militares em favor do Caixa",
+          "description": "Gera críticas da ala militar, mas libera +$ 22M e reduz tensões externas.",
+          "vote_delta": -3.0,
+          "budget_shift": {"defense": -6, "industry": 4, "health": 2},
+          "start_bonus": {"treasury": 22.0, "tension_delta": -3.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_deb_def_2",
+      "pillar": "defense",
+      "pillar_label": "Defesa & Fronteiras",
+      "title": "Proteção Aérea e Segurança Marítima",
+      "prompt": "Drones de vigilância e patrulhas navais estrangeiras testam os limites de {country}. Como o Estado responderá?",
+      "tutorial_hint": "Você pode projetar Tanques, Aviões e Navios 3D completos na aba OFICINA.",
+      "choices": [
+        {
+          "id": "fm_d2_prom",
+          "stance": "promise",
+          "tag": "Escudo Soberano",
+          "label": "Instalar radares e acelerar caças nacionais",
+          "description": "Entrega +18 P&D e +10 Minério para iniciar projetos aéreos já no Turno 1.",
+          "vote_delta": 4.5,
+          "budget_shift": {"defense": 6, "science": 4, "health": -4},
+          "start_bonus": {"research_points": 18.0, "ore": 10.0}
+        },
+        {
+          "id": "fm_d2_bal",
+          "stance": "balanced",
+          "tag": "Patrulha Cooperativa",
+          "label": "Coordenar vigilância regional com {neighbor}",
+          "description": "Mantém fronteiras seguras com custo baixo (+$ 10M Caixa e +8 P&D).",
+          "vote_delta": 2.5,
+          "budget_shift": {"defense": 2},
+          "start_bonus": {"treasury": 10.0, "research_points": 8.0}
+        },
+        {
+          "id": "fm_d2_aus",
+          "stance": "austere",
+          "tag": "Contenção Bélica",
+          "label": "Evitar escalada e poupar recursos estratégicos",
+          "description": "Economiza +$ 20M no Caixa inicial, mas perde apoio de eleitores conservadores.",
+          "vote_delta": -2.5,
+          "budget_shift": {"defense": -6, "industry": 6},
+          "start_bonus": {"treasury": 20.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_deb_sci_1",
+      "pillar": "science",
+      "pillar_label": "Ciência & Tecnologia",
+      "title": "Corrida por Semicondutores e IA Soberana",
+      "prompt": "O futuro econômico de {country} em 2026 depende de chips avançados, automação e centros de P&D. Qual será o papel do Estado?",
+      "tutorial_hint": "Pontos de P&D desbloqueiam motores, blindagens e armas de ponta na Oficina 3D.",
+      "choices": [
+        {
+          "id": "fm_s1_prom",
+          "stance": "promise",
+          "tag": "Polo Tecnológico Nacional",
+          "label": "Financiar laboratórios públicos e indústria de chips",
+          "description": "Entrega +32 pontos de P&D na posse e forte apoio entre jovens e técnicos.",
+          "vote_delta": 5.5,
+          "budget_shift": {"science": 10, "defense": -4},
+          "start_bonus": {"research_points": 32.0},
+          "promise": {
+            "id": "fm_prom_sci_1",
+            "title": "Elevar o nível de Pesquisa para 65+",
+            "metric": "research",
+            "operator": ">=",
+            "target": 65.0,
+            "deadline_turn": 4
+          }
+        },
+        {
+          "id": "fm_s1_bal",
+          "stance": "balanced",
+          "tag": "Inovação Pragmática",
+          "label": "Incentivos fiscais para universidades e startups",
+          "description": "Ganha +18 P&D e +$ 8M no Caixa sem comprometer outras pastas.",
+          "vote_delta": 2.5,
+          "budget_shift": {"science": 4},
+          "start_bonus": {"research_points": 18.0, "treasury": 8.0}
+        },
+        {
+          "id": "fm_s1_aus",
+          "stance": "austere",
+          "tag": "Compra de Prateleira",
+          "label": "Importar tecnologia pronta e poupar o orçamento",
+          "description": "Entrega +$ 22M imediatos ao Caixa, mas atrasa o avanço científico próprio.",
+          "vote_delta": -3.0,
+          "budget_shift": {"science": -6, "industry": 6},
+          "start_bonus": {"treasury": 22.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_deb_sci_2",
+      "pillar": "science",
+      "pillar_label": "Ciência & Ciberdefesa",
+      "title": "Defesa Cibernética e Satélites de {country}",
+      "prompt": "Redes bancárias e usinas elétricas tornaram-se alvos estratégicos no século XXI. Como {country} protegerá sua infraestrutura crítica?",
+      "tutorial_hint": "Um Ministro da Ciência competente acelera o desbloqueio das 144 peças da Oficina.",
+      "choices": [
+        {
+          "id": "fm_s2_prom",
+          "stance": "promise",
+          "tag": "Comando Cibernético",
+          "label": "Lançar constelação própria de satélites e ciberdefesa",
+          "description": "Soma +28 P&D imediatos e eleva a confiança na modernização do Estado.",
+          "vote_delta": 4.5,
+          "budget_shift": {"science": 8, "health": -2},
+          "start_bonus": {"research_points": 28.0}
+        },
+        {
+          "id": "fm_s2_bal",
+          "stance": "balanced",
+          "tag": "Protocolo Conjunto",
+          "label": "Firmar padrões de cibersegurança com parceiros",
+          "description": "Combina +15 P&D e +$ 10M de economia inicial.",
+          "vote_delta": 2.0,
+          "budget_shift": {"science": 2},
+          "start_bonus": {"research_points": 15.0, "treasury": 10.0}
+        },
+        {
+          "id": "fm_s2_aus",
+          "stance": "austere",
+          "tag": "Segurança Mínima",
+          "label": "Delegar proteção digital ao setor privado",
+          "description": "Poupa +$ 20M no Tesouro, mas sofre críticas por vulnerabilidade estratégica.",
+          "vote_delta": -2.5,
+          "budget_shift": {"science": -4, "industry": 4},
+          "start_bonus": {"treasury": 20.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_deb_dip_1",
+      "pillar": "diplomacy",
+      "pillar_label": "Política Externa",
+      "title": "Relações de {country} com {neighbor} e o Mundo",
+      "prompt": "Com 40 nações disputando mercados e influência global, qual será a marca da diplomacia de {country} logo nos primeiros trimestres?",
+      "tutorial_hint": "Alta Legitimidade facilita tratados de Comércio, Não-Agressão e Alianças.",
+      "choices": [
+        {
+          "id": "fm_p1_prom",
+          "stance": "promise",
+          "tag": "Diplomacia Ativa",
+          "label": "Liderar cúpula de integração e comércio regional",
+          "description": "Eleva seu prestígio nas urnas (+5.5% votos) e acalma o cenário externo.",
+          "vote_delta": 5.5,
+          "budget_shift": {"industry": 4, "defense": -4},
+          "start_bonus": {"treasury": 12.0, "tension_delta": -3.0}
+        },
+        {
+          "id": "fm_p1_bal",
+          "stance": "balanced",
+          "tag": "Pragmatismo Soberano",
+          "label": "Negociar caso a caso sem alinhamento automático",
+          "description": "Mantém todas as portas abertas com +$ 14M no Caixa inicial.",
+          "vote_delta": 2.5,
+          "budget_shift": {"industry": 2},
+          "start_bonus": {"treasury": 14.0}
+        },
+        {
+          "id": "fm_p1_aus",
+          "stance": "austere",
+          "tag": "Realpolitik Dura",
+          "label": "Usar Bastidores e poder militar como barganha",
+          "description": "Polariza o eleitorado, mas garante +16 Minério e +12 Petróleo para projeção de força.",
+          "vote_delta": -2.5,
+          "budget_shift": {"defense": 6, "health": -4},
+          "start_bonus": {"ore": 16.0, "oil": 12.0, "tension_delta": 3.0}
+        }
+      ]
+    },
+    {
+      "id": "fm_deb_dip_2",
+      "pillar": "diplomacy",
+      "pillar_label": "Diplomacia & Bastidores",
+      "title": "Postura Diante de Rivalidades com {rival}",
+      "prompt": "Embaixadas estrangeiras acompanham de perto seu discurso sobre disputas comerciais e estratégicas envolvendo {rival}. Qual mensagem você envia?",
+      "tutorial_hint": "Na aba MAPA você acessa PROPOSTAS de outros governos e operações nos BASTIDORES.",
+      "choices": [
+        {
+          "id": "fm_p2_prom",
+          "stance": "promise",
+          "tag": "Mediação Global",
+          "label": "Propor pacto multilateral de estabilidade",
+          "description": "Conquista eleitores moderados (+5% votos) e melhora a reputação inicial.",
+          "vote_delta": 5.0,
+          "budget_shift": {"health": 2, "science": 2, "defense": -4},
+          "start_bonus": {"treasury": 10.0, "tension_delta": -2.0}
+        },
+        {
+          "id": "fm_p2_bal",
+          "stance": "balanced",
+          "tag": "Comércio Seguro",
+          "label": "Separar negócios estratégicos de atritos políticos",
+          "description": "Entrega +$ 12M e +10 Alimentos com ótima recepção do mercado.",
+          "vote_delta": 2.5,
+          "budget_shift": {"industry": 2},
+          "start_bonus": {"treasury": 12.0, "food": 10.0}
+        },
+        {
+          "id": "fm_p2_aus",
+          "stance": "austere",
+          "tag": "Linha Firme",
+          "label": "Advertir que {country} responderá a qualquer pressão",
+          "description": "Enfrenta cautela externa, mas reforça o caixa de contingência (+$ 18M e +10 Minério).",
+          "vote_delta": -2.0,
+          "budget_shift": {"defense": 6, "industry": -2},
+          "start_bonus": {"treasury": 18.0, "ore": 10.0}
+        }
+      ]
+    }
+  ]
+}

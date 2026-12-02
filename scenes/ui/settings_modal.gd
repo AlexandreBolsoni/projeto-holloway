@@ -5,6 +5,7 @@ extends Control
 signal settings_changed()
 signal advisor_tips_reset_requested()
 signal save_deleted()
+signal about_licenses_requested()
 signal modal_closed()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
@@ -312,6 +313,25 @@ func _rebuild_controls() -> void:
 	)
 	UIFxScript.bind_button(_delete_btn, _audio_mgr, "click")
 	_content_box.add_child(_delete_btn)
+
+	_content_box.add_child(TacticalDividerScript.new().setup("INFORMAÇÕES LEGAIS & PRIVACIDADE", era, sec_acc))
+
+	var about_btn: Button = Button.new()
+	about_btn.name = "OpenAboutLicensesButton"
+	about_btn.text = "SOBRE, LICENÇAS & PRIVACIDADE"
+	about_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	about_btn.custom_minimum_size = Vector2(0, 112)
+	about_btn.add_theme_font_size_override("font_size", 26)
+	if disp_f != null:
+		about_btn.add_theme_font_override("font", disp_f)
+	UIFxScript.style_secondary(about_btn, era, sec_acc, pal["text_primary"] as Color)
+	IconRegistryScript.apply_button_icon(about_btn, "document", sec_acc)
+	about_btn.pressed.connect(func() -> void:
+		about_licenses_requested.emit()
+	)
+	UIFxScript.bind_button(about_btn, _audio_mgr, "click")
+	_content_box.add_child(about_btn)
+
 	UIFxScript.enable_touch_scroll_passthrough(_content_box)
 
 	_confirm_delete_box = PanelContainer.new()

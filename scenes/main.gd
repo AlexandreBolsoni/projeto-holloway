@@ -26,6 +26,7 @@ const SettingsManagerScript = preload("res://core/settings_manager.gd")
 const PerformanceManagerScript = preload("res://core/performance_manager.gd")
 const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const AudioManagerScript = preload("res://core/audio_manager.gd")
+const FreeModeStateScript = preload("res://core/free_mode/free_mode_state.gd")
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
@@ -48,9 +49,12 @@ const RecapModalScript = preload("res://scenes/ui/recap_modal.gd")
 const LegacyHallModalScript = preload("res://scenes/ui/legacy_hall_modal.gd")
 const WeeklyChallengeModalScript = preload("res://scenes/ui/weekly_challenge_modal.gd")
 const SettingsModalScript = preload("res://scenes/ui/settings_modal.gd")
+const AboutLicensesModalScript = preload("res://scenes/ui/about_licenses_modal.gd")
 const AdvisorOverlayScript = preload("res://scenes/ui/advisor_overlay.gd")
 const HelpBottomSheetScript = preload("res://scenes/ui/help_bottom_sheet.gd")
 const ForceInspectorDrawerScript = preload("res://scenes/ui/force_inspector_drawer.gd")
+const FreeModeNationSelectScript = preload("res://scenes/ui/free_mode_nation_select.gd")
+const FreeModeShellScript = preload("res://scenes/ui/free_mode_shell.gd")
 
 const ICON_ORE: String = "res://assets/icons/ore.svg"
 const ICON_OIL: String = "res://assets/icons/oil.svg"
@@ -82,6 +86,11 @@ var _title_screen: Control
 var _nation_select: Control
 var _candidacy_screen: Control
 var _cabinet_formation_screen: Control
+var _free_mode_select: Control
+var _free_mode_shell: Control
+var _pending_free_mode_country_id: String = ""
+var _free_mode_catalog_bridge: RefCounted
+var _last_perf_specs: Dictionary = {}
 
 # Edge-to-Edge Fullscreen GameShell: MapViewportContainer -> BackBufferCopy -> Liquid Glass HUD/Tabs/BottomNav
 var _game_shell: Control
@@ -128,9 +137,22 @@ var _settings_layer: CanvasLayer
 var _settings_modal: Control
 var _help_layer: CanvasLayer
 var _help_sheet: Control
+var _about_layer: CanvasLayer
+var _about_licenses_modal: Control
+var _confirm_layer: CanvasLayer
+var _confirm_nav_modal: ColorRect
+var _confirm_nav_card: PanelContainer
+var _confirm_nav_title: Label
+var _confirm_nav_body: Label
+var _confirm_nav_accept_btn: Button
+var _confirm_nav_cancel_btn: Button
+var _confirm_nav_mode: String = ""
 
 
 func _ready() -> void:
+	if get_tree() != null:
+		get_tree().set_quit_on_go_back(false)
+		get_tree().set_auto_accept_quit(false)
 	theme = HollowayThemeScript.build_theme(HollowayThemeScript.ACCENT_PRIMARY, 1)
 	_last_applied_theme_era = 1
 
@@ -156,12 +178,148 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	# Android lifecycle safety: prevent data loss when app is backgrounded or closed
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if state != null:
-			SaveManagerScript.save_game(state)
-		if settings != null:
-			settings.save_settings()
+	handle_lifecycle_notification(what)
+
+
+func handle_lifecycle_notification(what: int) -> String:
+	# Android & Mobile Lifecycle Compliance:
+	# - Back Button routes through strict Z-order modal/tab stack and never exits abruptly without saving.
+	# - Background / Focus-Out pauses weekly clocks (Story + Free Mode), mutes audio non-destructively, and autosaves.
+	# - Resume / Focus-In restores audio respecting user's mute/volume settings while keeping clocks safely paused.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		return handle_back_request()
+
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_clock_paused = true
+		_week_accum_sec = 0.0
+		_sync_clock_ui_and_map()
+		if _free_mode_shell != null and is_instance_valid(_free_mode_shell) and _free_mode_shell.has_method("pause_for_background"):
+			_free_mode_shell.call("pause_for_background")
+		if _audio_mgr != null and _audio_mgr.has_method("set_background_paused"):
+			_audio_mgr.call("set_background_paused", true)
+		_save_all_active_state()
+		return "background_paused"
+
+	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		if _audio_mgr != null and _audio_mgr.has_method("set_background_paused"):
+			_audio_mgr.call("set_background_paused", false)
+		return "background_resumed"
+
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_all_active_state()
+		if DisplayServer.get_name() != "headless" and get_tree() != null:
+			get_tree().quit()
+		return "close_saved"
+
+	return ""
+
+
+func _save_all_active_state() -> void:
+	if state != null:
+		SaveManagerScript.save_game(state)
+	if _free_mode_shell != null and is_instance_valid(_free_mode_shell) and _free_mode_shell.state != null:
+		FreeModeStateScript.save_game(_free_mode_shell.state)
+	if settings != null:
+		settings.save_settings()
+
+
+func handle_back_request() -> String:
+	# 1. Confirmation Modal itself
+	if _confirm_nav_modal != null and _confirm_nav_modal.visible:
+		_close_confirm_nav_modal()
+		return "confirm_closed"
+
+	# 2. Top Global Layers (About/Licenses -> Help -> Settings -> Advisor)
+	if _about_licenses_modal != null and _about_licenses_modal.visible:
+		_about_licenses_modal.call("close_modal")
+		return "modal_closed"
+	if _help_sheet != null and _help_sheet.visible:
+		if _help_sheet.has_method("close"):
+			_help_sheet.call("close")
+		else:
+			_help_sheet.visible = false
+		return "modal_closed"
+	if _settings_modal != null and _settings_modal.visible:
+		_settings_modal.call("close_modal")
+		return "modal_closed"
+	if _advisor_overlay != null and _advisor_overlay.visible:
+		if _advisor_overlay.has_method("dismiss_via_back"):
+			_advisor_overlay.call("dismiss_via_back")
+		elif _advisor_overlay.has_method("_close_overlay"):
+			_advisor_overlay.call("_close_overlay")
+		else:
+			_advisor_overlay.visible = false
+		return "modal_closed"
+
+	# 3. Free Mode Shell (Active Sandbox Session)
+	if _free_mode_shell != null and is_instance_valid(_free_mode_shell) and _free_mode_shell.visible:
+		var fm_res: String = str(_free_mode_shell.call("handle_back_request"))
+		if fm_res == "confirm_exit_to_menu":
+			_open_confirm_nav_modal("return_to_menu_free")
+			return "confirm_menu"
+		return fm_res
+
+	# 4. Story Mode Game Shell
+	if _game_shell != null and _game_shell.visible:
+		if _force_inspector_drawer != null and _force_inspector_drawer.visible:
+			_force_inspector_drawer.call("close_drawer")
+			return "modal_closed"
+		if _turn_report_modal != null and _turn_report_modal.visible:
+			_turn_report_modal.visible = false
+			_on_turn_report_closed()
+			return "modal_closed"
+		if _recap_modal != null and _recap_modal.visible:
+			_recap_modal.visible = false
+			_wake_map_viewport(1.2)
+			return "modal_closed"
+		if _ending_modal != null and _ending_modal.visible:
+			_ending_modal.visible = false
+			_refresh_all()
+			return "modal_closed"
+		if _crisis_modal != null and _crisis_modal.visible:
+			var c_mode: String = str(_crisis_modal.get("_modal_mode"))
+			if c_mode == "bulletin" or c_mode == "diplomatic_outcome":
+				_crisis_modal.visible = false
+				_refresh_all()
+				return "modal_closed"
+			# Mandatory decision modal: consume Back safely without discarding active crisis/dilemma
+			return "decision_blocked"
+
+		if active_tab != "map":
+			_on_tab_selected("map")
+			return "tab_map"
+
+		_open_confirm_nav_modal("return_to_menu_story")
+		return "confirm_menu"
+
+	# 5. Menu-level Modals (Legacy Hall, Weekly Challenge)
+	if _legacy_hall_modal != null and _legacy_hall_modal.visible:
+		_legacy_hall_modal.visible = false
+		return "modal_closed"
+	if _weekly_challenge_modal != null and _weekly_challenge_modal.visible:
+		_weekly_challenge_modal.visible = false
+		return "modal_closed"
+
+	# 6. Intermediate Flow Screens (Cabinet Formation -> Candidacy -> Nation Select -> Title)
+	if _cabinet_formation_screen != null and _cabinet_formation_screen.visible:
+		_show_title_screen()
+		return "nav_back"
+	if _candidacy_screen != null and _candidacy_screen.visible:
+		if not _pending_free_mode_country_id.is_empty():
+			_show_free_mode_select()
+		else:
+			_show_nation_select()
+		return "nav_back"
+	if _nation_select != null and _nation_select.visible:
+		_show_title_screen()
+		return "nav_back"
+	if _free_mode_select != null and _free_mode_select.visible:
+		_show_title_screen()
+		return "nav_back"
+
+	# 7. Title Screen -> Confirm App Exit (never quit abruptly)
+	_open_confirm_nav_modal("quit_app")
+	return "confirm_quit"
 
 
 func _build_shell() -> void:
@@ -362,7 +520,7 @@ func _build_shell() -> void:
 	_candidacy_screen.visible = false
 	_candidacy_screen.candidacy_finished.connect(_on_candidacy_finished)
 	_candidacy_screen.midterm_election_completed.connect(_on_midterm_election_completed)
-	_candidacy_screen.back_requested.connect(_show_nation_select)
+	_candidacy_screen.back_requested.connect(_on_candidacy_back_requested)
 	_candidacy_screen.help_requested.connect(func(_t: String, _i: Array) -> void: _open_advisor_help("candidacy"))
 	add_child(_candidacy_screen)
 
@@ -372,10 +530,20 @@ func _build_shell() -> void:
 	_cabinet_formation_screen.cabinet_confirmed.connect(_on_cabinet_formation_confirmed)
 	add_child(_cabinet_formation_screen)
 
+	_free_mode_select = FreeModeNationSelectScript.new()
+	_free_mode_select.name = "FreeModeNationSelect"
+	_free_mode_select.visible = false
+	_free_mode_select.start_free_mode_requested.connect(_on_start_free_mode)
+	_free_mode_select.continue_free_mode_requested.connect(_on_continue_free_mode)
+	_free_mode_select.back_requested.connect(_show_title_screen)
+	add_child(_free_mode_select)
+	# _free_mode_shell é instanciado sob demanda (lazy) via _ensure_free_mode_shell() para economizar >50% de VRAM!
+
 	_title_screen = TitleScreenScript.new()
 	_title_screen.name = "TitleScreen"
 	_title_screen.continue_career_requested.connect(_on_continue_save)
 	_title_screen.new_career_requested.connect(_on_new_career_requested)
+	_title_screen.free_mode_requested.connect(_show_free_mode_select)
 	_title_screen.weekly_challenge_requested.connect(_open_weekly_challenge_modal)
 	_title_screen.legacy_hall_requested.connect(_open_legacy_hall_modal)
 	_title_screen.settings_requested.connect(_open_settings_modal)
@@ -447,6 +615,7 @@ func _build_shell() -> void:
 	_settings_modal.settings_changed.connect(_apply_all_settings)
 	_settings_modal.advisor_tips_reset_requested.connect(_on_advisor_tips_reset)
 	_settings_modal.save_deleted.connect(_on_save_deleted)
+	_settings_modal.about_licenses_requested.connect(_open_about_licenses_modal)
 	_settings_layer.add_child(_settings_modal)
 
 	_help_layer = CanvasLayer.new()
@@ -458,6 +627,21 @@ func _build_shell() -> void:
 	_help_sheet.name = "GlobalHelpBottomSheet"
 	_help_sheet.bind_audio(_audio_mgr)
 	_help_layer.add_child(_help_sheet)
+
+	_about_layer = CanvasLayer.new()
+	_about_layer.name = "AboutLicensesLayer"
+	_about_layer.layer = 38
+	add_child(_about_layer)
+
+	_about_licenses_modal = AboutLicensesModalScript.new()
+	_about_licenses_modal.name = "AboutLicensesModal"
+	_about_layer.add_child(_about_licenses_modal)
+
+	_confirm_layer = CanvasLayer.new()
+	_confirm_layer.name = "ConfirmNavLayer"
+	_confirm_layer.layer = 42
+	add_child(_confirm_layer)
+	_build_confirm_nav_modal()
 
 	_force_inspector_drawer = ForceInspectorDrawerScript.new()
 	_force_inspector_drawer.name = "ForceInspectorDrawer"
@@ -536,15 +720,18 @@ func _update_viewport_gating() -> void:
 	var map_live: bool = (in_game and active_tab == "map")
 	var hangar_live: bool = (in_game and active_tab == "workshop")
 
-	# Freezing _subviewport when occluded preserves the last rendered map frame in VRAM at 0.0 ms GPU!
+	# Freezing _subviewport when occluded preserves GPU/VRAM (<= 2 active viewports in Free Mode!)
+	if _viewport_container != null:
+		_viewport_container.visible = in_game
 	_subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if map_live else SubViewport.UPDATE_DISABLED
 	_world_map.call("set_rendering_active", map_live)
 	_workshop_tab.call("set_hangar_active", hangar_live)
 	if map_live:
 		_map_wake_timer_sec = maxf(_map_wake_timer_sec, 1.6)
 	_sync_glass_backbuffer()
+	var in_free_mode: bool = (_free_mode_shell != null and is_instance_valid(_free_mode_shell) and _free_mode_shell.visible)
 	if DisplayServer.get_name() != "headless":
-		OS.low_processor_usage_mode = (_perf_low_proc_idle and not in_game)
+		OS.low_processor_usage_mode = (_perf_low_proc_idle and not in_game and not in_free_mode)
 
 
 func _layout_game_shell() -> void:
@@ -951,6 +1138,144 @@ func _open_settings_modal() -> void:
 		_settings_modal.call("open_modal", settings, _audio_mgr)
 
 
+func _open_about_licenses_modal() -> void:
+	if _about_licenses_modal != null:
+		var era_id: int = 3 if (_free_mode_shell != null and is_instance_valid(_free_mode_shell) and _free_mode_shell.visible) else (state.era if state != null else 1)
+		_about_licenses_modal.call("open_modal", _audio_mgr, era_id)
+
+
+func _build_confirm_nav_modal() -> void:
+	_confirm_nav_modal = ColorRect.new()
+	_confirm_nav_modal.name = "ConfirmNavModal"
+	_confirm_nav_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_confirm_nav_modal.color = Color(0.02, 0.03, 0.05, 0.86)
+	_confirm_nav_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	_confirm_nav_modal.visible = false
+	_confirm_layer.add_child(_confirm_nav_modal)
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 36)
+	margin.add_theme_constant_override("margin_right", 36)
+	margin.add_theme_constant_override("margin_top", 80)
+	margin.add_theme_constant_override("margin_bottom", 80)
+	_confirm_nav_modal.add_child(margin)
+
+	var vc: VBoxContainer = VBoxContainer.new()
+	vc.alignment = BoxContainer.ALIGNMENT_CENTER
+	vc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_child(vc)
+
+	_confirm_nav_card = PanelContainer.new()
+	_confirm_nav_card.name = "ConfirmNavCard"
+	_confirm_nav_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_nav_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(1, 22, 28, 28, 0.96, HollowayThemeScript.ACCENT_PRIMARY))
+	vc.add_child(_confirm_nav_card)
+
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 18)
+	_confirm_nav_card.add_child(vb)
+
+	var hdr: HBoxContainer = HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 12)
+	vb.add_child(hdr)
+
+	hdr.add_child(IconRegistryScript.make_icon_rect("warning", 34, HollowayThemeScript.ACCENT_PRIMARY))
+
+	_confirm_nav_title = Label.new()
+	_confirm_nav_title.name = "ConfirmNavTitle"
+	_confirm_nav_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_nav_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_nav_title.add_theme_font_size_override("font_size", 34)
+	_confirm_nav_title.add_theme_color_override("font_color", HollowayThemeScript.ACCENT_PRIMARY)
+	var disp_f: Font = HollowayThemeScript.get_font_display(1)
+	if disp_f != null:
+		_confirm_nav_title.add_theme_font_override("font", disp_f)
+	hdr.add_child(_confirm_nav_title)
+
+	_confirm_nav_body = Label.new()
+	_confirm_nav_body.name = "ConfirmNavBody"
+	_confirm_nav_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_nav_body.add_theme_font_size_override("font_size", 26)
+	_confirm_nav_body.add_theme_color_override("font_color", HollowayThemeScript.TEXT_PRIMARY)
+	vb.add_child(_confirm_nav_body)
+
+	var btn_row: HBoxContainer = HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 14)
+	vb.add_child(btn_row)
+
+	_confirm_nav_cancel_btn = Button.new()
+	_confirm_nav_cancel_btn.name = "ConfirmNavCancelBtn"
+	_confirm_nav_cancel_btn.text = "CANCELAR"
+	_confirm_nav_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_nav_cancel_btn.custom_minimum_size = Vector2(0, 114)
+	_confirm_nav_cancel_btn.add_theme_font_size_override("font_size", 26)
+	UIFxScript.style_secondary(_confirm_nav_cancel_btn, 1, HollowayThemeScript.BORDER_TECH)
+	_confirm_nav_cancel_btn.pressed.connect(_close_confirm_nav_modal)
+	UIFxScript.bind_button(_confirm_nav_cancel_btn, _audio_mgr, "click")
+	btn_row.add_child(_confirm_nav_cancel_btn)
+
+	_confirm_nav_accept_btn = Button.new()
+	_confirm_nav_accept_btn.name = "ConfirmNavAcceptBtn"
+	_confirm_nav_accept_btn.text = "CONFIRMAR"
+	_confirm_nav_accept_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_nav_accept_btn.custom_minimum_size = Vector2(0, 114)
+	_confirm_nav_accept_btn.add_theme_font_size_override("font_size", 26)
+	UIFxScript.style_primary(_confirm_nav_accept_btn, 1, HollowayThemeScript.ACCENT_PRIMARY, true)
+	_confirm_nav_accept_btn.pressed.connect(_on_confirm_nav_accepted)
+	UIFxScript.bind_button(_confirm_nav_accept_btn, _audio_mgr, "click")
+	btn_row.add_child(_confirm_nav_accept_btn)
+
+
+func _open_confirm_nav_modal(mode: String) -> void:
+	if _confirm_nav_modal == null:
+		return
+	_confirm_nav_mode = mode
+	var era_id: int = 3 if mode == "return_to_menu_free" else (state.era if state != null else 1)
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(era_id)
+	var acc: Color = pal["accent"] as Color
+	var disp_f: Font = HollowayThemeScript.get_font_display(era_id)
+	_confirm_nav_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era_id, 22, 28, 28, 0.96, acc))
+	_confirm_nav_title.add_theme_color_override("font_color", acc)
+	if disp_f != null:
+		_confirm_nav_title.add_theme_font_override("font", disp_f)
+
+	if mode == "quit_app":
+		_confirm_nav_title.text = "SAIR DO PROJETO HOLLOWAY?"
+		_confirm_nav_body.text = "Deseja encerrar o aplicativo agora? Suas campanhas e preferências locais já estão protegidas no dispositivo."
+		_confirm_nav_cancel_btn.text = "CONTINUAR"
+		_confirm_nav_accept_btn.text = "SAIR DO JOGO"
+		UIFxScript.style_primary(_confirm_nav_accept_btn, era_id, pal["danger"] as Color, false)
+	else:
+		_confirm_nav_title.text = "VOLTAR AO MENU PRINCIPAL?"
+		_confirm_nav_body.text = "Sua campanha atual será salva automaticamente no dispositivo antes de retornar ao Menu Principal."
+		_confirm_nav_cancel_btn.text = "CONTINUAR JOGANDO"
+		_confirm_nav_accept_btn.text = "SALVAR E VOLTAR"
+		UIFxScript.style_primary(_confirm_nav_accept_btn, era_id, acc, true)
+
+	_confirm_nav_modal.visible = true
+	UIFxScript.animate_tab_enter(_confirm_nav_card)
+
+
+func _close_confirm_nav_modal() -> void:
+	if _confirm_nav_modal != null:
+		_confirm_nav_modal.visible = false
+	_confirm_nav_mode = ""
+
+
+func _on_confirm_nav_accepted() -> void:
+	var mode: String = _confirm_nav_mode
+	_close_confirm_nav_modal()
+	_save_all_active_state()
+	if mode == "quit_app":
+		if DisplayServer.get_name() != "headless" and get_tree() != null:
+			get_tree().quit()
+	elif mode == "return_to_menu_free" or mode == "return_to_menu_story":
+		_clock_paused = true
+		_sync_clock_ui_and_map()
+		_show_title_screen()
+
+
 func _apply_all_settings() -> void:
 	if settings == null:
 		return
@@ -964,6 +1289,7 @@ func _apply_all_settings() -> void:
 
 
 func _apply_performance_specs(specs: Dictionary) -> void:
+	_last_perf_specs = specs.duplicate(true)
 	var sc: float = float(specs.get("scale", 1.0))
 	var msaa: int = int(specs.get("msaa", 0))
 	var glass_q: int = int(specs.get("glass_quality", 1))
@@ -993,6 +1319,8 @@ func _apply_performance_specs(specs: Dictionary) -> void:
 		_world_map.call("apply_performance_specs", sc, msaa, sec_shadows, mini_shrink, mini_fps)
 	if _workshop_tab != null:
 		_workshop_tab.call("apply_graphics_specs", sc, msaa, hangar_segs)
+	if _free_mode_shell != null and is_instance_valid(_free_mode_shell) and _free_mode_shell.has_method("apply_performance_specs"):
+		_free_mode_shell.call("apply_performance_specs", sc, msaa, hangar_segs, mini_shrink)
 
 	if DisplayServer.get_name() == "headless":
 		return
@@ -1104,7 +1432,38 @@ func _update_responsive_heights() -> void:
 	_layout_game_shell()
 
 
+func _ensure_free_mode_shell() -> Control:
+	if _free_mode_shell != null and is_instance_valid(_free_mode_shell):
+		return _free_mode_shell
+	_free_mode_shell = FreeModeShellScript.new()
+	_free_mode_shell.name = "FreeModeShell"
+	_free_mode_shell.visible = false
+	_free_mode_shell.exit_to_title_requested.connect(_show_title_screen)
+	add_child(_free_mode_shell)
+	if _free_mode_select != null and is_instance_valid(_free_mode_select):
+		move_child(_free_mode_shell, _free_mode_select.get_index() + 1)
+	if not _last_perf_specs.is_empty() and _free_mode_shell.has_method("apply_performance_specs"):
+		_free_mode_shell.call(
+			"apply_performance_specs",
+			float(_last_perf_specs.get("scale", 1.0)),
+			int(_last_perf_specs.get("msaa", 0)),
+			int(_last_perf_specs.get("hangar_segments", 32)),
+			int(_last_perf_specs.get("mini_stretch_shrink", 2))
+		)
+	return _free_mode_shell
+
+
+func _destroy_free_mode_shell() -> void:
+	if _free_mode_shell != null and is_instance_valid(_free_mode_shell):
+		_free_mode_shell.call("leave_free_mode")
+		if _free_mode_shell.get_parent() != null:
+			_free_mode_shell.get_parent().remove_child(_free_mode_shell)
+		_free_mode_shell.queue_free()
+	_free_mode_shell = null
+
+
 func _show_title_screen() -> void:
+	_pending_free_mode_country_id = ""
 	if _last_applied_theme_era != 1:
 		theme = HollowayThemeScript.build_theme(HollowayThemeScript.ACCENT_PRIMARY, 1)
 		_last_applied_theme_era = 1
@@ -1114,6 +1473,9 @@ func _show_title_screen() -> void:
 	_candidacy_screen.visible = false
 	if _cabinet_formation_screen != null:
 		_cabinet_formation_screen.visible = false
+	if _free_mode_select != null:
+		_free_mode_select.visible = false
+	_destroy_free_mode_shell()
 	_game_shell.visible = false
 	_update_viewport_gating()
 	if _audio_mgr != null:
@@ -1123,6 +1485,7 @@ func _show_title_screen() -> void:
 
 
 func _show_nation_select() -> void:
+	_pending_free_mode_country_id = ""
 	if _last_applied_theme_era != 1:
 		theme = HollowayThemeScript.build_theme(HollowayThemeScript.ACCENT_PRIMARY, 1)
 		_last_applied_theme_era = 1
@@ -1132,13 +1495,195 @@ func _show_nation_select() -> void:
 	_candidacy_screen.visible = false
 	if _cabinet_formation_screen != null:
 		_cabinet_formation_screen.visible = false
+	if _free_mode_select != null:
+		_free_mode_select.visible = false
+	_destroy_free_mode_shell()
 	_game_shell.visible = false
 	_update_viewport_gating()
 	if _advisor_overlay != null:
 		_advisor_overlay.call("_close_overlay")
 
 
+func _show_free_mode_select() -> void:
+	_pending_free_mode_country_id = ""
+	if _last_applied_theme_era != 3:
+		var pal3: Dictionary = HollowayThemeScript.get_era_palette(3)
+		theme = HollowayThemeScript.build_theme(pal3["accent"] as Color, 3)
+		_last_applied_theme_era = 3
+	_title_screen.visible = false
+	_nation_select.visible = false
+	_candidacy_screen.visible = false
+	if _cabinet_formation_screen != null:
+		_cabinet_formation_screen.visible = false
+	_destroy_free_mode_shell()
+	_game_shell.visible = false
+	_update_viewport_gating()
+	if _free_mode_select != null:
+		_free_mode_select.call("open_selector", _audio_mgr)
+	if _advisor_overlay != null:
+		_advisor_overlay.call("_close_overlay")
+
+
+func _build_free_mode_catalog_bridge(selected_cid: String = "bra") -> RefCounted:
+	var bridge: RefCounted = CatalogLoaderScript.new()
+	bridge.countries = catalog.countries.duplicate(true)
+	bridge.ministers = catalog.ministers.duplicate(true)
+	bridge.tank_parts = catalog.tank_parts.duplicate(true)
+	bridge.advanced_tank_parts = catalog.advanced_tank_parts.duplicate(true)
+	bridge.aircraft_parts = catalog.aircraft_parts.duplicate(true)
+	bridge.ship_parts = catalog.ship_parts.duplicate(true)
+	bridge.all_parts = catalog.all_parts.duplicate(true)
+	bridge.crises = catalog.crises.duplicate(true)
+	bridge.era_crises = catalog.era_crises.duplicate(true)
+	bridge.all_crises = catalog.all_crises.duplicate(true)
+	bridge.candidacy_debates = catalog.candidacy_debates.duplicate(true)
+	bridge.alt_history_scenarios = catalog.alt_history_scenarios.duplicate(true)
+	bridge.random_events = catalog.random_events.duplicate(true)
+	bridge.megaprojects = catalog.megaprojects.duplicate(true)
+	bridge.storylets = catalog.storylets.duplicate(true)
+	bridge.neutrality_flashpoints = catalog.neutrality_flashpoints.duplicate(true)
+	bridge.countries_by_id = catalog.countries_by_id.duplicate(true)
+	bridge.ministers_by_id = catalog.ministers_by_id.duplicate(true)
+	bridge.parts_by_id = catalog.parts_by_id.duplicate(true)
+	bridge.crises_by_id = catalog.crises_by_id.duplicate(true)
+	bridge.alt_scenarios_by_id = catalog.alt_scenarios_by_id.duplicate(true)
+	bridge.random_events_by_id = catalog.random_events_by_id.duplicate(true)
+	bridge.megaprojects_by_id = catalog.megaprojects_by_id.duplicate(true)
+	bridge.storylets_by_id = catalog.storylets_by_id.duplicate(true)
+	bridge.flashpoints_by_id = catalog.flashpoints_by_id.duplicate(true)
+	bridge.is_loaded = true
+
+	var fm_list: Array = FreeModeStateScript.load_nations_catalog()
+	var bra_fallback: Dictionary = catalog.get_country("bra")
+	var chosen_name: String = "Nação"
+	var chosen_region: String = "americas"
+	var neighbor_name: String = "nações vizinhas"
+	var rival_name: String = "potências rivais"
+	for n_v: Variant in fm_list:
+		var n: Dictionary = (n_v as Dictionary).duplicate(true)
+		var cid: String = str(n.get("id", ""))
+		if cid.is_empty():
+			continue
+		if cid == selected_cid:
+			chosen_name = str(n.get("name", cid.to_upper()))
+			chosen_region = str(n.get("region", "americas"))
+		if not n.has("default_cabinet"):
+			n["default_cabinet"] = (bra_fallback.get("default_cabinet", {}) as Dictionary).duplicate(true)
+		if not n.has("alignment"):
+			n["alignment"] = "neutral"
+		if not n.has("era_profiles"):
+			n["era_profiles"] = {}
+		bridge.countries_by_id[cid] = n
+
+	for n_v2: Variant in fm_list:
+		var n2: Dictionary = n_v2 as Dictionary
+		var cid2: String = str(n2.get("id", ""))
+		if cid2 == selected_cid:
+			continue
+		if neighbor_name == "nações vizinhas" and str(n2.get("region", "")) == chosen_region:
+			neighbor_name = str(n2.get("name", "nações vizinhas"))
+		elif rival_name == "potências rivais" and str(n2.get("region", "")) != chosen_region:
+			rival_name = str(n2.get("name", "potências rivais"))
+
+	# Carrega os 10 debates contemporâneos (2026+) e resolve todas as variáveis sem deixar chaves cruas!
+	if FileAccess.file_exists("res://data/free_mode_debates.json"):
+		var f: FileAccess = FileAccess.open("res://data/free_mode_debates.json", FileAccess.READ)
+		if f != null:
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			f.close()
+			if typeof(parsed) == TYPE_DICTIONARY:
+				var raw_debs: Array = (parsed as Dictionary).get("debates", []) as Array
+				if not raw_debs.is_empty():
+					var vars: Dictionary = {
+						"{country}": chosen_name,
+						"{neighbor}": neighbor_name,
+						"{rival}": rival_name
+					}
+					bridge.candidacy_debates = _resolve_placeholders_recursive(raw_debs, vars) as Array
+	return bridge
+
+
+static func _resolve_placeholders_recursive(val: Variant, vars: Dictionary) -> Variant:
+	if typeof(val) == TYPE_STRING:
+		var s: String = str(val)
+		for k: Variant in vars.keys():
+			s = s.replace(str(k), str(vars[k]))
+		return s
+	if typeof(val) == TYPE_DICTIONARY:
+		var out_d: Dictionary = {}
+		var d: Dictionary = val as Dictionary
+		for dk: Variant in d.keys():
+			out_d[dk] = _resolve_placeholders_recursive(d[dk], vars)
+		return out_d
+	if typeof(val) == TYPE_ARRAY:
+		var out_a: Array = []
+		for item: Variant in (val as Array):
+			out_a.append(_resolve_placeholders_recursive(item, vars))
+		return out_a
+	return val
+
+
+func _on_start_free_mode(country_id: String, with_prologue: bool) -> void:
+	if with_prologue:
+		_pending_free_mode_country_id = country_id
+		_free_mode_catalog_bridge = _build_free_mode_catalog_bridge(country_id)
+		_title_screen.visible = false
+		_nation_select.visible = false
+		if _free_mode_select != null:
+			_free_mode_select.visible = false
+		_destroy_free_mode_shell()
+		_game_shell.visible = false
+		_update_viewport_gating()
+		_candidacy_screen.visible = true
+		_candidacy_screen.call("start_for_country", country_id, _free_mode_catalog_bridge, _audio_mgr, -1, "medium", "historical", 0, "", true)
+		return
+
+	var dyn_seed: int = int(absi(int(Time.get_ticks_usec()) ^ int(Time.get_unix_time_from_system() * 1000.0)) % 2000000000) + 2026
+	var fm_state: RefCounted = FreeModeStateScript.create_new(country_id, dyn_seed)
+	FreeModeStateScript.save_game(fm_state)
+	_enter_free_mode(fm_state)
+
+
+func _on_continue_free_mode() -> void:
+	var loaded: Dictionary = FreeModeStateScript.load_game()
+	if bool(loaded.get("ok", false)) and loaded.get("state", null) != null:
+		_enter_free_mode(loaded["state"] as RefCounted)
+
+
+func _enter_free_mode(fm_state: RefCounted) -> void:
+	_pending_free_mode_country_id = ""
+	if _last_applied_theme_era != 3:
+		var pal3: Dictionary = HollowayThemeScript.get_era_palette(3)
+		theme = HollowayThemeScript.build_theme(pal3["accent"] as Color, 3)
+		_last_applied_theme_era = 3
+	_title_screen.visible = false
+	_nation_select.visible = false
+	_candidacy_screen.visible = false
+	if _cabinet_formation_screen != null:
+		_cabinet_formation_screen.visible = false
+	if _free_mode_select != null:
+		_free_mode_select.visible = false
+	_game_shell.visible = false
+	_update_viewport_gating()
+	if _audio_mgr != null:
+		_audio_mgr.set_era_music(3)
+	var fm_shell: Control = _ensure_free_mode_shell()
+	if fm_shell != null:
+		if _free_mode_catalog_bridge == null:
+			_free_mode_catalog_bridge = _build_free_mode_catalog_bridge()
+		fm_shell.call("enter_free_mode", fm_state, _audio_mgr, _free_mode_catalog_bridge)
+	_update_viewport_gating()
+
+
+func _on_candidacy_back_requested() -> void:
+	if not _pending_free_mode_country_id.is_empty():
+		_show_free_mode_select()
+	else:
+		_show_nation_select()
+
+
 func _on_open_candidacy_prologue(country_id: String) -> void:
+	_pending_free_mode_country_id = ""
 	if settings != null:
 		settings.call("reset_for_new_career")
 	var diff_mode: String = str(_nation_select.call("get_selected_difficulty")) if _nation_select != null else "medium"
@@ -1147,10 +1692,13 @@ func _on_open_candidacy_prologue(country_id: String) -> void:
 	var dossier_id: String = str(_nation_select.call("get_selected_legacy_dossier")) if _nation_select != null else ""
 	_title_screen.visible = false
 	_nation_select.visible = false
+	if _free_mode_select != null:
+		_free_mode_select.visible = false
+	_destroy_free_mode_shell()
 	_game_shell.visible = false
 	_update_viewport_gating()
 	_candidacy_screen.visible = true
-	_candidacy_screen.call("start_for_country", country_id, catalog, _audio_mgr, -1, diff_mode, time_mode, mastery_lvl, dossier_id)
+	_candidacy_screen.call("start_for_country", country_id, catalog, _audio_mgr, -1, diff_mode, time_mode, mastery_lvl, dossier_id, false)
 	if _advisor_overlay != null:
 		_advisor_overlay.call("set_era_style", 1)
 		_advisor_overlay.call("try_show_for_screen", "candidacy", settings, _audio_mgr)
@@ -1166,22 +1714,43 @@ func _on_candidacy_finished(final_state: RefCounted) -> void:
 	_title_screen.visible = false
 	_nation_select.visible = false
 	_candidacy_screen.visible = false
+	if _free_mode_select != null:
+		_free_mode_select.visible = false
 	_game_shell.visible = false
 	_update_viewport_gating()
+	var is_fm: bool = (not _pending_free_mode_country_id.is_empty())
+	var active_cat: RefCounted = _free_mode_catalog_bridge if (is_fm and _free_mode_catalog_bridge != null) else catalog
+	if is_fm and final_state != null:
+		final_state.era = 3
 	if _cabinet_formation_screen != null:
 		_cabinet_formation_screen.visible = true
-		_cabinet_formation_screen.call("start_for_state", final_state, catalog, _audio_mgr)
+		_cabinet_formation_screen.call("start_for_state", final_state, active_cat, _audio_mgr, is_fm)
 	else:
-		enter_campaign(final_state)
-		call_deferred("_save_state_safely")
+		_on_cabinet_formation_confirmed(final_state)
 
 
 func _on_cabinet_formation_confirmed(final_state: RefCounted) -> void:
+	if not _pending_free_mode_country_id.is_empty():
+		var fm_cid: String = _pending_free_mode_country_id
+		var dyn_seed: int = int(absi(int(Time.get_ticks_usec()) ^ int(Time.get_unix_time_from_system() * 1000.0)) % 2000000000) + 2026
+		var chosen_cab: Dictionary = (final_state.cabinet as Dictionary).duplicate(true) if final_state != null else {}
+		var fm_state: RefCounted = FreeModeStateScript.create_new(fm_cid, dyn_seed, "medium", chosen_cab)
+		if final_state != null:
+			fm_state.budget = (final_state.budget as Dictionary).duplicate(true)
+			var pn: Dictionary = fm_state.nations.get(fm_cid, {}) as Dictionary
+			if not pn.is_empty():
+				var app_bonus: float = clampf((float(final_state.nation.get("approval", 60.0)) - 60.0) * 0.4, -8.0, 12.0)
+				pn["legitimacy"] = clampf(float(pn.get("legitimacy", 70.0)) + app_bonus, 30.0, 95.0)
+				fm_state.nations[fm_cid] = pn
+		FreeModeStateScript.save_game(fm_state)
+		_enter_free_mode(fm_state)
+		return
 	enter_campaign(final_state)
 	call_deferred("_save_state_safely")
 
 
 func enter_campaign(campaign_state: RefCounted) -> void:
+	_pending_free_mode_country_id = ""
 	state = campaign_state
 	_clock_paused = true
 	_active_speed_mode = 1
@@ -1192,6 +1761,9 @@ func enter_campaign(campaign_state: RefCounted) -> void:
 	_candidacy_screen.visible = false
 	if _cabinet_formation_screen != null:
 		_cabinet_formation_screen.visible = false
+	if _free_mode_select != null:
+		_free_mode_select.visible = false
+	_destroy_free_mode_shell()
 	if _ending_modal != null:
 		_ending_modal.visible = false
 	_game_shell.visible = true

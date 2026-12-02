@@ -25,6 +25,7 @@ const ERA_MUSIC_WAV_PATHS: Dictionary = {
 }
 
 var is_muted: bool = false
+var _background_paused: bool = false
 var music_volume: float = 0.65
 var sfx_volume: float = 0.85
 var voice_volume: float = 0.90
@@ -93,7 +94,7 @@ func attach(host_node: Object, pool_size: int = 4) -> void:
 			if mp.has_signal("finished"):
 				var bound_slot: int = slot
 				mp.connect("finished", func() -> void:
-					if bound_slot == _active_music_slot and not is_muted and music_volume > 0.01 and is_instance_valid(mp):
+					if bound_slot == _active_music_slot and not is_muted and not _background_paused and music_volume > 0.01 and is_instance_valid(mp):
 						mp.call("play")
 				)
 			_music_players.append(mp)
@@ -170,6 +171,7 @@ func set_era_music(era: int, crossfade_sec: float = 1.8) -> bool:
 		and out_p != null
 		and bool(out_p.get("playing"))
 		and not is_muted
+		and not _background_paused
 		and music_volume > 0.01
 	)
 
@@ -194,7 +196,7 @@ func set_era_music(era: int, crossfade_sec: float = 1.8) -> bool:
 			out_p.set("volume_db", 0.0)
 		_unload_inactive_era_streams(target_era)
 		in_p.set("volume_db", 0.0)
-		if not is_muted and music_volume > 0.01 and DisplayServer.get_name() != "headless":
+		if not is_muted and not _background_paused and music_volume > 0.01 and DisplayServer.get_name() != "headless":
 			in_p.call("play")
 
 	return true
@@ -267,27 +269,39 @@ func _get_music_player(slot: int) -> Object:
 	return p if is_instance_valid(p) else null
 
 
+func set_background_paused(paused: bool) -> void:
+	if _background_paused == paused:
+		return
+	_background_paused = paused
+	_sync_volumes()
+
+
+func is_background_paused() -> bool:
+	return _background_paused
+
+
 func _sync_volumes() -> void:
 	ensure_audio_buses()
+	var eff_muted: bool = is_muted or _background_paused
 
 	var master_idx: int = AudioServer.get_bus_index(BUS_MASTER)
 	if master_idx != -1:
-		AudioServer.set_bus_mute(master_idx, is_muted)
+		AudioServer.set_bus_mute(master_idx, eff_muted)
 
 	var music_idx: int = AudioServer.get_bus_index(BUS_MUSIC)
-	var music_silent: bool = is_muted or music_volume <= 0.01
+	var music_silent: bool = eff_muted or music_volume <= 0.01
 	if music_idx != -1:
 		AudioServer.set_bus_mute(music_idx, music_silent)
 		AudioServer.set_bus_volume_db(music_idx, -80.0 if music_silent else linear_to_db(music_volume) - 10.0)
 
 	var sfx_idx: int = AudioServer.get_bus_index(BUS_SFX)
-	var sfx_silent: bool = is_muted or sfx_volume <= 0.01
+	var sfx_silent: bool = eff_muted or sfx_volume <= 0.01
 	if sfx_idx != -1:
 		AudioServer.set_bus_mute(sfx_idx, sfx_silent)
 		AudioServer.set_bus_volume_db(sfx_idx, -80.0 if sfx_silent else linear_to_db(sfx_volume) - 4.0)
 
 	var voices_idx: int = AudioServer.get_bus_index(BUS_VOICES)
-	var voices_silent: bool = is_muted or voice_volume <= 0.01
+	var voices_silent: bool = eff_muted or voice_volume <= 0.01
 	if voices_idx != -1:
 		AudioServer.set_bus_mute(voices_idx, voices_silent)
 		AudioServer.set_bus_volume_db(voices_idx, -80.0 if voices_silent else linear_to_db(voice_volume) - 2.0)
@@ -313,7 +327,7 @@ func get_click_sfx_key() -> String:
 
 
 func play_sfx(sfx_name: String) -> void:
-	if is_muted or sfx_volume <= 0.01 or DisplayServer.get_name() == "headless":
+	if is_muted or _background_paused or sfx_volume <= 0.01 or DisplayServer.get_name() == "headless":
 		return
 	var resolved_key: String = get_click_sfx_key() if sfx_name == "click" else sfx_name
 	if not _streams.has(resolved_key) and SFX_PATHS.has(resolved_key):
@@ -330,7 +344,7 @@ func play_sfx(sfx_name: String) -> void:
 
 
 func play_voice_blip() -> void:
-	if is_muted or voice_volume <= 0.01 or DisplayServer.get_name() == "headless":
+	if is_muted or _background_paused or voice_volume <= 0.01 or DisplayServer.get_name() == "headless":
 		return
 	if _voice_player == null or not is_instance_valid(_voice_player) or _voice_stream == null:
 		return

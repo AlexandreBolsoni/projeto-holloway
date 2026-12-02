@@ -250,7 +250,7 @@
     "warning_lead_turns": 2,
     "warning_title": "Atividade de Espionagem Detectada",
     "warning_message": "Tensão global extrema atraiu agentes estrangeiros para seus centros industriais (2 turnos).",
-    "description": "Explosões coordenadas danificaram linhas de montagem estratégicas, exigindo reforço de contrainteligência.",
+    "description": "Falhas provocadas por sabotagem paralisaram linhas de montagem estratégicas, exigindo reforço de contrainteligência.",
     "trigger": { "metric": "global_tension", "operator": ">=", "threshold": 78.0 },
     "era_availability": [1, 2, 3],
     "cooldown_turns": 6,

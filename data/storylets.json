@@ -327,11 +327,11 @@
     "choices": [
       {
         "id": "expurgo_exemplar",
-        "label": "Expurgar Cúpula de Oficiais e Engenheiros",
+        "label": "Afastar Cúpula de Oficiais e Engenheiros",
         "description": "Estanca vazamento (+8 Espionagem), mas fere Lealdade (-8) e cria ressentimento geracional na caserna.",
         "effects": { "espionage_level": 8.0, "cabinet_loyalty": -8.0 },
         "memory_tags_add": [
-          { "tag": "purged_general_staff", "ministry": "defense", "treaty_name": "Expurgo do Estado-Maior Técnico" }
+          { "tag": "purged_general_staff", "ministry": "defense", "treaty_name": "Afastamento do Estado-Maior Técnico" }
         ]
       },
       {
@@ -984,7 +984,7 @@
     "id": "stl_scar_crushed_strike_era2",
     "family": "intergenerational_scar",
     "title": "Memória Operária do {treaty_name} ({recorded_date})",
-    "description": "No aniversário da repressão sindical conduzida em {recorded_date} durante a gestão de {minister_name}, federações industriais convocam paralisação nacional exigindo revogação histórica do '{treaty_name}'.",
+    "description": "No aniversário da intervenção sindical conduzida em {recorded_date} durante a gestão de {minister_name}, federações industriais convocam paralisação nacional exigindo revogação histórica do '{treaty_name}'.",
     "era_range": [2, 3],
     "weight": 4.0,
     "once_per_campaign": true,
@@ -1095,7 +1095,7 @@
   {
     "id": "stl_scar_purged_staff_era2",
     "family": "intergenerational_scar",
-    "title": "A Falta dos Oficiais Expurgados em {recorded_date}",
+    "title": "A Falta dos Oficiais Afastados em {recorded_date}",
     "description": "Jogos de guerra da nova Era revelaram rigidez tática: o '{treaty_name}' conduzido em {recorded_date} sob {minister_name} afastou instrutores brilhantes cujas cadeiras nas academias ficaram vazias.",
     "era_range": [2, 3],
     "weight": 3.8,
@@ -1162,7 +1162,7 @@
     "choices": [
       {
         "id": "lei_antitruste",
-        "label": "Desmembrar Monopólio por Lei Antitruste (-$ 24M)",
+        "label": "Dividir Monopólio por Lei Antitruste (-$ 24M)",
         "description": "Custa indenização (-$ 24M), mas liberta a indústria (+4 Indústria, +6% Aprovação).",
         "effects": { "treasury": -24.0, "industry": 4.0, "approval": 6.0 },
         "memory_tags_add": ["scar_resolved_monopoly"]
@@ -1235,7 +1235,7 @@
   {
     "id": "stl_scar_faustian_syndicate",
     "family": "intergenerational_scar",
-    "title": "Execução da {treaty_name} ({recorded_date})",
+    "title": "Cumprimento da {treaty_name} ({recorded_date})",
     "description": "Chegou a conta do Pacto Faustiano assinado em {recorded_date} sob {minister_name}: os banqueiros internacionais da '{treaty_name}' exigem pagamento com juros pesados ou controle das exportações!",
     "era_range": [2, 3],
     "weight": 5.0,
