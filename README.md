@@ -5,7 +5,7 @@
 <br />
 
 <p align="center">
-  <a href="https://github.com/AlexandreBolsoni/projeto-holloway/releases/latest/download/ProjetoHolloway-latest.apk">
+  <a href="https://github.com/AlexandreBolsoni/projeto-holloway/releases/latest/download/ProjetoHolloway.apk">
     <img src="https://img.shields.io/badge/⬇_BAIXAR_APK_ANDROID-Última_Versão-C9A24D?style=for-the-badge&logo=android&logoColor=0D1014" alt="Baixar APK Android (Última Versão)" />
   </a>
   <a href="https://github.com/AlexandreBolsoni/projeto-holloway/releases/latest">
@@ -32,7 +32,7 @@
 
 ## 📲 Download Direto Android (APK Auto-Atualizável)
 
-- **Link permanente sempre na última versão:** [`ProjetoHolloway-latest.apk`](https://github.com/AlexandreBolsoni/projeto-holloway/releases/latest/download/ProjetoHolloway-latest.apk)
+- **Link permanente sempre na última versão:** [`ProjetoHolloway.apk`](https://github.com/AlexandreBolsoni/projeto-holloway/releases/latest/download/ProjetoHolloway.apk)
 - **Todas as versões e notas de lançamento:** [GitHub Releases](https://github.com/AlexandreBolsoni/projeto-holloway/releases)
 - **Requisitos:** Android 8.0+ (`arm64-v8a` / `16 KB page size`), 100% offline, sem anúncios e sem login.
 
