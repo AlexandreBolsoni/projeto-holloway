@@ -10,6 +10,7 @@ signal pause_toggled()
 signal time_speed_toggled()
 signal mute_toggled()
 signal settings_requested()
+signal menu_requested()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
@@ -48,6 +49,7 @@ var _week_lbl: Label
 var _week_bar: GradientProgressBar
 var _mute_btn: Button
 var _settings_btn: Button
+var _menu_btn: Button
 
 var _tension_val_lbl: Label
 var _treasury_val_lbl: Label
@@ -123,13 +125,26 @@ func _ready() -> void:
 	_settings_btn = Button.new()
 	_settings_btn.name = "TopSettingsButton"
 	_settings_btn.text = ""
-	_settings_btn.custom_minimum_size = Vector2(68, 64)
+	_settings_btn.custom_minimum_size = Vector2(64, 64)
 	_settings_btn.add_theme_font_size_override("font_size", 28)
 	UIFxScript.style_tertiary(_settings_btn, HollowayThemeScript.TEXT_SECONDARY, 8, 8, 14)
 	IconRegistryScript.apply_button_icon(_settings_btn, "settings", HollowayThemeScript.TEXT_SECONDARY, true)
 	_settings_btn.pressed.connect(func() -> void: settings_requested.emit())
 	UIFxScript.bind_button(_settings_btn, null, "click", false)
 	top_bar_row.add_child(_settings_btn)
+
+	_menu_btn = Button.new()
+	_menu_btn.name = "TopMenuButton"
+	_menu_btn.text = "MENU"
+	_menu_btn.tooltip_text = "Salvar campanha e voltar ao Menu Principal"
+	_menu_btn.custom_minimum_size = Vector2(94, 64)
+	_menu_btn.add_theme_font_size_override("font_size", 23)
+	if disp_f != null:
+		_menu_btn.add_theme_font_override("font", disp_f)
+	UIFxScript.style_secondary(_menu_btn, 1, HollowayThemeScript.BORDER_TECH, HollowayThemeScript.TEXT_PRIMARY, 10, 6, 12)
+	_menu_btn.pressed.connect(func() -> void: menu_requested.emit())
+	UIFxScript.bind_button(_menu_btn, null, "click", false)
+	top_bar_row.add_child(_menu_btn)
 
 	# Row 2: 4 Symmetrical Telemetry Segments + Separated Play/Pause and [ 1x / 5x / 10x ] Time Controls
 	var bottom_row: HBoxContainer = HBoxContainer.new()
@@ -417,6 +432,10 @@ func refresh(state: RefCounted, catalog: RefCounted) -> void:
 
 	refresh_weekly_in_place(state)
 	set_muted(_is_muted)
+	if _menu_btn != null:
+		UIFxScript.style_secondary(_menu_btn, state.era, era_accent, pal["text_primary"] as Color, 10, 6, 12)
+		if disp_f != null:
+			_menu_btn.add_theme_font_override("font", disp_f)
 
 	var ok_col: Color = pal["ok"] as Color
 	var warn_col: Color = pal["warn"] as Color

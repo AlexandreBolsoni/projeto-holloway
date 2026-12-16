@@ -4,6 +4,19 @@
 
 <br />
 
+<p align="center">
+  <a href="https://github.com/AlexandreBolsoni/projeto-holloway/releases/latest/download/ProjetoHolloway-latest.apk">
+    <img src="https://img.shields.io/badge/⬇_BAIXAR_APK_ANDROID-Última_Versão-C9A24D?style=for-the-badge&logo=android&logoColor=0D1014" alt="Baixar APK Android (Última Versão)" />
+  </a>
+  <a href="https://github.com/AlexandreBolsoni/projeto-holloway/releases/latest">
+    <img src="https://img.shields.io/github/v/release/AlexandreBolsoni/projeto-holloway?style=for-the-badge&label=VERSÃO&color=3CCEE8" alt="Versão Atual" />
+  </a>
+  <a href="https://github.com/AlexandreBolsoni/projeto-holloway/releases">
+    <img src="https://img.shields.io/github/downloads/AlexandreBolsoni/projeto-holloway/total?style=for-the-badge&label=DOWNLOADS&color=52AD8F" alt="Total de Downloads" />
+  </a>
+</p>
+
+**[Baixar APK](#-download-direto-android-apk-auto-atualizável)** ·
 **[Visão Geral](#-em-30-segundos-o-que-é-o-projeto-holloway)** ·
 **[Telas do Jogo](#-galeria-real-do-jogo-retrato-916)** ·
 **[Temas & Cores](#-identidade-visual--os-3-temas-dinâmicos)** ·
@@ -14,6 +27,14 @@
 **[Como Rodar & Testar](#-como-executar-testar-e-exportar)**
 
 </div>
+
+---
+
+## 📲 Download Direto Android (APK Auto-Atualizável)
+
+- **Link permanente sempre na última versão:** [`ProjetoHolloway-latest.apk`](https://github.com/AlexandreBolsoni/projeto-holloway/releases/latest/download/ProjetoHolloway-latest.apk)
+- **Todas as versões e notas de lançamento:** [GitHub Releases](https://github.com/AlexandreBolsoni/projeto-holloway/releases)
+- **Requisitos:** Android 8.0+ (`arm64-v8a` / `16 KB page size`), 100% offline, sem anúncios e sem login.
 
 ---
 
@@ -35,10 +56,10 @@ Diferente de jogos em que você controla apenas um governante temporário, aqui 
 
 ### Menu Cinemático, Mapa Estratégico 2.5D & Oficina 3D
 
-| **1. Menu Inicial Cinemático** | **2. Mapa Estratégico 2.5D (Era I · Ouro)** | **3. Oficina Modular 3D (Hangar 360°)** |
+| **1. Menu Inicial Militar Tático** | **2. Mapa Estratégico 2.5D (Era I · Ouro)** | **3. Oficina Modular 3D (Hangar 360°)** |
 | :---: | :---: | :---: |
 | <img src="docs/readme/01_menu_inicial.png" alt="Menu Inicial do Projeto Holloway" width="265" /> | <img src="docs/readme/02_mapa_era1_ouro.png" alt="Mapa Estratégico 2.5D na Era I" width="265" /> | <img src="docs/readme/03_oficina_3d_hangar.png" alt="Oficina Modular com Hangar 3D" width="265" /> |
-| Emblema duplo Ouro/Ciano, barra contínua das **3 Eras**, retomada rápida de campanha, Modo Livre, Desafio Semanal e Sala de Legado. | Visão global com relevo cartográfico, patrulhas navais na costa, barra **Liquid Glass** de indicadores e gaveta tática de uma mão. | Protótipo **M3A1 Xingu** girável em 360° no Hangar 3D com barras claras de **Peso × Motor**, **Recuo × Chassi**, **Custo** e **Complexidade**. |
+| Teatro de guerra continental em tempo real, barra das **3 Eras**, divs separadas de **Modo Carreira** e **Modo Livre** (com País, Era e Data salvos), Desafio Semanal e Sala de Legado. | Visão global com relevo cartográfico, patrulhas navais na costa, barra **Liquid Glass** de indicadores e gaveta tática de uma mão. | Protótipo **M3A1 Xingu** girável em 360° no Hangar 3D com barras claras de **Peso × Motor**, **Recuo × Chassi**, **Custo** e **Complexidade**. |
 
 ### Gabinete Geracional (Era II), Modo Livre (2026+) & Sala de Legado
 
@@ -222,8 +243,8 @@ python projeto-holloway/tools/verify_release_bundle.py "projeto-holloway/builds/
 
 <div align="center">
 
-**PROJETO HOLLOWAY · v1.1.0**  
-Desenvolvido por **Alexandre Hackbart Bolsoni**
+**PROJETO HOLLOWAY · v1.1.1**  
+Desenvolvido por **Alexandre Hackbardt Bolsoni**
 
 *Estratégia geopolítica, economia nacional e engenharia modular 3D — 100% offline na palma da mão.*
 

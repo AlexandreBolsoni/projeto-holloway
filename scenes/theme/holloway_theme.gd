@@ -120,7 +120,12 @@ static func get_liquid_glass_material(era: int = 1, variant: String = "chrome") 
 	sm.set_shader_parameter("quality_level", _active_glass_quality)
 	sm.set_shader_parameter("blur_radius", _active_glass_blur_radius)
 
-	if variant == "pill":
+	if variant == "crystal":
+		sm.set_shader_parameter("tint_color", Color(surf.r * 0.90 + 0.05, surf.g * 0.95 + 0.06, surf.b * 1.08 + 0.09, 0.56))
+		sm.set_shader_parameter("sheen_color", Color(acc.r * 0.28 + 0.72, acc.g * 0.28 + 0.72, acc.b * 0.28 + 0.72, 0.26))
+		sm.set_shader_parameter("refraction_strength", 0.0075)
+		sm.set_shader_parameter("frost_mix", 0.56)
+	elif variant == "pill":
 		sm.set_shader_parameter("tint_color", Color(surf.r, surf.g, surf.b, 0.68))
 		sm.set_shader_parameter("sheen_color", Color(acc.r * 0.4 + 0.6, acc.g * 0.4 + 0.6, acc.b * 0.4 + 0.6, 0.18))
 		sm.set_shader_parameter("refraction_strength", 0.0060)

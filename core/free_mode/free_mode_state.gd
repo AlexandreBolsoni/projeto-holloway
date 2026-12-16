@@ -8,8 +8,12 @@ const SeededRngScript = preload("res://core/seeded_rng.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
 
 const NATIONS_DATA_PATH: String = "res://data/free_mode_nations.json"
+const MINISTERS_DATA_PATH: String = "res://data/ministers.json"
 const DEFAULT_SAVE_PATH: String = "user://saves/free_mode_autosave.json"
 const CURRENT_SCHEMA_VERSION: int = 1
+const MINISTRIES_ORDER: Array[String] = ["defense", "economy", "health", "science"]
+
+static var _cached_ministers_by_id: Dictionary = {}
 
 var schema_version: int = CURRENT_SCHEMA_VERSION
 var campaign_id: String = ""
@@ -100,6 +104,7 @@ var critical_bankruptcy_turns: int = 0
 var game_over: bool = false
 var victory_completed: bool = false
 var ending_record: Variant = null
+var last_autosave_reason: String = "início"
 
 
 static func load_nations_catalog() -> Array:
@@ -131,6 +136,101 @@ static func get_nation_template(nation_id: String, catalog_nations: Array = []) 
 
 static func pair_key(country_a: String, country_b: String) -> String:
 	return "%s|%s" % [country_a, country_b] if country_a <= country_b else "%s|%s" % [country_b, country_a]
+
+
+static func load_ministers_by_id() -> Dictionary:
+	if not _cached_ministers_by_id.is_empty():
+		return _cached_ministers_by_id
+	if not FileAccess.file_exists(MINISTERS_DATA_PATH):
+		return {}
+	var f: FileAccess = FileAccess.open(MINISTERS_DATA_PATH, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_ARRAY:
+		return {}
+	var by_id: Dictionary = {}
+	for item_v: Variant in (parsed as Array):
+		if typeof(item_v) == TYPE_DICTIONARY:
+			var md: Dictionary = (item_v as Dictionary).duplicate(true)
+			var mid: String = str(md.get("id", ""))
+			if not mid.is_empty():
+				by_id[mid] = md
+	_cached_ministers_by_id = by_id
+	return _cached_ministers_by_id
+
+
+static func generate_random_valid_cabinet(rng: RefCounted, existing_cabinet: Dictionary = {}) -> Dictionary:
+	var ministers_map: Dictionary = load_ministers_by_id()
+	var result: Dictionary = {}
+	var local_rng: RefCounted = rng if rng != null else SeededRngScript.new(202601)
+
+	for ministry: String in MINISTRIES_ORDER:
+		if existing_cabinet.has(ministry) and typeof(existing_cabinet[ministry]) == TYPE_DICTIONARY:
+			var cur_slot: Dictionary = (existing_cabinet[ministry] as Dictionary).duplicate(true)
+			var cur_mid: String = str(cur_slot.get("minister_id", ""))
+			if ministers_map.has(cur_mid) and str((ministers_map[cur_mid] as Dictionary).get("ministry", "")) == ministry:
+				var m_cur: Dictionary = ministers_map[cur_mid] as Dictionary
+				var base_loy: float = float(cur_slot.get("current_loyalty", cur_slot.get("loyalty", m_cur.get("loyalty", 72.0))))
+				cur_slot["current_loyalty"] = base_loy
+				cur_slot["loyalty"] = base_loy
+				cur_slot["engagement"] = float(cur_slot.get("engagement", m_cur.get("popular_engagement", 60.0)))
+				cur_slot["cooldown_turns"] = int(cur_slot.get("cooldown_turns", 0))
+				result[ministry] = cur_slot
+				continue
+
+		var pool: Array[Dictionary] = []
+		var ids_sorted: Array = ministers_map.keys()
+		ids_sorted.sort()
+		for k_v: Variant in ids_sorted:
+			var md: Dictionary = ministers_map[k_v] as Dictionary
+			if str(md.get("ministry", "")) != ministry:
+				continue
+			var eras_arr: Array = md.get("era_availability", [1, 2, 3]) as Array
+			var supports_era3: bool = eras_arr.is_empty()
+			for ev: Variant in eras_arr:
+				if int(ev) == 3:
+					supports_era3 = true
+					break
+			if supports_era3:
+				pool.append(md)
+
+		if not pool.is_empty():
+			var pick_idx: int = int(local_rng.call("next_range_int", 0, pool.size() - 1))
+			var chosen: Dictionary = pool[pick_idx]
+			var loy_val: float = float(chosen.get("loyalty", 72.0))
+			result[ministry] = {
+				"minister_id": str(chosen.get("id", "")),
+				"current_loyalty": loy_val,
+				"loyalty": loy_val,
+				"engagement": float(chosen.get("popular_engagement", 60.0)),
+				"cooldown_turns": 0
+			}
+	return result
+
+
+func ensure_valid_cabinet() -> bool:
+	var ministers_map: Dictionary = load_ministers_by_id()
+	var needs_fix: bool = false
+	for ministry: String in MINISTRIES_ORDER:
+		if not player_cabinet.has(ministry) or typeof(player_cabinet[ministry]) != TYPE_DICTIONARY:
+			needs_fix = true
+			break
+		var slot: Dictionary = player_cabinet[ministry] as Dictionary
+		var mid: String = str(slot.get("minister_id", ""))
+		if not ministers_map.has(mid) or str((ministers_map[mid] as Dictionary).get("ministry", "")) != ministry or not slot.has("current_loyalty"):
+			needs_fix = true
+			break
+	if not needs_fix:
+		cabinet = player_cabinet
+		return false
+
+	var rng_fix: RefCounted = SeededRngScript.new(maxi(1, absi(rng_state) + turn * 97))
+	player_cabinet = generate_random_valid_cabinet(rng_fix, player_cabinet)
+	cabinet = player_cabinet
+	rng_state = rng_fix.state
+	return true
 
 
 static func create_new(
@@ -206,15 +306,7 @@ static func create_new(
 		}
 
 	st.player_country_id = p_country_id if st.nations.has(p_country_id) else (valid_ids[0] if not valid_ids.is_empty() else "bra")
-	if p_cabinet.is_empty():
-		st.player_cabinet = {
-			"defense": {"minister_id": "min_def_01", "loyalty": 76.0, "engagement": 74.0},
-			"economy": {"minister_id": "min_eco_01", "loyalty": 74.0, "engagement": 72.0},
-			"health": {"minister_id": "min_hlt_01", "loyalty": 78.0, "engagement": 76.0},
-			"science": {"minister_id": "min_sci_01", "loyalty": 76.0, "engagement": 75.0}
-		}
-	else:
-		st.player_cabinet = p_cabinet.duplicate(true)
+	st.player_cabinet = generate_random_valid_cabinet(rng, p_cabinet)
 	st.cabinet = st.player_cabinet
 	st.era = 3
 	st.current_week = 1
@@ -510,7 +602,24 @@ func push_event(msg: String) -> void:
 		recent_events.resize(40)
 
 
+func compute_global_tension() -> float:
+	var active_w: int = 0
+	for w_v: Variant in active_wars:
+		var w: Dictionary = w_v as Dictionary
+		if str(w.get("status", "")) == "active":
+			active_w += 1
+	var sum_t: float = 0.0
+	var cnt_t: int = 0
+	for tv: Variant in bilateral_tension.values():
+		sum_t += float(tv)
+		cnt_t += 1
+	var avg_t: float = (sum_t / float(cnt_t)) if cnt_t > 0 else 15.0
+	global_tension = clampf(roundf((avg_t + float(active_w) * 7.5) * 10.0) / 10.0, 5.0, 100.0)
+	return global_tension
+
+
 func to_dict() -> Dictionary:
+	compute_global_tension()
 	return {
 		"schema_version": schema_version,
 		"campaign_id": campaign_id,
@@ -565,7 +674,9 @@ func to_dict() -> Dictionary:
 		"critical_bankruptcy_turns": critical_bankruptcy_turns,
 		"game_over": game_over,
 		"victory_completed": victory_completed,
-		"ending_record": ending_record.duplicate(true) if typeof(ending_record) == TYPE_DICTIONARY else null
+		"ending_record": ending_record.duplicate(true) if typeof(ending_record) == TYPE_DICTIONARY else null,
+		"last_autosave_reason": last_autosave_reason,
+		"global_tension": global_tension
 	}
 
 
@@ -633,7 +744,17 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	st.victory_completed = bool(data.get("victory_completed", false))
 	var er: Variant = data.get("ending_record", null)
 	st.ending_record = (er as Dictionary).duplicate(true) if typeof(er) == TYPE_DICTIONARY else null
+	st.last_autosave_reason = str(data.get("last_autosave_reason", "turno"))
+	st.global_tension = clampf(float(data.get("global_tension", st.compute_global_tension())), 5.0, 100.0)
 	return st
+
+
+static func autosave_for_occasion(state: RefCounted, occasion: String, path: String = DEFAULT_SAVE_PATH) -> Dictionary:
+	if state == null:
+		return {"ok": false, "message": "Estado inválido."}
+	if not occasion.strip_edges().is_empty():
+		state.last_autosave_reason = occasion.strip_edges()
+	return save_game(state, path)
 
 
 static func save_game(state: RefCounted, path: String = DEFAULT_SAVE_PATH) -> Dictionary:
@@ -719,6 +840,11 @@ static func peek_save_summary(path: String = DEFAULT_SAVE_PATH) -> Dictionary:
 		return {"exists": false}
 	var st: RefCounted = loaded["state"] as RefCounted
 	var owned_cnt: int = (st.call("get_owned_territories", st.player_country_id) as Array).size()
+	var pn: Dictionary = st.nations.get(st.player_country_id, {}) as Dictionary
+	var active_w: int = 0
+	for w_v: Variant in st.active_wars:
+		if str((w_v as Dictionary).get("status", "")) == "active":
+			active_w += 1
 	return {
 		"exists": true,
 		"country_id": st.player_country_id,
@@ -726,7 +852,10 @@ static func peek_save_summary(path: String = DEFAULT_SAVE_PATH) -> Dictionary:
 		"turn": st.turn,
 		"date_label": st.get_date_label(),
 		"territories_owned": owned_cnt,
-		"total_territories": st.territories.size()
+		"total_territories": st.territories.size(),
+		"treasury": float(pn.get("treasury", 0.0)),
+		"active_wars_count": active_w,
+		"last_occasion": st.last_autosave_reason
 	}
 
 

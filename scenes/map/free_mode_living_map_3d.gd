@@ -404,23 +404,51 @@ func rebuild_from_state(state: RefCounted) -> void:
 			"speed": 0.080
 		})
 
-	# 4. ACTIVE WAR ROUTES (Crimson Military Advance: Tanks on ground + Fighter Jets overhead!)
+	# 4. ACTIVE WAR ROUTES (Stylized Tactical Corridor + Frontline Clash Ring + Advance/Retreat Direction!)
 	var war_idx: int = 0
 	for w_v: Variant in state.active_wars:
 		var w: Dictionary = w_v as Dictionary
 		if str(w.get("status", "")) != "active":
 			continue
 		var att_id: String = str(w.get("attacker_id", ""))
+		var def_id: String = str(w.get("defender_id", ""))
 		var tid: String = str(w.get("target_territory_id", ""))
+		var prog: float = clampf(float(w.get("progress", 0.0)), -100.0, 100.0)
+		var last_delta: float = float(w.get("last_delta", 0.0))
+		var advancing: bool = (last_delta >= 0.0)
+		var front_ratio: float = clampf((prog + 100.0) / 200.0, 0.15, 0.85)
+
 		var p0: Vector2 = _get_country_px(att_id)
 		var p1: Vector2 = _get_country_px(tid)
-		var war_arc: Array[Vector3] = _build_arc_3d(p0, p1, 0.34, 16)
-		var war_line: Node3D = _make_route_ribbons([war_arc], Color("#EF4444"), 0.028)
-		_war_root.add_child(war_line)
+		var p_front: Vector2 = p0.lerp(p1, front_ratio)
 
-		var tank_actor: Node3D = _create_tank_actor(Color("#FCA5A5"))
+		# Outer stylized tactical corridor aura
+		var war_arc: Array[Vector3] = _build_arc_3d(p0, p1, 0.34, 18)
+		var aura_col: Color = Color("#FF6B35") if (att_id == pid and advancing) else (Color("#38BDF8") if (def_id == pid and not advancing) else Color("#EF4444"))
+		var war_aura: Node3D = _make_route_ribbons([war_arc], Color(aura_col.r, aura_col.g, aura_col.b, 0.32), 0.042)
+		_war_root.add_child(war_aura)
+
+		# Ground split corridor: Attacker control (p0 -> p_front) vs Defender hold (p_front -> p1)
+		var g0: Vector3 = px_to_3d(p0, 0.075)
+		var gf: Vector3 = px_to_3d(p_front, 0.082)
+		var g1: Vector3 = px_to_3d(p1, 0.075)
+		var att_seg_col: Color = Color("#FF5A36") if advancing else Color("#F59E0B")
+		var def_seg_col: Color = Color("#7F1D1D") if advancing else Color("#38BDF8")
+		var att_seg: Array[Vector3] = [g0, gf]
+		var def_seg: Array[Vector3] = [gf, g1]
+		_war_root.add_child(_make_route_ribbons([att_seg], att_seg_col, 0.026))
+		_war_root.add_child(_make_route_ribbons([def_seg], def_seg_col, 0.018))
+
+		# Pulsing 3D Frontline Clash Ring right at the active front
+		var clash_marker: Node3D = _create_frontline_clash_marker(aura_col)
+		clash_marker.position = gf
+		_war_root.add_child(clash_marker)
+
+		var tank_tint: Color = Color("#FDBA74") if advancing else Color("#7DD3FC")
+		var tank_actor: Node3D = _create_tank_actor(tank_tint)
 		_war_root.add_child(tank_actor)
-		var jet_actor: Node3D = _create_plane_actor(TEX_AIR_WAR, 0.00142, Color("#FF6B6B"), 11)
+		var jet_tint: Color = Color("#FF6B6B") if advancing else Color("#93C5FD")
+		var jet_actor: Node3D = _create_plane_actor(TEX_AIR_WAR, 0.00145, jet_tint, 11)
 		_war_root.add_child(jet_actor)
 		var wlen: float = maxf(0.01, _polyline_length(war_arc))
 		_war_agents.append({
@@ -428,7 +456,10 @@ func rebuild_from_state(state: RefCounted) -> void:
 			"seg_lens": [wlen],
 			"total_len": wlen,
 			"ground_a": px_to_3d(p0, 0.09),
+			"ground_front": px_to_3d(p_front, 0.09),
 			"ground_b": px_to_3d(p1, 0.09),
+			"advancing": advancing,
+			"clash": clash_marker,
 			"tank": tank_actor,
 			"jet": jet_actor,
 			"phase": float(war_idx) * 0.31
@@ -507,21 +538,32 @@ func _process(delta: float) -> void:
 				act_d.queue_free()
 	_diplomatic_agents = alive_dip
 
-	# 3. War Routes (Advancing Tanks & Fighter Jets strictly facing target!)
+	# 3. War Routes (Directional Advance vs. Retreat + Pulsing Frontline Clash!)
 	for w_v: Variant in _war_agents:
 		var w: Dictionary = w_v as Dictionary
-		var u_w: float = fmod(_anim_time * 0.14 + float(w["phase"]), 1.0)
+		var u_w: float = fmod(_anim_time * 0.16 + float(w["phase"]), 1.0)
+		var adv: bool = bool(w.get("advancing", true))
 		var jet: Node3D = w["jet"] as Node3D
 		if is_instance_valid(jet):
-			var pair_j: Array[Vector3] = _sample_wrapped_segments(w["segs"] as Array, w["seg_lens"] as Array, float(w["total_len"]), u_w, true)
+			var j_u: float = u_w if adv else (1.0 - u_w)
+			var pair_j: Array[Vector3] = _sample_wrapped_segments(w["segs"] as Array, w["seg_lens"] as Array, float(w["total_len"]), j_u, adv)
 			if pair_j.size() == 2:
 				_place_facing_forward(jet, pair_j[0], pair_j[1])
 		var tk: Node3D = w["tank"] as Node3D
 		if is_instance_valid(tk):
 			var ga: Vector3 = w["ground_a"] as Vector3
+			var gf: Vector3 = w.get("ground_front", (w["ground_a"] as Vector3).lerp(w["ground_b"] as Vector3, 0.5)) as Vector3
 			var gb: Vector3 = w["ground_b"] as Vector3
-			var tp0: Vector3 = ga.lerp(gb, u_w)
-			_place_facing_forward(tk, tp0, gb)
+			if adv:
+				var tp0: Vector3 = ga.lerp(gf, u_w)
+				_place_facing_forward(tk, tp0, gb)
+			else:
+				var tp_ret: Vector3 = gb.lerp(gf, u_w)
+				_place_facing_forward(tk, tp_ret, ga)
+		var clash_n: Node3D = w.get("clash", null) as Node3D
+		if clash_n != null and is_instance_valid(clash_n):
+			var pulse_s: float = 0.85 + 0.32 * (0.5 + 0.5 * sin(_anim_time * 4.2 + float(w["phase"]) * 6.0))
+			clash_n.scale = Vector3(pulse_s, 1.0, pulse_s)
 
 	# 4. Garrison Patrol Tanks (smooth circular patrol strictly facing direction of travel!)
 	for tm_v: Variant in _troop_markers:
@@ -874,6 +916,24 @@ static func _create_tank_actor(armor_color: Color) -> Node3D:
 	return root
 
 
+static func _create_frontline_clash_marker(col: Color) -> Node3D:
+	var root: Node3D = Node3D.new()
+	var cyl: CylinderMesh = CylinderMesh.new()
+	cyl.top_radius = 0.11
+	cyl.bottom_radius = 0.11
+	cyl.height = 0.008
+	cyl.radial_segments = 16
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.72)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = cyl
+	mi.material_override = mat
+	root.add_child(mi)
+	return root
+
+
 func _compute_signature(state: RefCounted) -> String:
 	var parts: Array[String] = [state.player_country_id, str(state.treaties.size()), str(state.active_wars.size())]
 	for tr_v: Variant in state.treaties:
@@ -883,7 +943,13 @@ func _compute_signature(state: RefCounted) -> String:
 	for w_v: Variant in state.active_wars:
 		var w: Dictionary = w_v as Dictionary
 		if str(w.get("status", "")) == "active":
-			parts.append("W:%s->%s" % [str(w.get("attacker_id", "")), str(w.get("target_territory_id", ""))])
+			parts.append("W:%s->%s:%.0f:%.0f:%d" % [
+				str(w.get("attacker_id", "")),
+				str(w.get("target_territory_id", "")),
+				float(w.get("progress", 0.0)),
+				float(w.get("last_delta", 0.0)),
+				int(w.get("attacker_divisions", 0))
+			])
 	return "|".join(PackedStringArray(parts))
 
 

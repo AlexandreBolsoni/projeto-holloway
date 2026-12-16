@@ -127,6 +127,100 @@ static func compute_acceptance_chance(
 	return clampf(base_p, 0.04, 0.96)
 
 
+static func compute_favorability(
+	state: RefCounted,
+	country_a: String,
+	country_b: String
+) -> Dictionary:
+	if state == null or country_a == country_b or not state.nations.has(country_a) or not state.nations.has(country_b):
+		return {
+			"score": 50.0,
+			"label": "Neutro",
+			"bar_preset": "cyan",
+			"tension": 12.0,
+			"tension_label": "Calma",
+			"at_war": false
+		}
+
+	var tension: float = state.get_tension(country_a, country_b)
+	var t_lbl: String = "Calma"
+	if tension >= 75.0:
+		t_lbl = "Crítica"
+	elif tension >= 50.0:
+		t_lbl = "Elevada"
+	elif tension >= 28.0:
+		t_lbl = "Moderada"
+
+	for w_v: Variant in state.active_wars:
+		var w: Dictionary = w_v as Dictionary
+		if str(w.get("status", "")) != "active":
+			continue
+		var att_id: String = str(w.get("attacker_id", ""))
+		var def_id: String = str(w.get("defender_id", ""))
+		if (att_id == country_a and def_id == country_b) or (att_id == country_b and def_id == country_a):
+			return {
+				"score": 0.0,
+				"label": "Em Guerra",
+				"bar_preset": "coral",
+				"tension": tension,
+				"tension_label": "Em Guerra",
+				"at_war": true
+			}
+
+	var na: Dictionary = state.nations[country_a] as Dictionary
+	var nb: Dictionary = state.nations[country_b] as Dictionary
+	var score: float = 88.0 - tension * 0.85
+
+	for tr_v: Variant in get_active_treaties_between(state, country_a, country_b):
+		var tr: Dictionary = tr_v as Dictionary
+		var t_type: String = str(tr.get("type", ""))
+		if t_type == TYPE_ALLIANCE:
+			score += 26.0
+		elif t_type == TYPE_TRADE_RESOURCES:
+			score += 16.0
+		elif t_type == TYPE_NON_AGGRESSION:
+			score += 12.0
+
+	var leg_a: float = float(na.get("legitimacy", 70.0))
+	var fear_a: float = float(na.get("fear", 12.0))
+	var breakers_a: int = int(na.get("pact_breaker_count", 0))
+	score += (leg_a - 55.0) * 0.25
+	score -= fear_a * 0.18
+	score -= float(breakers_a) * 14.0
+
+	if str(na.get("region", "")) == str(nb.get("region", "")):
+		score += 4.0
+
+	score = clampf(roundf(score * 10.0) / 10.0, 0.0, 100.0)
+
+	var fav_lbl: String = "Pragmático"
+	var preset: String = "cyan"
+	if score >= 80.0:
+		fav_lbl = "Aliado Fiel"
+		preset = "emerald"
+	elif score >= 62.0:
+		fav_lbl = "Amigável"
+		preset = "emerald"
+	elif score >= 42.0:
+		fav_lbl = "Pragmático"
+		preset = "cyan"
+	elif score >= 24.0:
+		fav_lbl = "Desconfiado"
+		preset = "amber"
+	else:
+		fav_lbl = "Hostil"
+		preset = "coral"
+
+	return {
+		"score": score,
+		"label": fav_lbl,
+		"bar_preset": preset,
+		"tension": tension,
+		"tension_label": t_lbl,
+		"at_war": false
+	}
+
+
 static func sign_treaty(
 	state: RefCounted,
 	party_a: String,

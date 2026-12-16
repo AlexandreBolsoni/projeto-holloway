@@ -36,27 +36,65 @@ const FALLBACK_INTRO: Dictionary = {
 	],
 	"workshop": [
 		{"id": "adv_workshop_01", "text": "Bem-vindo à Oficina Modular! Gire o protótipo no Hangar 3D com o dedo e combine peças respeitando Peso × Motor e Recuo × Chassi."}
+	],
+	"free_mode_select": [
+		{"id": "adv_free_select_01", "text": "Bem-vindo ao Modo Livre (2026+), Comandante! Escolha qualquer um dos 40 países disponíveis. Você pode fazer a Eleição + Gabinete ou ir direto ao Mapa com 4 ministros escolhidos automaticamente."}
+	],
+	"free_candidacy": [
+		{"id": "adv_free_candidacy_01", "text": "Bem-vindo às eleições de 2026, Comandante! Você vai responder 5 debates atuais que definem o apoio popular e os recursos iniciais do seu mandato no Modo Livre."},
+		{"id": "adv_free_candidacy_02", "text": "Promessas rendem mais votos imediatos, enquanto respostas técnicas reforçam o Caixa e a Pesquisa (P&D) logo na posse."}
+	],
+	"free_map": [
+		{"id": "adv_free_map_01", "text": "Você está no comando no Mapa Mundial de 2026, Comandante! Toque em qualquer país para negociar acordos ou iniciar uma invasão. Para o tempo avançar, toque em 'PAUSADO' no topo ou em 'AVANÇAR TURNO'."},
+		{"id": "adv_free_map_02", "text": "Deslize o painel inferior para cima para ler mais informações — ele se expande sozinho enquanto você rola. Se houver invasão, o alerta vermelho no topo leva direto à linha de frente."}
+	],
+	"free_cabinet": [
+		{"id": "adv_free_cabinet_01", "text": "Aqui no Gabinete você gerencia seus 4 Ministros: Defesa, Economia, Saúde e Ciência. Troque qualquer titular por $ 15M quando mudar sua estratégia."}
+	],
+	"free_country": [
+		{"id": "adv_free_country_01", "text": "Na aba País você distribui o Orçamento (100%), acompanha o saldo previsto, compra suprimentos no Mercado Global, expande Refinarias e controla o Auto-Recrutamento."}
+	],
+	"free_workshop": [
+		{"id": "adv_free_workshop_01", "text": "Bem-vindo à Oficina 3D! Projete e fabrique Tanques, Caças e Navios modernos usando Pesquisa (P&D) para reforçar o poder das suas divisões no Mapa."}
 	]
 }
 
 const FALLBACK_DETAILS: Dictionary = {
 	"nation_select": [
-		{"id": "adv_nation_select_detail", "text": "Nações costeiras operam frotas navais; países sem mar focam em indústria, aviação e diplomacia."}
+		{"id": "adv_nation_select_detail", "text": "Nações costeiras operam frotas navais; países sem saída para o mar focam em indústria, aviação e diplomacia."}
 	],
 	"candidacy": [
 		{"id": "adv_candidacy_detail", "text": "Vencer acima de 50% eleva a Aprovação inicial; cumprir promessas até o Turno 4 rende +8% Aprovação e +$ 20M."}
 	],
 	"map": [
-		{"id": "adv_map_detail", "text": "Missões Diplomáticas cumprem 2 a 4 rodadas de ida e volta. Com neutros cautelosos, use Acordos Secretos ou avalie o risco de intervenção ao invadir."}
+		{"id": "adv_map_detail", "text": "MIN = Minério, PET = Petróleo, ALI = Alimentos, P&D = Pesquisa. Sem Petróleo suas tropas perdem 35% de força."}
 	],
 	"cabinet": [
-		{"id": "adv_cabinet_detail", "text": "Manter verba de uma pasta abaixo de 15% reduz a Lealdade do ministro em -5 por turno."}
+		{"id": "adv_cabinet_detail", "text": "Manter a verba de uma pasta abaixo de 15% na aba País reduz a Lealdade do ministro a cada turno."}
 	],
 	"country": [
-		{"id": "adv_country_detail", "text": "O Diretor de Crises emite alertas com 2 turnos de antecedência para você ajustar o orçamento a tempo."}
+		{"id": "adv_country_detail", "text": "Se faltar Petróleo, compre no Mercado Global ou expanda sua Indústria Petrolífera Nacional (até +10 PET/turno)."}
 	],
 	"workshop": [
-		{"id": "adv_workshop_detail", "text": "Complexidade acima da Pesquisa gera risco de falha mecânica; veículos de eras passadas sofrem depreciação."}
+		{"id": "adv_workshop_detail", "text": "Siga o parecer dos engenheiros (Peso × Motor e Recuo × Chassi) e atualize suas armas ao avançar de Era."}
+	],
+	"free_mode_select": [
+		{"id": "adv_free_select_detail", "text": "Ir Direto ao Mapa sorteia automaticamente 4 ministros válidos para Defesa, Economia, Saúde e Ciência para você já começar com todos os bônus ativos."}
+	],
+	"free_candidacy": [
+		{"id": "adv_free_candidacy_detail", "text": "Vencer acima de 50% garante fôlego extra na aprovação inicial; evite acumular promessas demais ao mesmo tempo."}
+	],
+	"free_map": [
+		{"id": "adv_free_map_detail", "text": "Use 'PROPOSTAS' para responder acordos, 'BASTIDORES' para influenciar rivais e 'MENU' para pausar ou salvar. Rotas vermelhas indicam guerras ativas com reforço de divisões, Ofensiva e Paz Negociada."}
+	],
+	"free_cabinet": [
+		{"id": "adv_free_cabinet_detail", "text": "Prefira alta Competência na área que deseja acelerar e mantenha pelo menos 15% de verba na aba País para preservar a Lealdade dos ministros."}
+	],
+	"free_country": [
+		{"id": "adv_free_country_detail", "text": "O Auto-Recrutamento só forma novas divisões com Caixa acima de $ 40M e saldo positivo, mantendo suas finanças protegidas."}
+	],
+	"free_workshop": [
+		{"id": "adv_free_workshop_detail", "text": "Unidades fabricadas aparecem na barra lateral direita do Mapa e aumentam diretamente a força terrestre, aérea e naval nas suas batalhas."}
 	]
 }
 

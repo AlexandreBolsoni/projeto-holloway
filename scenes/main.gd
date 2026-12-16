@@ -240,6 +240,8 @@ func handle_back_request() -> String:
 			_help_sheet.visible = false
 		return "modal_closed"
 	if _settings_modal != null and _settings_modal.visible:
+		if _settings_modal.has_method("close_confirm_delete_popup") and bool(_settings_modal.call("close_confirm_delete_popup")):
+			return "modal_closed"
 		_settings_modal.call("close_modal")
 		return "modal_closed"
 	if _advisor_overlay != null and _advisor_overlay.visible:
@@ -362,6 +364,7 @@ func _build_shell() -> void:
 	_top_hud.time_speed_toggled.connect(_on_time_speed_toggled)
 	_top_hud.mute_toggled.connect(_on_mute_toggled)
 	_top_hud.settings_requested.connect(_open_settings_modal)
+	_top_hud.menu_requested.connect(func() -> void: _open_confirm_nav_modal("return_to_menu_story"))
 	_top_hud.minimum_size_changed.connect(_layout_game_shell)
 	_game_shell.add_child(_top_hud)
 
@@ -521,7 +524,9 @@ func _build_shell() -> void:
 	_candidacy_screen.candidacy_finished.connect(_on_candidacy_finished)
 	_candidacy_screen.midterm_election_completed.connect(_on_midterm_election_completed)
 	_candidacy_screen.back_requested.connect(_on_candidacy_back_requested)
-	_candidacy_screen.help_requested.connect(func(_t: String, _i: Array) -> void: _open_advisor_help("candidacy"))
+	_candidacy_screen.help_requested.connect(func(_t: String, _i: Array) -> void:
+		_open_advisor_help("free_candidacy" if not _pending_free_mode_country_id.is_empty() else "candidacy")
+	)
 	add_child(_candidacy_screen)
 
 	_cabinet_formation_screen = CabinetFormationScreenScript.new()
@@ -544,6 +549,7 @@ func _build_shell() -> void:
 	_title_screen.continue_career_requested.connect(_on_continue_save)
 	_title_screen.new_career_requested.connect(_on_new_career_requested)
 	_title_screen.free_mode_requested.connect(_show_free_mode_select)
+	_title_screen.continue_free_mode_requested.connect(_on_continue_free_mode)
 	_title_screen.weekly_challenge_requested.connect(_open_weekly_challenge_modal)
 	_title_screen.legacy_hall_requested.connect(_open_legacy_hall_modal)
 	_title_screen.settings_requested.connect(_open_settings_modal)
@@ -616,6 +622,7 @@ func _build_shell() -> void:
 	_settings_modal.advisor_tips_reset_requested.connect(_on_advisor_tips_reset)
 	_settings_modal.save_deleted.connect(_on_save_deleted)
 	_settings_modal.about_licenses_requested.connect(_open_about_licenses_modal)
+	_settings_modal.save_and_exit_to_menu_requested.connect(_on_save_and_exit_to_menu_from_settings)
 	_settings_layer.add_child(_settings_modal)
 
 	_help_layer = CanvasLayer.new()
@@ -1072,12 +1079,27 @@ func _on_oil_shortcut_pressed() -> void:
 
 func _open_advisor_help(screen_id: String) -> void:
 	if _advisor_overlay != null:
-		var era_id: int = state.era if state != null else 1
+		var era_id: int = 3 if screen_id.begins_with("free_") else (state.era if state != null else 1)
 		_advisor_overlay.call("set_era_style", era_id)
 		_advisor_overlay.call("open_help_for_screen", screen_id, settings, _audio_mgr)
 
 
-func _open_complete_glossary(_screen_id: String = "map") -> void:
+func _open_free_mode_advisor_help(screen_id: String) -> void:
+	if _advisor_overlay != null:
+		_advisor_overlay.call("set_era_style", 3)
+		_advisor_overlay.call("open_help_for_screen", screen_id, settings, _audio_mgr)
+
+
+func _on_free_mode_tab_changed(tab_id: String) -> void:
+	if _advisor_overlay != null and _free_mode_shell != null and is_instance_valid(_free_mode_shell) and _free_mode_shell.visible:
+		_advisor_overlay.call("set_era_style", 3)
+		_advisor_overlay.call("try_show_for_screen", "free_" + tab_id, settings, _audio_mgr)
+
+
+func _open_complete_glossary(screen_id: String = "map") -> void:
+	if screen_id.begins_with("free_") and _free_mode_shell != null and is_instance_valid(_free_mode_shell) and _free_mode_shell.visible:
+		_free_mode_shell.call("open_commander_glossary", screen_id)
+		return
 	if _help_sheet == null:
 		return
 	var era: int = state.era if state != null else 1
@@ -1135,7 +1157,18 @@ func _on_help_requested(_title_text: String, _items: Array) -> void:
 
 func _open_settings_modal() -> void:
 	if _settings_modal != null:
-		_settings_modal.call("open_modal", settings, _audio_mgr)
+		var in_active_campaign: bool = (
+			(_game_shell != null and _game_shell.visible and state != null)
+			or (_free_mode_shell != null and is_instance_valid(_free_mode_shell) and _free_mode_shell.visible)
+		)
+		_settings_modal.call("open_modal", settings, _audio_mgr, "user://settings.json", SaveManagerScript.DEFAULT_SAVE_PATH, in_active_campaign)
+
+
+func _on_save_and_exit_to_menu_from_settings() -> void:
+	_save_all_active_state()
+	_clock_paused = true
+	_sync_clock_ui_and_map()
+	_show_title_screen()
 
 
 func _open_about_licenses_modal() -> void:
@@ -1336,8 +1369,14 @@ func _apply_performance_specs(specs: Dictionary) -> void:
 
 func _on_advisor_tips_reset() -> void:
 	if _game_shell.visible:
+		_advisor_overlay.call("set_era_style", state.era if state != null else 1)
 		_advisor_overlay.call("try_show_for_screen", active_tab, settings, _audio_mgr)
+	elif _free_mode_shell != null and is_instance_valid(_free_mode_shell) and _free_mode_shell.visible:
+		_advisor_overlay.call("set_era_style", 3)
+		_advisor_overlay.call("try_show_for_screen", "free_" + str(_free_mode_shell.get("active_tab")), settings, _audio_mgr)
 	elif _candidacy_screen.visible:
+		var c_era: int = 3 if not _pending_free_mode_country_id.is_empty() else 1
+		_advisor_overlay.call("set_era_style", c_era)
 		_advisor_overlay.call("try_show_for_screen", "candidacy", settings, _audio_mgr)
 
 
@@ -1359,9 +1398,10 @@ func _on_new_career_requested() -> void:
 
 func _refresh_entry_screens() -> void:
 	var summary: Dictionary = SaveManagerScript.peek_save_summary(catalog)
+	var fm_summary: Dictionary = FreeModeStateScript.peek_save_summary()
 	var legacy_prof: Dictionary = LegacyProfileManagerScript.load_profile()
 	if _title_screen != null:
-		_title_screen.call("refresh_save_state", summary, _audio_mgr)
+		_title_screen.call("refresh_save_state", summary, _audio_mgr, fm_summary)
 	if _nation_select != null:
 		_nation_select.populate(catalog, bool(summary.get("exists", false)), _audio_mgr, legacy_prof)
 
@@ -1439,6 +1479,9 @@ func _ensure_free_mode_shell() -> Control:
 	_free_mode_shell.name = "FreeModeShell"
 	_free_mode_shell.visible = false
 	_free_mode_shell.exit_to_title_requested.connect(_show_title_screen)
+	_free_mode_shell.settings_requested.connect(_open_settings_modal)
+	_free_mode_shell.advisor_help_requested.connect(_open_free_mode_advisor_help)
+	_free_mode_shell.tab_changed.connect(_on_free_mode_tab_changed)
 	add_child(_free_mode_shell)
 	if _free_mode_select != null and is_instance_valid(_free_mode_select):
 		move_child(_free_mode_shell, _free_mode_select.get_index() + 1)
@@ -1464,6 +1507,7 @@ func _destroy_free_mode_shell() -> void:
 
 func _show_title_screen() -> void:
 	_pending_free_mode_country_id = ""
+	_destroy_free_mode_shell()
 	if _last_applied_theme_era != 1:
 		theme = HollowayThemeScript.build_theme(HollowayThemeScript.ACCENT_PRIMARY, 1)
 		_last_applied_theme_era = 1
@@ -1475,7 +1519,6 @@ func _show_title_screen() -> void:
 		_cabinet_formation_screen.visible = false
 	if _free_mode_select != null:
 		_free_mode_select.visible = false
-	_destroy_free_mode_shell()
 	_game_shell.visible = false
 	_update_viewport_gating()
 	if _audio_mgr != null:
@@ -1636,10 +1679,15 @@ func _on_start_free_mode(country_id: String, with_prologue: bool) -> void:
 		_update_viewport_gating()
 		_candidacy_screen.visible = true
 		_candidacy_screen.call("start_for_country", country_id, _free_mode_catalog_bridge, _audio_mgr, -1, "medium", "historical", 0, "", true)
+		if _advisor_overlay != null:
+			_advisor_overlay.call("set_era_style", 3)
+			_advisor_overlay.call("try_show_for_screen", "free_candidacy", settings, _audio_mgr)
 		return
 
 	var dyn_seed: int = int(absi(int(Time.get_ticks_usec()) ^ int(Time.get_unix_time_from_system() * 1000.0)) % 2000000000) + 2026
 	var fm_state: RefCounted = FreeModeStateScript.create_new(country_id, dyn_seed)
+	if fm_state != null and fm_state.has_method("ensure_valid_cabinet"):
+		fm_state.call("ensure_valid_cabinet")
 	FreeModeStateScript.save_game(fm_state)
 	_enter_free_mode(fm_state)
 
@@ -1652,6 +1700,9 @@ func _on_continue_free_mode() -> void:
 
 func _enter_free_mode(fm_state: RefCounted) -> void:
 	_pending_free_mode_country_id = ""
+	if fm_state != null and fm_state.has_method("ensure_valid_cabinet"):
+		if bool(fm_state.call("ensure_valid_cabinet")):
+			FreeModeStateScript.save_game(fm_state)
 	if _last_applied_theme_era != 3:
 		var pal3: Dictionary = HollowayThemeScript.get_era_palette(3)
 		theme = HollowayThemeScript.build_theme(pal3["accent"] as Color, 3)
@@ -1673,6 +1724,9 @@ func _enter_free_mode(fm_state: RefCounted) -> void:
 			_free_mode_catalog_bridge = _build_free_mode_catalog_bridge()
 		fm_shell.call("enter_free_mode", fm_state, _audio_mgr, _free_mode_catalog_bridge)
 	_update_viewport_gating()
+	if _advisor_overlay != null:
+		_advisor_overlay.call("set_era_style", 3)
+		_advisor_overlay.call("try_show_for_screen", "free_map", settings, _audio_mgr)
 
 
 func _on_candidacy_back_requested() -> void:

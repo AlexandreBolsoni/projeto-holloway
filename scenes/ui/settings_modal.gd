@@ -6,6 +6,7 @@ signal settings_changed()
 signal advisor_tips_reset_requested()
 signal save_deleted()
 signal about_licenses_requested()
+signal save_and_exit_to_menu_requested()
 signal modal_closed()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
@@ -20,13 +21,21 @@ var _margin: MarginContainer
 var _card: PanelContainer
 var _content_box: VBoxContainer
 var _status_lbl: Label
+var _confirm_delete_overlay: ColorRect
 var _confirm_delete_box: PanelContainer
+var _confirm_delete_title: Label
+var _confirm_delete_body: Label
+var _cancel_delete_btn: Button
+var _confirm_delete_btn: Button
 var _delete_btn: Button
+var _save_exit_btn: Button
+var _close_btn: Button
 
 var _settings: RefCounted
 var _audio_mgr: RefCounted
 var _settings_path: String = "user://settings.json"
 var _save_path: String = SaveManagerScript.DEFAULT_SAVE_PATH
+var _in_active_campaign: bool = false
 
 
 func _ready() -> void:
@@ -88,31 +97,133 @@ func _ready() -> void:
 	_status_lbl.add_theme_color_override("font_color", HollowayThemeScript.STATUS_OK)
 	outer_vbox.add_child(_status_lbl)
 
-	var close_btn: Button = Button.new()
-	close_btn.name = "CloseSettingsButton"
-	close_btn.text = "CONCLUIR E SALVAR"
-	close_btn.custom_minimum_size = Vector2(0, 128)
-	close_btn.add_theme_font_size_override("font_size", 30)
+	_save_exit_btn = Button.new()
+	_save_exit_btn.name = "SaveAndExitToMenuButton"
+	_save_exit_btn.text = "SALVAR E SAIR PARA O MENU"
+	_save_exit_btn.visible = false
+	_save_exit_btn.custom_minimum_size = Vector2(0, 108)
+	_save_exit_btn.add_theme_font_size_override("font_size", 28)
 	if disp_f != null:
-		close_btn.add_theme_font_override("font", disp_f)
-	UIFxScript.style_primary(close_btn, 1, Color(0, 0, 0, 0), true, 24, 18, 16)
-	IconRegistryScript.apply_button_icon(close_btn, "check", Color("#0D1014"))
-	close_btn.pressed.connect(close_modal)
-	UIFxScript.bind_button(close_btn, null, "click", false)
-	outer_vbox.add_child(close_btn)
+		_save_exit_btn.add_theme_font_override("font", disp_f)
+	UIFxScript.style_secondary(_save_exit_btn, 1, HollowayThemeScript.STATUS_OK, HollowayThemeScript.TEXT_PRIMARY, 22, 14, 16)
+	IconRegistryScript.apply_button_icon(_save_exit_btn, "arrow_left", HollowayThemeScript.STATUS_OK)
+	_save_exit_btn.pressed.connect(_on_save_and_exit_pressed)
+	UIFxScript.bind_button(_save_exit_btn, null, "click", false)
+	outer_vbox.add_child(_save_exit_btn)
+
+	_close_btn = Button.new()
+	_close_btn.name = "CloseSettingsButton"
+	_close_btn.text = "CONCLUIR E SALVAR"
+	_close_btn.custom_minimum_size = Vector2(0, 118)
+	_close_btn.add_theme_font_size_override("font_size", 30)
+	if disp_f != null:
+		_close_btn.add_theme_font_override("font", disp_f)
+	UIFxScript.style_primary(_close_btn, 1, Color(0, 0, 0, 0), true, 24, 18, 16)
+	IconRegistryScript.apply_button_icon(_close_btn, "check", Color("#0D1014"))
+	_close_btn.pressed.connect(close_modal)
+	UIFxScript.bind_button(_close_btn, null, "click", false)
+	outer_vbox.add_child(_close_btn)
+
+	# Pop-up Modal Centralizado de Confirmação de Exclusão de Save (sobrepõe toda a tela sem exigir rolagem!)
+	_confirm_delete_overlay = ColorRect.new()
+	_confirm_delete_overlay.name = "ConfirmDeletePopupOverlay"
+	_confirm_delete_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_confirm_delete_overlay.color = Color(0.01, 0.02, 0.04, 0.88)
+	_confirm_delete_overlay.visible = false
+	_confirm_delete_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_confirm_delete_overlay)
+
+	var popup_margin: MarginContainer = MarginContainer.new()
+	popup_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	popup_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popup_margin.add_theme_constant_override("margin_left", 40)
+	popup_margin.add_theme_constant_override("margin_right", 40)
+	popup_margin.add_theme_constant_override("margin_top", 80)
+	popup_margin.add_theme_constant_override("margin_bottom", 80)
+	_confirm_delete_overlay.add_child(popup_margin)
+
+	var popup_center_vbox: VBoxContainer = VBoxContainer.new()
+	popup_center_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	popup_center_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	popup_center_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	popup_center_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popup_margin.add_child(popup_center_vbox)
+
+	_confirm_delete_box = PanelContainer.new()
+	_confirm_delete_box.name = "ConfirmDeleteBox"
+	_confirm_delete_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_delete_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	_confirm_delete_box.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(1, 22, 28, 28, 0.98, HollowayThemeScript.STATUS_DANGER))
+	popup_center_vbox.add_child(_confirm_delete_box)
+
+	var cd_vbox: VBoxContainer = VBoxContainer.new()
+	cd_vbox.add_theme_constant_override("separation", 18)
+	_confirm_delete_box.add_child(cd_vbox)
+
+	var cd_hdr: HBoxContainer = HBoxContainer.new()
+	cd_hdr.add_theme_constant_override("separation", 12)
+	cd_vbox.add_child(cd_hdr)
+	cd_hdr.add_child(IconRegistryScript.make_icon_rect("warning", 36, HollowayThemeScript.STATUS_DANGER))
+
+	_confirm_delete_title = Label.new()
+	_confirm_delete_title.name = "ConfirmDeletePopupTitle"
+	_confirm_delete_title.text = "EXCLUIR CAMPANHA SALVA?"
+	_confirm_delete_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_delete_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_delete_title.add_theme_font_size_override("font_size", 34)
+	_confirm_delete_title.add_theme_color_override("font_color", HollowayThemeScript.STATUS_DANGER)
+	if disp_f != null:
+		_confirm_delete_title.add_theme_font_override("font", disp_f)
+	cd_hdr.add_child(_confirm_delete_title)
+
+	_confirm_delete_body = Label.new()
+	_confirm_delete_body.name = "ConfirmDeletePopupBody"
+	_confirm_delete_body.text = "Confirmar exclusão definitiva? Sua campanha salva do Modo História será apagada permanentemente deste dispositivo."
+	_confirm_delete_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_delete_body.add_theme_font_size_override("font_size", 26)
+	_confirm_delete_body.add_theme_color_override("font_color", HollowayThemeScript.TEXT_PRIMARY)
+	cd_vbox.add_child(_confirm_delete_body)
+
+	var cd_row: HBoxContainer = HBoxContainer.new()
+	cd_row.add_theme_constant_override("separation", 14)
+	cd_vbox.add_child(cd_row)
+
+	_cancel_delete_btn = Button.new()
+	_cancel_delete_btn.name = "CancelDeleteSaveButton"
+	_cancel_delete_btn.text = "CANCELAR"
+	_cancel_delete_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cancel_delete_btn.custom_minimum_size = Vector2(0, 116)
+	_cancel_delete_btn.add_theme_font_size_override("font_size", 26)
+	UIFxScript.style_secondary(_cancel_delete_btn, 1, HollowayThemeScript.BORDER_TECH)
+	_cancel_delete_btn.pressed.connect(func() -> void: _confirm_delete_overlay.visible = false)
+	cd_row.add_child(_cancel_delete_btn)
+
+	_confirm_delete_btn = Button.new()
+	_confirm_delete_btn.name = "ConfirmDeleteSaveButton"
+	_confirm_delete_btn.text = "CONFIRMAR EXCLUSÃO"
+	_confirm_delete_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_delete_btn.custom_minimum_size = Vector2(0, 116)
+	_confirm_delete_btn.add_theme_font_size_override("font_size", 26)
+	UIFxScript.style_primary(_confirm_delete_btn, 1, HollowayThemeScript.STATUS_DANGER, false)
+	_confirm_delete_btn.pressed.connect(_on_confirm_delete_save_accepted)
+	cd_row.add_child(_confirm_delete_btn)
 
 
 func open_modal(
 	settings: RefCounted,
 	audio_mgr: RefCounted = null,
 	settings_path: String = "user://settings.json",
-	save_path: String = SaveManagerScript.DEFAULT_SAVE_PATH
+	save_path: String = SaveManagerScript.DEFAULT_SAVE_PATH,
+	in_active_campaign: bool = false
 ) -> void:
 	_settings = settings
 	_audio_mgr = audio_mgr
 	_settings_path = settings_path
 	_save_path = save_path
+	_in_active_campaign = in_active_campaign
 	_status_lbl.visible = false
+	if _confirm_delete_overlay != null:
+		_confirm_delete_overlay.visible = false
 
 	var vp_h: float = HollowayThemeScript.get_viewport_height_for(self)
 	var top_in: int = int(roundf(HollowayThemeScript.get_safe_area_top_inset(vp_h)))
@@ -126,7 +237,36 @@ func open_modal(
 	visible = true
 
 
+func _on_save_and_exit_pressed() -> void:
+	if _settings != null:
+		_settings.call("save_settings", _settings_path)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+	save_and_exit_to_menu_requested.emit()
+
+
+func close_confirm_delete_popup() -> bool:
+	if _confirm_delete_overlay != null and _confirm_delete_overlay.visible:
+		_confirm_delete_overlay.visible = false
+		return true
+	return false
+
+
+func _on_confirm_delete_save_accepted() -> void:
+	SaveManagerScript.delete_save(_save_path)
+	if _settings != null:
+		_settings.call("reset_for_new_career", _settings_path)
+	if _confirm_delete_overlay != null:
+		_confirm_delete_overlay.visible = false
+	_show_status("Campanha salva excluída e dicas do Conselheiro reativadas.")
+	save_deleted.emit()
+	_rebuild_controls()
+
+
 func close_modal() -> void:
+	if _confirm_delete_overlay != null:
+		_confirm_delete_overlay.visible = false
 	if _settings != null:
 		_settings.call("save_settings", _settings_path)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -150,6 +290,21 @@ func _rebuild_controls() -> void:
 	var mono_f: Font = HollowayThemeScript.get_font_mono()
 	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 26, 26, 0.90))
 	HollowayThemeScript.apply_liquid_glass(_card, era, "modal")
+
+	if _save_exit_btn != null:
+		_save_exit_btn.visible = _in_active_campaign
+		var exit_col: Color = pal["ok"] as Color
+		UIFxScript.style_secondary(_save_exit_btn, era, exit_col, pal["text_primary"] as Color, 22, 14, 16)
+		IconRegistryScript.apply_button_icon(_save_exit_btn, "arrow_left", exit_col)
+		if disp_f != null:
+			_save_exit_btn.add_theme_font_override("font", disp_f)
+	if _close_btn != null:
+		_close_btn.text = "CONCLUIR E VOLTAR AO JOGO" if _in_active_campaign else "CONCLUIR E SALVAR"
+		_close_btn.custom_minimum_size = Vector2(0, 110 if _in_active_campaign else 122)
+		UIFxScript.style_primary(_close_btn, era, accent, true, 24, 16, 16)
+		IconRegistryScript.apply_button_icon(_close_btn, "check", Color("#0D1014"))
+		if disp_f != null:
+			_close_btn.add_theme_font_override("font", disp_f)
 
 	_content_box.add_child(TacticalDividerScript.new().setup("MODO DE PERFORMANCE & OTIMIZAÇÃO MOBILE", era, accent))
 
@@ -296,6 +451,22 @@ func _rebuild_controls() -> void:
 	UIFxScript.bind_button(reset_tips_btn, _audio_mgr, "click")
 	_content_box.add_child(reset_tips_btn)
 
+	if _in_active_campaign:
+		var save_list_btn: Button = Button.new()
+		save_list_btn.name = "SaveCampaignInListButton"
+		save_list_btn.text = "SALVAR CAMPANHA E SAIR PARA O MENU"
+		save_list_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		save_list_btn.custom_minimum_size = Vector2(0, 120)
+		save_list_btn.add_theme_font_size_override("font_size", 26)
+		if disp_f != null:
+			save_list_btn.add_theme_font_override("font", disp_f)
+		var ok_c: Color = pal["ok"] as Color
+		UIFxScript.style_secondary(save_list_btn, era, ok_c, pal["text_primary"] as Color)
+		IconRegistryScript.apply_button_icon(save_list_btn, "arrow_left", ok_c)
+		save_list_btn.pressed.connect(_on_save_and_exit_pressed)
+		UIFxScript.bind_button(save_list_btn, _audio_mgr, "click")
+		_content_box.add_child(save_list_btn)
+
 	var has_save: bool = SaveManagerScript.has_save(_save_path)
 	_delete_btn = Button.new()
 	_delete_btn.name = "DeleteSaveButton"
@@ -309,7 +480,18 @@ func _rebuild_controls() -> void:
 	UIFxScript.style_secondary(_delete_btn, era, pal["danger"] as Color, pal["danger"] as Color)
 	IconRegistryScript.apply_button_icon(_delete_btn, "trash", pal["danger"] as Color)
 	_delete_btn.pressed.connect(func() -> void:
-		_confirm_delete_box.visible = true
+		if _confirm_delete_overlay != null:
+			var dng_col: Color = pal["danger"] as Color
+			_confirm_delete_box.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 28, 28, 0.98, dng_col))
+			_confirm_delete_title.add_theme_color_override("font_color", dng_col)
+			if disp_f != null:
+				_confirm_delete_title.add_theme_font_override("font", disp_f)
+			UIFxScript.style_secondary(_cancel_delete_btn, era, HollowayThemeScript.BORDER_TECH)
+			UIFxScript.style_primary(_confirm_delete_btn, era, dng_col, false)
+			UIFxScript.bind_button(_cancel_delete_btn, _audio_mgr, "click")
+			UIFxScript.bind_button(_confirm_delete_btn, _audio_mgr, "crisis_alert")
+			_confirm_delete_overlay.visible = true
+			UIFxScript.animate_tab_enter(_confirm_delete_box)
 	)
 	UIFxScript.bind_button(_delete_btn, _audio_mgr, "click")
 	_content_box.add_child(_delete_btn)
@@ -333,58 +515,6 @@ func _rebuild_controls() -> void:
 	_content_box.add_child(about_btn)
 
 	UIFxScript.enable_touch_scroll_passthrough(_content_box)
-
-	_confirm_delete_box = PanelContainer.new()
-	_confirm_delete_box.name = "ConfirmDeleteBox"
-	_confirm_delete_box.visible = false
-	_confirm_delete_box.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, true, 20, pal["danger"] as Color, 16))
-	_content_box.add_child(_confirm_delete_box)
-
-	var cd_vbox: VBoxContainer = VBoxContainer.new()
-	cd_vbox.add_theme_constant_override("separation", 14)
-	_confirm_delete_box.add_child(cd_vbox)
-
-	cd_vbox.add_child(IconRegistryScript.make_icon_label_row(
-		"warning",
-		"Confirmar exclusão definitiva? Sua carreira salva será apagada do dispositivo.",
-		pal["danger"] as Color,
-		pal["danger"] as Color,
-		26,
-		24
-	))
-
-	var cd_row: HBoxContainer = HBoxContainer.new()
-	cd_row.add_theme_constant_override("separation", 12)
-	cd_vbox.add_child(cd_row)
-
-	var cancel_del: Button = Button.new()
-	cancel_del.text = "CANCELAR"
-	cancel_del.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cancel_del.custom_minimum_size = Vector2(0, 120)
-	cancel_del.add_theme_font_size_override("font_size", 26)
-	UIFxScript.style_secondary(cancel_del, era, HollowayThemeScript.BORDER_TECH)
-	cancel_del.pressed.connect(func() -> void: _confirm_delete_box.visible = false)
-	UIFxScript.bind_button(cancel_del, _audio_mgr, "click")
-	cd_row.add_child(cancel_del)
-
-	var confirm_del: Button = Button.new()
-	confirm_del.name = "ConfirmDeleteSaveButton"
-	confirm_del.text = "CONFIRMAR EXCLUSÃO"
-	confirm_del.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	confirm_del.custom_minimum_size = Vector2(0, 120)
-	confirm_del.add_theme_font_size_override("font_size", 26)
-	UIFxScript.style_primary(confirm_del, era, pal["danger"] as Color, false)
-	confirm_del.pressed.connect(func() -> void:
-		SaveManagerScript.delete_save(_save_path)
-		if _settings != null:
-			_settings.call("reset_for_new_career", _settings_path)
-		_confirm_delete_box.visible = false
-		_show_status("Campanha salva excluída e dicas do Conselheiro reativadas.")
-		save_deleted.emit()
-		_rebuild_controls()
-	)
-	UIFxScript.bind_button(confirm_del, _audio_mgr, "crisis_alert")
-	cd_row.add_child(confirm_del)
 
 
 func _add_volume_slider(parent: VBoxContainer, label_text: String, prop_key: String, initial_val: float, pal: Dictionary, mono_f: Font) -> void:

@@ -4,7 +4,19 @@ extends RefCounted
 const PerformanceManagerScript = preload("res://core/performance_manager.gd")
 
 const DEFAULT_SETTINGS_PATH: String = "user://settings.json"
-const ALL_ADVISOR_SCREENS: Array[String] = ["candidacy", "map", "cabinet", "country", "workshop"]
+const ALL_ADVISOR_SCREENS: Array[String] = [
+	"candidacy",
+	"map",
+	"cabinet",
+	"country",
+	"workshop",
+	"free_mode_select",
+	"free_candidacy",
+	"free_map",
+	"free_cabinet",
+	"free_country",
+	"free_workshop"
+]
 
 var graphics_quality: String = "auto" # "auto" | "eco" | "balanced" | "high" | "ultra"
 var music_volume: float = 0.65

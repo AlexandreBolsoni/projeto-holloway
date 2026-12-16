@@ -74,6 +74,208 @@ static func has_active_war_for_territory(state: RefCounted, territory_id: String
 	return false
 
 
+static func get_active_war_for_territory(state: RefCounted, territory_id: String) -> Dictionary:
+	if state == null:
+		return {}
+	for w_v: Variant in state.active_wars:
+		var w: Dictionary = w_v as Dictionary
+		if str(w.get("status", "")) == "active" and str(w.get("target_territory_id", "")) == territory_id:
+			return w.duplicate(true)
+	return {}
+
+
+static func reallocate_war_divisions(
+	state: RefCounted,
+	actor_id: String,
+	war_id: String,
+	delta: int
+) -> Dictionary:
+	if state == null or delta == 0:
+		return {"ok": false, "message": "Operação inválida."}
+	for i: int in range(state.active_wars.size()):
+		var w: Dictionary = (state.active_wars[i] as Dictionary).duplicate(true)
+		if str(w.get("id", "")) != war_id or str(w.get("status", "")) != "active":
+			continue
+		var att_id: String = str(w.get("attacker_id", ""))
+		var def_id: String = str(w.get("defender_id", ""))
+		var tid: String = str(w.get("target_territory_id", ""))
+		if actor_id == att_id:
+			var cur_d: int = maxi(1, int(w.get("attacker_divisions", 1)))
+			if delta > 0:
+				var free_d: int = state.get_unassigned_divisions(actor_id)
+				if free_d < delta:
+					# Pull spare divisions (leaving >= 1) from actor's own garrisons if reserve is empty
+					var need: int = delta - free_d
+					for own_tid: String in state.get_owned_territories(actor_id):
+						if need <= 0:
+							break
+						var otd: Dictionary = (state.territories[own_tid] as Dictionary).duplicate(true)
+						var g_now: int = int(otd.get("garrison_divisions", 0))
+						var pull: int = mini(need, maxi(0, g_now - 1))
+						if pull > 0:
+							otd["garrison_divisions"] = g_now - pull
+							state.territories[own_tid] = otd
+							need -= pull
+							free_d += pull
+				if free_d < delta:
+					return {"ok": false, "message": "Sem divisões disponíveis na reserva ou guarnições para reforçar a frente."}
+				w["attacker_divisions"] = cur_d + delta
+			else:
+				if cur_d + delta < 1:
+					return {"ok": false, "message": "A frente ativa exige ao menos 1 divisão em combate (use Cessar-Fogo para encerrar)."}
+				w["attacker_divisions"] = cur_d + delta
+			state.active_wars[i] = w
+			return {
+				"ok": true,
+				"divisions": int(w["attacker_divisions"]),
+				"assigned_divisions": int(w["attacker_divisions"]),
+				"message": "Frente em %s ajustada para %d divisão(ões) em operação." % [str(w.get("target_name", tid)), int(w["attacker_divisions"])]
+			}
+		elif actor_id == def_id:
+			return set_territory_garrison(state, actor_id, tid, delta)
+	return {"ok": false, "message": "Frente de guerra ativa não encontrada."}
+
+
+static func assign_max_war_divisions(state: RefCounted, actor_id: String, war_id: String) -> Dictionary:
+	if state == null:
+		return {"ok": false, "message": "Estado inválido."}
+	var free_d: int = state.get_unassigned_divisions(actor_id)
+	if free_d <= 0:
+		# Count spare divisions > 1 across own garrisons
+		var spare_total: int = 0
+		for own_tid: String in state.get_owned_territories(actor_id):
+			var g_now: int = int((state.territories[own_tid] as Dictionary).get("garrison_divisions", 0))
+			spare_total += maxi(0, g_now - 1)
+		free_d = spare_total
+	if free_d <= 0:
+		return {"ok": false, "message": "Nenhuma divisão disponível para enviar à frente."}
+	return reallocate_war_divisions(state, actor_id, war_id, free_d)
+
+
+static func launch_war_offensive(state: RefCounted, actor_id: String, war_id: String) -> Dictionary:
+	if state == null or not state.nations.has(actor_id):
+		return {"ok": false, "message": "Nação inválida."}
+	for i: int in range(state.active_wars.size()):
+		var w: Dictionary = (state.active_wars[i] as Dictionary).duplicate(true)
+		if str(w.get("id", "")) != war_id or str(w.get("status", "")) != "active":
+			continue
+		var att_id: String = str(w.get("attacker_id", ""))
+		var def_id: String = str(w.get("defender_id", ""))
+		if actor_id != att_id and actor_id != def_id:
+			return {"ok": false, "message": "Sua nação não participa desta frente."}
+		if bool(w.get("offensive_boost", false)) and str(w.get("offensive_actor", "")) == actor_id:
+			return {"ok": false, "message": "Ofensiva já acionada neste turno para esta frente."}
+
+		var n: Dictionary = (state.nations[actor_id] as Dictionary).duplicate(true)
+		var tr: float = float(n.get("treasury", 0.0))
+		var stk: Dictionary = (n.get("stockpile", {}) as Dictionary).duplicate(true)
+		var oil: float = float(stk.get("oil", 0.0))
+		if tr < 12.0 or oil < 5.0:
+			return {"ok": false, "message": "Requer $ 12M e 5 PET para lançar ofensiva concentrada."}
+
+		n["treasury"] = roundf((tr - 12.0) * 10.0) / 10.0
+		stk["oil"] = roundf((oil - 5.0) * 10.0) / 10.0
+		n["stockpile"] = stk
+		state.nations[actor_id] = n
+
+		var push: float = 14.0 if actor_id == att_id else -14.0
+		var new_p: float = clampf(roundf((float(w.get("progress", 0.0)) + push) * 10.0) / 10.0, -95.0, 95.0)
+		w["progress"] = new_p
+		w["last_delta"] = push
+		w["offensive_boost"] = true
+		w["offensive_actor"] = actor_id
+		state.active_wars[i] = w
+
+		var t_name: String = str(w.get("target_name", w.get("target_territory_id", "")))
+		var msg: String = "OFENSIVA EM %s: %s lançou assalto blindado/aéreo (%s%.0f%% na frente)!" % [
+			t_name.to_upper(),
+			state.get_nation_name(actor_id),
+			"+" if push > 0.0 else "",
+			push
+		]
+		state.push_event(msg)
+		return {"ok": true, "progress": new_p, "message": msg}
+	return {"ok": false, "message": "Frente de guerra não localizada."}
+
+
+static func propose_peace_or_ceasefire(
+	state: RefCounted,
+	proposer_id: String,
+	war_id: String,
+	offer_concession: bool = false
+) -> Dictionary:
+	if state == null or not state.nations.has(proposer_id):
+		return {"ok": false, "message": "Estado inválido."}
+	for i: int in range(state.active_wars.size()):
+		var w: Dictionary = (state.active_wars[i] as Dictionary).duplicate(true)
+		if str(w.get("id", "")) != war_id or str(w.get("status", "")) != "active":
+			continue
+		var att_id: String = str(w.get("attacker_id", ""))
+		var def_id: String = str(w.get("defender_id", ""))
+		if proposer_id != att_id and proposer_id != def_id:
+			return {"ok": false, "message": "Apenas beligerantes diretos podem negociar cessar-fogo."}
+		var other_id: String = def_id if proposer_id == att_id else att_id
+		var prog: float = float(w.get("progress", 0.0))
+		# Advantage from proposer's perspective (+100 means proposer is winning, -100 means losing)
+		var prop_adv: float = prog if proposer_id == att_id else -prog
+		var turns_open: int = maxi(0, state.turn - int(w.get("opened_turn", state.turn)))
+		var prop_n: Dictionary = (state.nations[proposer_id] as Dictionary).duplicate(true)
+		var other_n: Dictionary = (state.nations[other_id] as Dictionary).duplicate(true)
+
+		if offer_concession and float(prop_n.get("treasury", 0.0)) < 25.0:
+			return {"ok": false, "message": "Caixa insuficiente para oferecer compensação de paz ($ 25M)."}
+
+		# Score >= 45 accepts ceasefire: winning, stalemate, war weariness, or $25M concession
+		var peace_score: float = 48.0 + prop_adv * 0.45 + float(turns_open) * 6.5 + (float(prop_n.get("legitimacy", 70.0)) - 55.0) * 0.25
+		if offer_concession:
+			peace_score += 32.0
+		if str(other_n.get("archetype", "")) == "peacemaker":
+			peace_score += 14.0
+
+		if peace_score < 45.0:
+			return {
+				"ok": false,
+				"accepted": false,
+				"message": "%s recusou o Cessar-Fogo por estar em vantagem militar na frente. Fortaleça a frente ou ofereça Paz com Compensação ($ 25M)." % state.get_nation_name(other_id)
+			}
+
+		if offer_concession:
+			prop_n["treasury"] = roundf((float(prop_n.get("treasury", 0.0)) - 25.0) * 10.0) / 10.0
+			other_n["treasury"] = roundf((float(other_n.get("treasury", 0.0)) + 25.0) * 10.0) / 10.0
+		prop_n["legitimacy"] = clampf(float(prop_n.get("legitimacy", 70.0)) + 4.0, 0.0, 100.0)
+		prop_n["fear"] = clampf(float(prop_n.get("fear", 12.0)) - 3.0, 0.0, 100.0)
+		state.nations[proposer_id] = prop_n
+		state.nations[other_id] = other_n
+
+		w["status"] = "ceasefire"
+		state.active_wars[i] = w
+		state.set_tension(proposer_id, other_id, minf(38.0, state.get_tension(proposer_id, other_id)))
+
+		# Register a 6-turn ceasefire non-aggression truce so neither side immediately re-attacks
+		if not TreatySystemScript.has_active_treaty(state, proposer_id, other_id, TreatySystemScript.TYPE_NON_AGGRESSION):
+			var tr_id: String = "tr_%d" % state.next_treaty_seq
+			state.next_treaty_seq += 1
+			state.treaties.append({
+				"id": tr_id,
+				"type": TreatySystemScript.TYPE_NON_AGGRESSION,
+				"party_a": proposer_id,
+				"party_b": other_id,
+				"turns_remaining": 6,
+				"signed_turn": state.turn,
+				"status": "active"
+			})
+
+		var peace_msg: String = "CESSAR-FOGO ASSINADO: %s e %s encerraram as hostilidades em %s (trégua de 6 turnos)." % [
+			state.get_nation_name(proposer_id),
+			state.get_nation_name(other_id),
+			str(w.get("target_name", w.get("target_territory_id", "")))
+		]
+		state.push_event(peace_msg)
+		return {"ok": true, "accepted": true, "message": peace_msg}
+
+	return {"ok": false, "message": "Frente ativa não encontrada para negociação."}
+
+
 static func declare_territorial_war(
 	state: RefCounted,
 	attacker_id: String,
@@ -139,6 +341,9 @@ static func declare_territorial_war(
 		"target_name": str(td.get("name", target_territory_id)),
 		"attacker_divisions": use_divs,
 		"progress": 0.0,
+		"last_delta": 8.0,
+		"offensive_boost": false,
+		"offensive_actor": "",
 		"status": "active",
 		"is_reclamation": is_reclamation,
 		"is_homeland_assault": is_homeland_assault,
@@ -198,18 +403,23 @@ static func resolve_all_wars_turn(state: RefCounted, rng: RefCounted) -> Array:
 
 		var att_arsenal: float = state.get_arsenal_combat_bonus() if att_id == state.player_country_id else 0.0
 		var def_arsenal: float = state.get_arsenal_combat_bonus() if (def_id == state.player_country_id and def_garrison > 0) else 0.0
-		var att_power: float = (float(att_divs) * 16.0 + att_arsenal) * att_tech * (0.94 + rng.next_float() * 0.12)
+		var off_att_mult: float = 1.18 if (bool(w.get("offensive_boost", false)) and str(w.get("offensive_actor", "")) == att_id) else 1.0
+		var off_def_mult: float = 1.18 if (bool(w.get("offensive_boost", false)) and str(w.get("offensive_actor", "")) == def_id) else 1.0
+		var att_power: float = (float(att_divs) * 16.0 + att_arsenal) * att_tech * off_att_mult * (0.94 + rng.next_float() * 0.12)
 		# Unguarded territory (0 garrison) collapses very quickly!
 		var def_base: float = 8.0 if def_garrison == 0 else (float(def_garrison) * 18.0 + def_arsenal)
-		var def_power: float = def_base * def_tech * (1.0 + allied_def_bonus) * (0.94 + rng.next_float() * 0.12)
+		var def_power: float = def_base * def_tech * off_def_mult * (1.0 + allied_def_bonus) * (0.94 + rng.next_float() * 0.12)
 
 		var delta_prog: float = ((att_power - def_power) / maxf(18.0, att_power + def_power)) * 68.0
 		if def_garrison == 0:
 			delta_prog = maxf(delta_prog, 46.0)
-		delta_prog = clampf(delta_prog, -42.0, 56.0)
+		delta_prog = roundf(clampf(delta_prog, -42.0, 56.0) * 10.0) / 10.0
 
 		var new_prog: float = clampf(roundf((float(w.get("progress", 0.0)) + delta_prog) * 10.0) / 10.0, -100.0, 100.0)
 		w["progress"] = new_prog
+		w["last_delta"] = delta_prog
+		w["offensive_boost"] = false
+		w["offensive_actor"] = ""
 
 		if new_prog >= 100.0:
 			w["status"] = "attacker_won"

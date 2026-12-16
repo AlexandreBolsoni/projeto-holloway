@@ -191,11 +191,11 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_eq(str(world_map.call("pick_country_at_pixel", Vector2(727.0, 635.0))), "bra", "Grade compacta 128 KB deve identificar o Brasil com precisão")
 	t.assert_eq(str(world_map.call("pick_country_at_pixel", Vector2(1805.0, 326.0))), "jpn", "Grade compacta 128 KB deve identificar o Japão com precisão")
 
-	# TitleScreen Credits & Clean Footer check (v0.7.0 + Alexandre Hackbart Bolsoni, zero generic technical tagline)
+	# TitleScreen Credits & Clean Footer check (v0.7.0 + Alexandre Hackbardt Bolsoni, zero generic technical tagline)
 	var title_screen: Control = main.get_node("TitleScreen") as Control
 	var title_txt: String = _collect_all_label_text(title_screen)
-	t.assert_contains(title_txt, "v1.1.0", "Menu Inicial deve exibir a versão v1.1.0")
-	t.assert_contains(title_txt, "Alexandre Hackbart Bolsoni", "Menu Inicial deve creditar o desenvolvedor Alexandre Hackbart Bolsoni")
+	t.assert_contains(title_txt, "v1.1.1", "Menu Inicial deve exibir a versão v1.1.1")
+	t.assert_contains(title_txt, "Alexandre Hackbardt Bolsoni", "Menu Inicial deve creditar o desenvolvedor Alexandre Hackbardt Bolsoni")
 	t.assert_true(title_txt.find("100% OFFLINE") == -1 and title_txt.find("SIMULAÇÃO DETERMINÍSTICA") == -1, "Menu Inicial não deve mais exibir textos técnicos genéricos")
 
 	# Verify baked Blue channel edges in world_id_map.png

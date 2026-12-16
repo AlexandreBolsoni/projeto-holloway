@@ -56,8 +56,8 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	var joined_text: String = "\n".join(PackedStringArray(audit["all_text"] as Array))
 	for required_token: String in [
 		"PROJETO HOLLOWAY",
-		"v1.1.0",
-		"Alexandre Hackbart Bolsoni",
+		"v1.1.1",
+		"Alexandre Hackbardt Bolsoni",
 		"Godot Engine",
 		"MIT",
 		"Phosphor Icons",
@@ -249,6 +249,11 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_true(bool(fm_shell.call("is_clock_paused")), "Relógio do Modo Livre deve continuar pausado ao retomar")
 
 	fm_shell.call("_select_tab", "cabinet")
+	if adv_overlay != null and adv_overlay.visible:
+		var r_adv_fm_cab: String = str(main.call("handle_lifecycle_notification", Node.NOTIFICATION_WM_GO_BACK_REQUEST))
+		t.assert_eq(r_adv_fm_cab, "modal_closed", "Back na aba cabinet do Modo Livre deve fechar primeiro o AdvisorOverlay")
+		t.assert_false(adv_overlay.visible, "AdvisorOverlay da aba cabinet do Modo Livre deve fechar no Back")
+
 	(fm_shell.get("_proposals_modal") as Control).visible = true
 	var r_fm_mod: String = str(main.call("handle_lifecycle_notification", Node.NOTIFICATION_WM_GO_BACK_REQUEST))
 	t.assert_eq(r_fm_mod, "modal_closed", "Back no Modo Livre deve fechar modal de Propostas aberto")
@@ -257,6 +262,10 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	var r_fm_tab: String = str(main.call("handle_lifecycle_notification", Node.NOTIFICATION_WM_GO_BACK_REQUEST))
 	t.assert_eq(r_fm_tab, "tab_map", "Back em aba secundária do Modo Livre deve voltar à aba map")
 	t.assert_eq(str(fm_shell.get("active_tab")), "map", "Aba ativa do Modo Livre deve ser map")
+	if adv_overlay != null and adv_overlay.visible:
+		var r_adv_fm_map: String = str(main.call("handle_lifecycle_notification", Node.NOTIFICATION_WM_GO_BACK_REQUEST))
+		t.assert_eq(r_adv_fm_map, "modal_closed", "Back na aba map do Modo Livre fecha primeiro o AdvisorOverlay")
+		t.assert_false(adv_overlay.visible, "AdvisorOverlay da aba map do Modo Livre deve estar fechado")
 
 	var r_fm_map: String = str(main.call("handle_lifecycle_notification", Node.NOTIFICATION_WM_GO_BACK_REQUEST))
 	t.assert_eq(r_fm_map, "confirm_menu", "Back na aba map do Modo Livre deve pedir confirmação de volta ao Menu")

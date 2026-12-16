@@ -1,4 +1,4 @@
-# Kit de Submissão nas Lojas — PROJETO HOLLOWAY (v1.1.0 · 2026)
+# Kit de Submissão nas Lojas — PROJETO HOLLOWAY (v1.1.1 · 2026)
 
 > **Regra de ouro (Guideline 2.3.10):** Todos os textos da seção **Google Play** não mencionam iOS/App Store, e todos os textos da seção **App Store** não mencionam Android/Google Play.
 > **Política de Privacidade:** Publique `docs/privacy-policy/index.html` no GitHub Pages, substitua `[seu-email-de-suporte@exemplo.com]` pelo seu e-mail real e atualize `PRIVACY_POLICY_URL` em `scenes/ui/about_licenses_modal.gd` antes do upload final.

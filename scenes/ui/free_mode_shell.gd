@@ -11,6 +11,9 @@ extends Control
 ## - 100% offline, zero emojis Unicode (apenas IconRegistry + GradientProgressBar), compatível com 2-4 GB RAM.
 
 signal exit_to_title_requested()
+signal settings_requested()
+signal advisor_help_requested(screen_id: String)
+signal tab_changed(tab_id: String)
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
@@ -72,6 +75,15 @@ var _anchors: Dictionary = {}
 var _idx_to_id: Dictionary = {}
 var _pulse_time: float = 0.0
 var _sheet_expanded: bool = false
+var _sheet_expand_ratio: float = 0.0
+var _sheet_target_ratio: float = 0.0
+var _sheet_manual_hold: bool = false
+var _sheet_drag_active: bool = false
+var _sheet_drag_start_y: float = 0.0
+var _sheet_drag_start_ratio: float = 0.0
+var _sheet_grabber_hint: Label
+var _war_alert_banner: PanelContainer
+var _war_alert_vbox: VBoxContainer
 var _clock_paused: bool = true
 var _active_speed: int = 1
 var _week_accum_sec: float = 0.0
@@ -159,6 +171,9 @@ var _metric_popover_title: Label
 var _metric_popover_stat: Label
 var _metric_popover_body: Label
 var _metric_popover_tip: Label
+var _pause_menu_modal: ColorRect
+var _pause_menu_card: PanelContainer
+var _pause_menu_subtitle_lbl: Label
 var _help_sheet: Control
 
 
@@ -249,9 +264,9 @@ func _build_ui() -> void:
 	_camera = CartographicCameraScript.new()
 	_camera.map_tapped.connect(_on_map_pixel_tapped)
 	_camera.map_drag_started.connect(func() -> void:
-		if _sheet_expanded:
-			_sheet_expanded = false
-			_layout_shell()
+		if _sheet_expand_ratio > 0.02 or _sheet_target_ratio > 0.02:
+			_sheet_manual_hold = false
+			set_sheet_expand_ratio(0.0, false)
 	)
 	_camera.camera_updated.connect(_on_camera_updated)
 	map_root.add_child(_camera)
@@ -341,7 +356,7 @@ func _build_ui() -> void:
 	UIFxScript.style_secondary(top_help_btn, 3, pal["accent"] as Color, pal["accent"] as Color, 6, 6, 12)
 	IconRegistryScript.apply_button_icon(top_help_btn, "help", pal["accent"] as Color, true, 28)
 	top_help_btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	top_help_btn.pressed.connect(func() -> void: _open_commander_help(active_tab))
+	top_help_btn.pressed.connect(func() -> void: _request_advisor_or_sheet(active_tab))
 	row1.add_child(top_help_btn)
 
 	_mute_btn = Button.new()
@@ -357,10 +372,11 @@ func _build_ui() -> void:
 	var menu_btn: Button = Button.new()
 	menu_btn.name = "FreeModeMenuButton"
 	menu_btn.text = "MENU"
+	menu_btn.tooltip_text = "Abrir menu da partida (Continuar, Conselheiro, Configurações, Salvar e Sair)"
 	menu_btn.custom_minimum_size = Vector2(106, 60)
 	menu_btn.add_theme_font_size_override("font_size", 22)
 	UIFxScript.style_secondary(menu_btn, 3, HollowayThemeScript.BORDER_TECH, pal["text_primary"] as Color, 8, 6, 12)
-	menu_btn.pressed.connect(_on_exit_to_title)
+	menu_btn.pressed.connect(open_pause_menu)
 	row1.add_child(menu_btn)
 
 	# Row 2: Weekly Clock Controls (Play/Pause + 1x/5x/10x + Weekly Progress Bar)
@@ -484,6 +500,18 @@ func _build_ui() -> void:
 	_intrigue_btn.pressed.connect(_open_intrigue_modal)
 	quick_dip_row.add_child(_intrigue_btn)
 
+	# Banner Tático de Alerta de Invasão (visível sempre que o jogador estiver INVADINDO ou SENDO INVADIDO)
+	_war_alert_banner = PanelContainer.new()
+	_war_alert_banner.name = "FreeModeActiveWarBanner"
+	_war_alert_banner.visible = false
+	_war_alert_banner.mouse_filter = Control.MOUSE_FILTER_STOP
+	_war_alert_banner.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(3, 16, 14, 10, 0.94, pal["danger"] as Color))
+	strip_col.add_child(_war_alert_banner)
+
+	_war_alert_vbox = VBoxContainer.new()
+	_war_alert_vbox.add_theme_constant_override("separation", 6)
+	_war_alert_banner.add_child(_war_alert_vbox)
+
 	_map_touch_spacer = Control.new()
 	_map_touch_spacer.name = "FreeMapTouchSpacer"
 	_map_touch_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -522,19 +550,40 @@ func _build_ui() -> void:
 	d_hdr.add_theme_constant_override("separation", 8)
 	d_outer.add_child(d_hdr)
 
-	var exp_btn: Button = Button.new()
-	exp_btn.name = "FreeModeExpandDrawerBtn"
-	exp_btn.text = "EXPANDIR PAINEL"
-	exp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	exp_btn.custom_minimum_size = Vector2(0, 60)
-	exp_btn.add_theme_font_size_override("font_size", 22)
-	UIFxScript.style_tertiary(exp_btn, pal["text_secondary"] as Color, 8, 6, 10)
-	exp_btn.pressed.connect(func() -> void:
-		_sheet_expanded = not _sheet_expanded
-		exp_btn.text = "REDUZIR PAINEL" if _sheet_expanded else "EXPANDIR PAINEL"
-		_layout_shell()
-	)
-	d_hdr.add_child(exp_btn)
+	# Alça de arraste/rolagem progressiva (substitui o antigo botão "EXPANDIR PAINEL")
+	var grabber_zone: Control = Control.new()
+	grabber_zone.name = "FreeModeSheetGrabber"
+	grabber_zone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grabber_zone.custom_minimum_size = Vector2(0, 56)
+	grabber_zone.mouse_filter = Control.MOUSE_FILTER_STOP
+	grabber_zone.gui_input.connect(_on_sheet_grabber_input)
+	d_hdr.add_child(grabber_zone)
+
+	var grab_vbox: VBoxContainer = VBoxContainer.new()
+	grab_vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grab_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	grab_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grab_vbox.add_theme_constant_override("separation", 5)
+	grabber_zone.add_child(grab_vbox)
+
+	var grab_pill: PanelContainer = PanelContainer.new()
+	grab_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grab_pill.custom_minimum_size = Vector2(92, 8)
+	grab_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gp_sb: StyleBoxFlat = StyleBoxFlat.new()
+	gp_sb.bg_color = Color(0.75, 0.90, 1.0, 0.48)
+	gp_sb.set_corner_radius_all(4)
+	grab_pill.add_theme_stylebox_override("panel", gp_sb)
+	grab_vbox.add_child(grab_pill)
+
+	_sheet_grabber_hint = Label.new()
+	_sheet_grabber_hint.name = "FreeModeSheetGrabberHint"
+	_sheet_grabber_hint.text = "Role para expandir o painel"
+	_sheet_grabber_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sheet_grabber_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheet_grabber_hint.add_theme_font_size_override("font_size", 22)
+	_sheet_grabber_hint.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+	grab_vbox.add_child(_sheet_grabber_hint)
 
 	var z_out_b: Button = Button.new()
 	z_out_b.text = "−"
@@ -585,6 +634,9 @@ func _build_ui() -> void:
 	_drawer_scroll = ScrollContainer.new()
 	_drawer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UIFxScript.configure_mobile_scroll(_drawer_scroll, 14)
+	var vbar: VScrollBar = _drawer_scroll.get_v_scroll_bar()
+	if vbar != null:
+		vbar.value_changed.connect(_on_drawer_scroll_changed)
 	d_outer.add_child(_drawer_scroll)
 
 	_drawer_content = VBoxContainer.new()
@@ -597,7 +649,7 @@ func _build_ui() -> void:
 	_cabinet_tab.name = "FreeModeCabinetTab"
 	_cabinet_tab.visible = false
 	_cabinet_tab.minister_appointed.connect(_on_minister_appointed)
-	_cabinet_tab.help_requested.connect(func(_t: String, _i: Array) -> void: _open_commander_help("cabinet"))
+	_cabinet_tab.help_requested.connect(func(_t: String, _i: Array) -> void: _request_advisor_or_sheet("cabinet"))
 	_stage.add_child(_cabinet_tab)
 
 	# TAB 3: PAÍS (Full Budget + Live Economic Forecast + Oil Industry + Global Market + Active Treaties)
@@ -618,7 +670,7 @@ func _build_ui() -> void:
 	_workshop_tab.units_retire_requested.connect(_on_units_retire)
 	_workshop_tab.units_export_requested.connect(_on_units_export)
 	_workshop_tab.auto_production_changed.connect(_on_auto_production_changed)
-	_workshop_tab.help_requested.connect(func(_t: String, _i: Array) -> void: _open_commander_help("workshop"))
+	_workshop_tab.help_requested.connect(func(_t: String, _i: Array) -> void: _request_advisor_or_sheet("workshop"))
 	_stage.add_child(_workshop_tab)
 	if _workshop_tab.has_method("set_hangar_active"):
 		_workshop_tab.call("set_hangar_active", false)
@@ -736,6 +788,7 @@ func _build_ui() -> void:
 	_build_proposals_modal(pal, disp_f)
 	_build_intrigue_modal(pal, disp_f)
 	_build_metric_popover(pal, disp_f, mono_f)
+	_build_pause_menu_modal(pal, disp_f, mono_f)
 
 	_help_sheet = HelpBottomSheetScript.new()
 	_help_sheet.name = "FreeModeCommanderHelp"
@@ -1221,11 +1274,164 @@ func _build_metric_popover(pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
 	vb.add_child(ok_b)
 
 
+func _build_pause_menu_modal(pal: Dictionary, disp_f: Font, mono_f: Font) -> void:
+	_pause_menu_modal = ColorRect.new()
+	_pause_menu_modal.name = "FreeModePauseMenuModal"
+	_pause_menu_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pause_menu_modal.color = Color(0.015, 0.025, 0.045, 0.88)
+	_pause_menu_modal.visible = false
+	_pause_menu_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_pause_menu_modal)
+
+	var m: MarginContainer = MarginContainer.new()
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_theme_constant_override("margin_left", 40)
+	m.add_theme_constant_override("margin_right", 40)
+	m.add_theme_constant_override("margin_top", 80)
+	m.add_theme_constant_override("margin_bottom", 80)
+	_pause_menu_modal.add_child(m)
+
+	var center_vb: VBoxContainer = VBoxContainer.new()
+	center_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	center_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(center_vb)
+
+	_pause_menu_card = PanelContainer.new()
+	_pause_menu_card.name = "FreeModePauseMenuCard"
+	_pause_menu_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_menu_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pause_menu_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(3, 22, 28, 26, 0.97, pal["accent"] as Color))
+	center_vb.add_child(_pause_menu_card)
+
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	_pause_menu_card.add_child(vb)
+
+	var hdr: HBoxContainer = HBoxContainer.new()
+	hdr.alignment = BoxContainer.ALIGNMENT_CENTER
+	hdr.add_theme_constant_override("separation", 10)
+	vb.add_child(hdr)
+	hdr.add_child(IconRegistryScript.make_icon_rect("pause", 32, pal["accent"] as Color))
+
+	var title_lbl: Label = Label.new()
+	title_lbl.name = "FreeModePauseMenuTitle"
+	title_lbl.text = "MENU DA PARTIDA · MODO LIVRE"
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.add_theme_font_size_override("font_size", 32)
+	title_lbl.add_theme_color_override("font_color", pal["accent"] as Color)
+	if disp_f != null:
+		title_lbl.add_theme_font_override("font", disp_f)
+	hdr.add_child(title_lbl)
+
+	_pause_menu_subtitle_lbl = Label.new()
+	_pause_menu_subtitle_lbl.name = "FreeModePauseMenuSubtitle"
+	_pause_menu_subtitle_lbl.text = "Partida pausada · Progresso salvo localmente"
+	_pause_menu_subtitle_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pause_menu_subtitle_lbl.add_theme_font_size_override("font_size", 23)
+	_pause_menu_subtitle_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+	if mono_f != null:
+		_pause_menu_subtitle_lbl.add_theme_font_override("font", mono_f)
+	vb.add_child(_pause_menu_subtitle_lbl)
+
+	vb.add_child(TacticalDividerScript.new().setup("OPÇÕES DE COMANDO", 3))
+
+	var btn_cont: Button = Button.new()
+	btn_cont.name = "FreePauseContinueBtn"
+	btn_cont.text = "CONTINUAR PARTIDA"
+	btn_cont.custom_minimum_size = Vector2(0, 106)
+	btn_cont.add_theme_font_size_override("font_size", 28)
+	if disp_f != null:
+		btn_cont.add_theme_font_override("font", disp_f)
+	UIFxScript.style_primary(btn_cont, 3, pal["accent"] as Color, true, 20, 14, 14)
+	IconRegistryScript.apply_button_icon(btn_cont, "play", Color("#0D1014"))
+	btn_cont.pressed.connect(close_pause_menu)
+	vb.add_child(btn_cont)
+
+	var btn_adv: Button = Button.new()
+	btn_adv.name = "FreePauseAdvisorBtn"
+	btn_adv.text = "CONSELHEIRO DE ESTADO-MAIOR"
+	btn_adv.custom_minimum_size = Vector2(0, 96)
+	btn_adv.add_theme_font_size_override("font_size", 25)
+	if disp_f != null:
+		btn_adv.add_theme_font_override("font", disp_f)
+	UIFxScript.style_secondary(btn_adv, 3, pal["accent_secondary"] as Color, pal["text_primary"] as Color, 18, 12, 14)
+	IconRegistryScript.apply_button_icon(btn_adv, "help", pal["accent_secondary"] as Color)
+	btn_adv.pressed.connect(func() -> void:
+		close_pause_menu()
+		_request_advisor_or_sheet(active_tab)
+	)
+	vb.add_child(btn_adv)
+
+	var btn_set: Button = Button.new()
+	btn_set.name = "FreePauseSettingsBtn"
+	btn_set.text = "CONFIGURAÇÕES DO SISTEMA"
+	btn_set.custom_minimum_size = Vector2(0, 96)
+	btn_set.add_theme_font_size_override("font_size", 25)
+	if disp_f != null:
+		btn_set.add_theme_font_override("font", disp_f)
+	UIFxScript.style_secondary(btn_set, 3, HollowayThemeScript.BORDER_TECH, pal["text_primary"] as Color, 18, 12, 14)
+	IconRegistryScript.apply_button_icon(btn_set, "settings", pal["accent"] as Color)
+	btn_set.pressed.connect(func() -> void:
+		close_pause_menu()
+		settings_requested.emit()
+	)
+	vb.add_child(btn_set)
+
+	var btn_exit: Button = Button.new()
+	btn_exit.name = "FreePauseSaveExitBtn"
+	btn_exit.text = "SALVAR E SAIR PARA O MENU INICIAL"
+	btn_exit.custom_minimum_size = Vector2(0, 102)
+	btn_exit.add_theme_font_size_override("font_size", 26)
+	if disp_f != null:
+		btn_exit.add_theme_font_override("font", disp_f)
+	UIFxScript.style_secondary(btn_exit, 3, pal["ok"] as Color, pal["text_primary"] as Color, 18, 12, 14)
+	IconRegistryScript.apply_button_icon(btn_exit, "arrow_left", pal["ok"] as Color)
+	btn_exit.pressed.connect(func() -> void:
+		close_pause_menu()
+		_on_exit_to_title()
+	)
+	vb.add_child(btn_exit)
+
+
+func open_pause_menu() -> void:
+	if _pause_menu_modal == null:
+		return
+	_clock_paused = true
+	_week_accum_sec = 0.0
+	_refresh_clock_ui()
+	if _audio_mgr != null:
+		_audio_mgr.play_sfx("click")
+	if state != null and _pause_menu_subtitle_lbl != null:
+		_pause_menu_subtitle_lbl.text = "%s · %s · Turno %d · Autosave local ativo" % [
+			state.get_nation_name(state.player_country_id).to_upper(),
+			state.get_date_label(),
+			state.turn
+		]
+	_pause_menu_modal.visible = true
+	if _pause_menu_card != null:
+		UIFxScript.animate_tab_enter(_pause_menu_card)
+
+
+func close_pause_menu() -> void:
+	if _pause_menu_modal != null:
+		_pause_menu_modal.visible = false
+	if _audio_mgr != null:
+		_audio_mgr.play_sfx("click")
+
+
 func enter_free_mode(fm_state: RefCounted, audio_mgr: RefCounted = null, catalog_ref: RefCounted = null) -> void:
 	state = fm_state
 	_audio_mgr = audio_mgr
 	if catalog_ref != null:
 		catalog = catalog_ref
+	if _pause_menu_modal != null:
+		_pause_menu_modal.visible = false
+	if state != null and state.has_method("ensure_valid_cabinet"):
+		if bool(state.call("ensure_valid_cabinet")):
+			FreeModeStateScript.autosave_for_occasion(state, "gabinete_auto_inicializado")
 	if catalog != null:
 		FreeModeNationalOpsScript.ensure_starter_parts_unlocked(state, catalog)
 	state.sync_views()
@@ -1307,14 +1513,71 @@ func _layout_shell() -> void:
 	_stage.position = Vector2(0.0, top_h)
 	_stage.size = Vector2(shell_sz.x, stage_h)
 
-	var drawer_h: float = clampf(stage_h * (0.54 if _sheet_expanded else 0.30), 320.0, 760.0)
+	var drawer_ratio: float = lerpf(0.28, 0.64, clampf(_sheet_expand_ratio, 0.0, 1.0))
+	var drawer_h: float = clampf(stage_h * drawer_ratio, 300.0, 820.0)
 	_drawer_panel.custom_minimum_size = Vector2(0.0, drawer_h)
+	if _sheet_grabber_hint != null:
+		_sheet_grabber_hint.text = "Arraste para baixo para recolher" if _sheet_expand_ratio >= 0.72 else "Role para expandir o painel"
 
 	if _camera != null:
 		_camera.call("set_viewport_size_hint", shell_sz)
 		_camera.call("set_ui_pan_margins", top_h + 150.0, nav_h + drawer_h + 20.0)
 		_on_camera_updated(_camera.position, maxf(0.1, _camera.zoom.x), shell_sz)
 	call_deferred("_layout_force_sidebar")
+
+
+func set_sheet_expand_ratio(ratio: float, immediate: bool = false) -> void:
+	var clamped: float = clampf(ratio, 0.0, 1.0)
+	_sheet_target_ratio = clamped
+	if immediate or DisplayServer.get_name() == "headless":
+		_sheet_expand_ratio = clamped
+		_sheet_expanded = (_sheet_expand_ratio >= 0.45)
+		_layout_shell()
+
+
+func _on_drawer_scroll_changed(val: float) -> void:
+	if _sheet_drag_active:
+		return
+	var scroll_ratio: float = clampf(val / 210.0, 0.0, 1.0)
+	if scroll_ratio > 0.03:
+		_sheet_manual_hold = false
+		_sheet_target_ratio = maxf(_sheet_target_ratio * 0.35, scroll_ratio)
+	elif not _sheet_manual_hold and val <= 4.0:
+		_sheet_target_ratio = 0.0
+	if DisplayServer.get_name() == "headless":
+		_sheet_expand_ratio = _sheet_target_ratio
+		_sheet_expanded = (_sheet_expand_ratio >= 0.45)
+		_layout_shell()
+
+
+func _on_sheet_grabber_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var te: InputEventScreenTouch = event as InputEventScreenTouch
+		if te.pressed:
+			_sheet_drag_active = true
+			_sheet_drag_start_y = te.position.y
+			_sheet_drag_start_ratio = _sheet_expand_ratio
+		else:
+			_sheet_drag_active = false
+			_sheet_manual_hold = (_sheet_expand_ratio >= 0.35)
+	elif event is InputEventScreenDrag and _sheet_drag_active:
+		var de: InputEventScreenDrag = event as InputEventScreenDrag
+		var delta_ratio: float = (_sheet_drag_start_y - de.position.y) / 300.0
+		set_sheet_expand_ratio(_sheet_drag_start_ratio + delta_ratio, true)
+	elif event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_sheet_drag_active = true
+				_sheet_drag_start_y = mb.position.y
+				_sheet_drag_start_ratio = _sheet_expand_ratio
+			else:
+				_sheet_drag_active = false
+				_sheet_manual_hold = (_sheet_expand_ratio >= 0.35)
+	elif event is InputEventMouseMotion and _sheet_drag_active:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		var delta_m: float = (_sheet_drag_start_y - mm.position.y) / 300.0
+		set_sheet_expand_ratio(_sheet_drag_start_ratio + delta_m, true)
 
 
 func _on_camera_updated(cam_pos: Vector2, cam_zoom: float, vp_sz: Vector2) -> void:
@@ -1324,6 +1587,7 @@ func _on_camera_updated(cam_pos: Vector2, cam_zoom: float, vp_sz: Vector2) -> vo
 
 
 func _select_tab(tab_id: String) -> void:
+	var changed: bool = (active_tab != tab_id)
 	active_tab = tab_id
 	if _camera != null and _camera.has_method("reset_input_state"):
 		_camera.call("reset_input_state")
@@ -1334,6 +1598,8 @@ func _select_tab(tab_id: String) -> void:
 	_update_3d_gating()
 	_sync_nav_styles()
 	refresh_all()
+	if changed and visible:
+		tab_changed.emit(tab_id)
 
 
 func _sync_nav_styles() -> void:
@@ -1354,9 +1620,16 @@ func _process(delta: float) -> void:
 	if _map_shader_mat != null and active_tab == "map":
 		_pulse_time += delta
 		_map_shader_mat.set_shader_parameter("pulse_phase", _pulse_time)
+		if absf(_sheet_expand_ratio - _sheet_target_ratio) > 0.004:
+			_sheet_expand_ratio = lerpf(_sheet_expand_ratio, _sheet_target_ratio, clampf(delta * 10.0, 0.0, 1.0))
+			if absf(_sheet_expand_ratio - _sheet_target_ratio) <= 0.006:
+				_sheet_expand_ratio = _sheet_target_ratio
+			_sheet_expanded = (_sheet_expand_ratio >= 0.45)
+			_layout_shell()
 
 	var modal_blocking: bool = (
-		(_proposals_modal != null and _proposals_modal.visible)
+		(_pause_menu_modal != null and _pause_menu_modal.visible)
+		or (_proposals_modal != null and _proposals_modal.visible)
 		or (_intrigue_modal != null and _intrigue_modal.visible)
 		or (_metric_popover_backdrop != null and _metric_popover_backdrop.visible)
 		or (_help_sheet != null and _help_sheet.visible)
@@ -1552,6 +1825,7 @@ func refresh_all() -> void:
 	_refresh_force_sidebar()
 
 	if active_tab == "map":
+		_refresh_war_alert_banner()
 		_refresh_drawer()
 	elif active_tab == "cabinet" and _cabinet_tab != null and catalog != null:
 		_cabinet_tab.call("refresh", state, catalog, _audio_mgr)
@@ -1623,7 +1897,8 @@ func _refresh_clock_ui() -> void:
 		IconRegistryScript.apply_button_icon(_pause_btn, "pause", Color("#0D1014"))
 	_speed_btn.text = "%dx" % _active_speed
 	UIFxScript.style_secondary(_speed_btn, 3, pal["accent"] as Color, pal["text_primary"] as Color, 8, 4, 12)
-	_week_lbl.text = "SEM %02d/12 · %s" % [state.current_week, "PAUSADO" if _clock_paused else ("%dx" % _active_speed)]
+	var glob_tens: float = state.compute_global_tension() if state.has_method("compute_global_tension") else float(state.global_tension)
+	_week_lbl.text = "SEM %02d/12 · TENSÃO %.0f/100 · %s" % [state.current_week, glob_tens, "PAUSADO" if _clock_paused else ("%dx" % _active_speed)]
 	_week_bar.max_value = 12.0
 	_week_bar.value = float(state.current_week)
 	if _living_3d != null:
@@ -2037,6 +2312,8 @@ func _refresh_drawer() -> void:
 		b_minus.name = "FreeGarrisonMinusBtn"
 		b_minus.pressed.connect(func() -> void:
 			var r: Dictionary = TerritoryControlSystemScript.set_territory_garrison(state, pid, selected_territory_id, -1)
+			if bool(r.get("ok", false)):
+				_autosave_occasion("guarnicao")
 			_show_feedback(str(r.get("message", "")))
 			refresh_all()
 		)
@@ -2046,6 +2323,8 @@ func _refresh_drawer() -> void:
 		b_plus.name = "FreeGarrisonPlusBtn"
 		b_plus.pressed.connect(func() -> void:
 			var r: Dictionary = TerritoryControlSystemScript.set_territory_garrison(state, pid, selected_territory_id, 1)
+			if bool(r.get("ok", false)):
+				_autosave_occasion("guarnicao")
 			_show_feedback(str(r.get("message", "")))
 			refresh_all()
 		)
@@ -2055,6 +2334,8 @@ func _refresh_drawer() -> void:
 		b_max.name = "FreeGarrisonMaxBtn"
 		b_max.pressed.connect(func() -> void:
 			var r: Dictionary = TerritoryControlSystemScript.assign_max_garrison(state, pid, selected_territory_id)
+			if bool(r.get("ok", false)):
+				_autosave_occasion("guarnicao")
 			_show_feedback(str(r.get("message", "")))
 			refresh_all()
 		)
@@ -2082,13 +2363,42 @@ func _refresh_drawer() -> void:
 		b_auto.pressed.connect(func() -> void: _on_auto_recruit_changed(not ar_on, ar_tgt))
 		rec_row.add_child(b_auto)
 	else:
-		var tens: float = state.get_tension(pid, owner_id)
+		var fav: Dictionary = TreatySystemScript.compute_favorability(state, pid, owner_id)
+		var tens: float = float(fav.get("tension", state.get_tension(pid, owner_id)))
+		var fav_score: float = float(fav.get("score", 50.0))
+
+		var dip_card: PanelContainer = PanelContainer.new()
+		dip_card.name = "FreeBilateralMetersCard"
+		dip_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(3, 14, 14, 10, 0.84))
+		_drawer_content.add_child(dip_card)
+
+		var dip_vb: VBoxContainer = VBoxContainer.new()
+		dip_vb.add_theme_constant_override("separation", 6)
+		dip_card.add_child(dip_vb)
+
 		var t_lbl: Label = Label.new()
-		t_lbl.text = "Tensão Bilateral (%s ↔ %s): %.0f/100" % [state.get_nation_name(pid), state.get_nation_name(owner_id), tens]
+		t_lbl.name = "FreeBilateralTensionLabel"
+		t_lbl.text = "Nível de Tensão (%s ↔ %s): %.0f/100 · %s" % [
+			state.get_nation_name(pid),
+			state.get_nation_name(owner_id),
+			tens,
+			str(fav.get("tension_label", "Calma")).to_upper()
+		]
+		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t_lbl.add_theme_font_size_override("font_size", 22)
-		t_lbl.add_theme_color_override("font_color", pal["danger"] as Color if tens >= 65.0 else pal["accent_secondary"] as Color)
-		_drawer_content.add_child(t_lbl)
-		_drawer_content.add_child(GradientProgressBarScript.new().setup(tens, 100.0, "coral" if tens >= 65.0 else "cyan", -1.0, 14.0))
+		t_lbl.add_theme_color_override("font_color", pal["danger"] as Color if tens >= 65.0 else (pal["warn"] as Color if tens >= 45.0 else pal["accent"] as Color))
+		dip_vb.add_child(t_lbl)
+		dip_vb.add_child(GradientProgressBarScript.new().setup(tens, 100.0, "coral" if tens >= 65.0 else ("amber" if tens >= 45.0 else "cyan"), -1.0, 12.0))
+
+		var fav_lbl: Label = Label.new()
+		fav_lbl.name = "FreeBilateralFavorabilityLabel"
+		fav_lbl.text = "Favorabilidade Diplomática: %.0f%% · %s" % [fav_score, str(fav.get("label", "Pragmático")).to_upper()]
+		fav_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fav_lbl.add_theme_font_size_override("font_size", 22)
+		var fav_col: Color = pal["ok"] as Color if fav_score >= 62.0 else (pal["accent"] as Color if fav_score >= 42.0 else (pal["warn"] as Color if fav_score >= 24.0 else pal["danger"] as Color))
+		fav_lbl.add_theme_color_override("font_color", fav_col)
+		dip_vb.add_child(fav_lbl)
+		dip_vb.add_child(GradientProgressBarScript.new().setup(fav_score, 100.0, str(fav.get("bar_preset", "cyan")), -1.0, 12.0))
 
 		var tr_row: HBoxContainer = HBoxContainer.new()
 		tr_row.add_theme_constant_override("separation", 8)
@@ -2103,8 +2413,10 @@ func _refresh_drawer() -> void:
 			var tb: Button = _make_action_btn(str(ts["lbl"]), pal["ok"] as Color, 22, 82)
 			tb.pressed.connect(func() -> void:
 				var r: Dictionary = TreatySystemScript.sign_treaty(state, pid, owner_id, t_id, false)
-				if bool(r.get("ok", false)) and _living_3d != null:
-					_living_3d.call("spawn_diplomatic_flight", pid, owner_id)
+				if bool(r.get("ok", false)):
+					_autosave_occasion("tratado")
+					if _living_3d != null:
+						_living_3d.call("spawn_diplomatic_flight", pid, owner_id)
 				_show_feedback(str(r.get("message", "")))
 				refresh_all()
 			)
@@ -2131,11 +2443,13 @@ func _refresh_drawer() -> void:
 			IconRegistryScript.apply_button_icon(break_btn, "lock_open", pal["danger"] as Color)
 			break_btn.pressed.connect(func() -> void:
 				var br: Dictionary = TreatySystemScript.break_treaty(state, pid, owner_id)
+				if bool(br.get("ok", false)):
+					_autosave_occasion("quebra_pacto")
 				_show_feedback(str(br.get("message", "")))
 				refresh_all()
 			)
 			_drawer_content.add_child(break_btn)
-		else:
+		elif not TerritoryControlSystemScript.has_active_war_for_territory(state, selected_territory_id):
 			var war_btn: Button = Button.new()
 			war_btn.name = "FreeDeclareWarBtn"
 			war_btn.text = "CONTRA-INVADIR %s" % str(td.get("name", "")).to_upper() if is_occupied else "INVADIR %s" % str(td.get("name", "")).to_upper()
@@ -2145,12 +2459,14 @@ func _refresh_drawer() -> void:
 			IconRegistryScript.apply_button_icon(war_btn, "sword", Color.WHITE)
 			war_btn.pressed.connect(func() -> void:
 				var wr: Dictionary = TerritoryControlSystemScript.declare_territorial_war(state, pid, selected_territory_id)
+				if bool(wr.get("ok", false)):
+					_autosave_occasion("declaracao_guerra")
 				_show_feedback(str(wr.get("message", "")))
 				refresh_all()
 			)
 			_drawer_content.add_child(war_btn)
 
-	# Active Wars & Latest Headlines
+	# Active Wars (Tactical War Front Cards: Advance/Retreat Indicator + Division Reallocation + Negotiated Peace!)
 	var active_cnt: int = 0
 	for w_v: Variant in state.active_wars:
 		var w: Dictionary = w_v as Dictionary
@@ -2158,20 +2474,172 @@ func _refresh_drawer() -> void:
 			continue
 		active_cnt += 1
 		if active_cnt == 1:
-			_drawer_content.add_child(TacticalDividerScript.new().setup("ROTAS DE GUERRA ATIVAS", 3))
+			_drawer_content.add_child(TacticalDividerScript.new().setup("ROTAS DE GUERRA ATIVAS", 3, pal["danger"] as Color))
+
+		var wid: String = str(w.get("id", ""))
+		var att_id: String = str(w.get("attacker_id", ""))
+		var def_id: String = str(w.get("defender_id", ""))
+		var target_tid: String = str(w.get("target_territory_id", ""))
+		var target_td: Dictionary = state.territories.get(target_tid, {}) as Dictionary
+		var prog: float = float(w.get("progress", 0.0))
+		var last_d: float = float(w.get("last_delta", 0.0))
+		var att_divs: int = int(w.get("attacker_divisions", 1))
+		var def_divs: int = int(target_td.get("garrison_divisions", 0))
+		var player_involved: bool = (pid == att_id or pid == def_id)
+
+		# Momentum from player's perspective (or attacker's if AI vs AI)
+		var eff_delta: float = last_d if (pid != def_id) else -last_d
+		var is_advancing: bool = (eff_delta >= 0.0)
+		var trend_txt: String = "▲ AVANÇANDO (%+.0f%%)" % eff_delta if is_advancing else "▼ RECUANDO (%.0f%%)" % eff_delta
+		var trend_col: Color = pal["ok"] as Color if (player_involved and is_advancing) else (pal["danger"] as Color if player_involved else pal["warn"] as Color)
+
+		var wcard: PanelContainer = PanelContainer.new()
+		wcard.name = "FreeWarFrontCard_%s" % wid
+		wcard.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(3, 14, 14, 12, 0.90, trend_col))
+		_drawer_content.add_child(wcard)
+
+		var wvb: VBoxContainer = VBoxContainer.new()
+		wvb.add_theme_constant_override("separation", 8)
+		wcard.add_child(wvb)
+
+		var tag_w: String = " · CAPITAL" if bool(w.get("is_homeland_assault", false)) else (" · RECONQUISTA" if bool(w.get("is_reclamation", false)) else "")
+		if player_involved:
+			var is_player_defending: bool = (pid == def_id)
+			var role_badge: PanelContainer = PanelContainer.new()
+			role_badge.name = "FreeWarRoleBadge_%s" % wid
+			var rb_sb: StyleBoxFlat = StyleBoxFlat.new()
+			rb_sb.bg_color = Color(0.86, 0.16, 0.16, 0.28) if is_player_defending else Color(0.92, 0.48, 0.14, 0.24)
+			rb_sb.set_border_width_all(1)
+			rb_sb.border_color = pal["danger"] as Color if is_player_defending else pal["warn"] as Color
+			rb_sb.set_corner_radius_all(10)
+			rb_sb.content_margin_left = 10
+			rb_sb.content_margin_right = 10
+			rb_sb.content_margin_top = 4
+			rb_sb.content_margin_bottom = 4
+			role_badge.add_theme_stylebox_override("panel", rb_sb)
+			var rb_lbl: Label = Label.new()
+			rb_lbl.text = "ALERTA: VOCÊ ESTÁ SENDO INVADIDO EM %s!" % str(target_td.get("name", target_tid)).to_upper() if is_player_defending else "INVASÃO ATIVA: VOCÊ ESTÁ ATACANDO %s" % str(target_td.get("name", target_tid)).to_upper()
+			rb_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			rb_lbl.add_theme_font_size_override("font_size", 22)
+			rb_lbl.add_theme_color_override("font_color", pal["danger"] as Color if is_player_defending else pal["warn"] as Color)
+			role_badge.add_child(rb_lbl)
+			wvb.add_child(role_badge)
+
 		var wl: Label = Label.new()
-		var tag_w: String = " [TERRITÓRIO NATAL]" if bool(w.get("is_homeland_assault", false)) else (" [CONTRA-INVASÃO]" if bool(w.get("is_reclamation", false)) else "")
-		wl.text = "%s x %s por %s%s (Avanço %.0f%%)" % [
-			state.get_nation_name(str(w["attacker_id"])),
-			state.get_nation_name(str(w["defender_id"])),
-			str((state.territories.get(str(w["target_territory_id"]), {}) as Dictionary).get("name", "")),
-			tag_w,
-			float(w.get("progress", 0.0))
+		wl.text = "%s (%d div) × %s (%d div) · Alvo: %s%s" % [
+			state.get_nation_name(att_id),
+			att_divs,
+			state.get_nation_name(def_id),
+			def_divs,
+			str(target_td.get("name", target_tid)),
+			tag_w
 		]
 		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		wl.add_theme_font_size_override("font_size", 22)
-		wl.add_theme_color_override("font_color", pal["danger"] as Color)
-		_drawer_content.add_child(wl)
+		wl.add_theme_color_override("font_color", pal["text_primary"] as Color)
+		wvb.add_child(wl)
+
+		var st_row: HBoxContainer = HBoxContainer.new()
+		st_row.add_theme_constant_override("separation", 8)
+		wvb.add_child(st_row)
+
+		var prog_lbl: Label = Label.new()
+		prog_lbl.text = "Frente: %+.0f%%" % prog
+		prog_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prog_lbl.add_theme_font_size_override("font_size", 22)
+		prog_lbl.add_theme_color_override("font_color", pal["accent"] as Color)
+		st_row.add_child(prog_lbl)
+
+		var trend_lbl: Label = Label.new()
+		trend_lbl.name = "FreeWarTrendLabel_%s" % wid
+		trend_lbl.text = trend_txt
+		trend_lbl.add_theme_font_size_override("font_size", 22)
+		trend_lbl.add_theme_color_override("font_color", trend_col)
+		st_row.add_child(trend_lbl)
+
+		var norm_bar: float = clampf((prog + 100.0) * 0.5, 0.0, 100.0)
+		wvb.add_child(GradientProgressBarScript.new().setup(norm_bar, 100.0, "emerald" if (player_involved and is_advancing) else "coral", -1.0, 12.0))
+
+		if player_involved:
+			var tac_row: HBoxContainer = HBoxContainer.new()
+			tac_row.add_theme_constant_override("separation", 6)
+			wvb.add_child(tac_row)
+
+			var b_w_minus: Button = _make_action_btn("−1 DIV", pal["text_secondary"] as Color, 22, 76)
+			b_w_minus.name = "FreeWarDivMinusBtn_%s" % wid
+			b_w_minus.pressed.connect(func() -> void:
+				var r: Dictionary = TerritoryControlSystemScript.reallocate_war_divisions(state, pid, wid, -1)
+				if bool(r.get("ok", false)):
+					_autosave_occasion("realocacao_frente")
+				_show_feedback(str(r.get("message", "")))
+				refresh_all()
+			)
+			tac_row.add_child(b_w_minus)
+
+			var b_w_plus: Button = _make_action_btn("+1 DIV", pal["accent"] as Color, 22, 76)
+			b_w_plus.name = "FreeWarDivPlusBtn_%s" % wid
+			b_w_plus.pressed.connect(func() -> void:
+				var r: Dictionary = TerritoryControlSystemScript.reallocate_war_divisions(state, pid, wid, 1)
+				if bool(r.get("ok", false)):
+					_autosave_occasion("realocacao_frente")
+				_show_feedback(str(r.get("message", "")))
+				refresh_all()
+			)
+			tac_row.add_child(b_w_plus)
+
+			var b_w_max: Button = _make_action_btn("MÁX", pal["ok"] as Color, 22, 76)
+			b_w_max.name = "FreeWarDivMaxBtn_%s" % wid
+			b_w_max.pressed.connect(func() -> void:
+				var r: Dictionary = TerritoryControlSystemScript.assign_max_war_divisions(state, pid, wid)
+				if bool(r.get("ok", false)):
+					_autosave_occasion("realocacao_frente")
+				_show_feedback(str(r.get("message", "")))
+				refresh_all()
+			)
+			tac_row.add_child(b_w_max)
+
+			var b_w_off: Button = _make_action_btn("OFENSIVA", pal["warn"] as Color, 22, 76)
+			b_w_off.name = "FreeWarOffensiveBtn_%s" % wid
+			b_w_off.pressed.connect(func() -> void:
+				var r: Dictionary = TerritoryControlSystemScript.launch_war_offensive(state, pid, wid)
+				if bool(r.get("ok", false)):
+					_autosave_occasion("ofensiva_militar")
+				_show_feedback(str(r.get("message", "")))
+				refresh_all()
+			)
+			tac_row.add_child(b_w_off)
+
+			var peace_row: HBoxContainer = HBoxContainer.new()
+			peace_row.add_theme_constant_override("separation", 8)
+			wvb.add_child(peace_row)
+
+			var b_cease: Button = _make_action_btn("CESSAR-FOGO", pal["ok"] as Color, 22, 78)
+			b_cease.name = "FreeWarCeasefireBtn_%s" % wid
+			b_cease.pressed.connect(func() -> void:
+				var r: Dictionary = TerritoryControlSystemScript.propose_peace_or_ceasefire(state, pid, wid, false)
+				if bool(r.get("ok", false)):
+					_autosave_occasion("cessar_fogo")
+					if _living_3d != null:
+						var opp_c: String = def_id if pid == att_id else att_id
+						_living_3d.call("spawn_diplomatic_flight", pid, opp_c)
+				_show_feedback(str(r.get("message", "")))
+				refresh_all()
+			)
+			peace_row.add_child(b_cease)
+
+			var b_peace_pay: Button = _make_action_btn("PAZ NEGOCIADA ($25M)", pal["accent"] as Color, 22, 78)
+			b_peace_pay.name = "FreeWarNegotiatedPeaceBtn_%s" % wid
+			b_peace_pay.pressed.connect(func() -> void:
+				var r: Dictionary = TerritoryControlSystemScript.propose_peace_or_ceasefire(state, pid, wid, true)
+				if bool(r.get("ok", false)):
+					_autosave_occasion("paz_negociada")
+					if _living_3d != null:
+						var opp_c2: String = def_id if pid == att_id else att_id
+						_living_3d.call("spawn_diplomatic_flight", pid, opp_c2)
+				_show_feedback(str(r.get("message", "")))
+				refresh_all()
+			)
+			peace_row.add_child(b_peace_pay)
 
 	if not state.recent_events.is_empty():
 		_drawer_content.add_child(TacticalDividerScript.new().setup("BOLETIM GEOPOLÍTICO", 3))
@@ -2186,73 +2654,417 @@ func _refresh_drawer() -> void:
 	UIFxScript.enable_touch_scroll_passthrough(_drawer_content)
 
 
+func _refresh_war_alert_banner() -> void:
+	if _war_alert_banner == null or _war_alert_vbox == null or state == null:
+		return
+	for ch: Node in _war_alert_vbox.get_children():
+		_war_alert_vbox.remove_child(ch)
+		ch.queue_free()
+
+	var pid: String = state.player_country_id
+	var player_wars: Array[Dictionary] = []
+	var under_attack: bool = false
+	for w_v: Variant in state.active_wars:
+		var w: Dictionary = w_v as Dictionary
+		if str(w.get("status", "")) != "active":
+			continue
+		var att_id: String = str(w.get("attacker_id", ""))
+		var def_id: String = str(w.get("defender_id", ""))
+		if att_id == pid or def_id == pid:
+			player_wars.append(w)
+			if def_id == pid:
+				under_attack = true
+
+	if player_wars.is_empty():
+		_war_alert_banner.visible = false
+		return
+
+	var pal: Dictionary = HollowayThemeScript.get_era_palette(3)
+	var disp_f: Font = HollowayThemeScript.get_font_display(3)
+	var mono_f: Font = HollowayThemeScript.get_font_mono()
+	var accent_c: Color = pal["danger"] as Color if under_attack else pal["warn"] as Color
+	_war_alert_banner.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(3, 16, 14, 10, 0.94, accent_c))
+	_war_alert_banner.visible = true
+
+	# Prioriza alertas de defesa (sendo invadido) no topo!
+	player_wars.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var a_def: int = 1 if str(a.get("defender_id", "")) == pid else 0
+		var b_def: int = 1 if str(b.get("defender_id", "")) == pid else 0
+		return a_def > b_def
+	)
+
+	var w0: Dictionary = player_wars[0]
+	var att0: String = str(w0.get("attacker_id", ""))
+	var def0: String = str(w0.get("defender_id", ""))
+	var tgt0: String = str(w0.get("target_territory_id", ""))
+	var td0: Dictionary = state.territories.get(tgt0, {}) as Dictionary
+	var is_def0: bool = (def0 == pid)
+	var att_divs: int = int(w0.get("attacker_divisions", 1))
+	var def_divs: int = int(td0.get("garrison_divisions", 0))
+	var prog: float = float(w0.get("progress", 0.0))
+	var last_d: float = float(w0.get("last_delta", 0.0))
+	var eff_d: float = -last_d if is_def0 else last_d
+	var trend_s: String = "▲ AVANÇANDO" if eff_d >= 0.0 else "▼ RECUANDO"
+
+	var top_r: HBoxContainer = HBoxContainer.new()
+	top_r.add_theme_constant_override("separation", 8)
+	_war_alert_vbox.add_child(top_r)
+
+	var ic: TextureRect = IconRegistryScript.make_icon_rect("shield" if is_def0 else "sword", 26, accent_c)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_r.add_child(ic)
+
+	var title_l: Label = Label.new()
+	title_l.name = "FreeWarAlertTitle"
+	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var extra_cnt: String = " (+%d)" % (player_wars.size() - 1) if player_wars.size() > 1 else ""
+	title_l.text = ("ALERTA: VOCÊ ESTÁ SENDO INVADIDO EM %s!%s" if is_def0 else "INVASÃO ATIVA: ATACANDO %s%s") % [
+		str(td0.get("name", tgt0)).to_upper(), extra_cnt
+	]
+	title_l.add_theme_font_size_override("font_size", 22)
+	title_l.add_theme_color_override("font_color", accent_c)
+	if disp_f != null:
+		title_l.add_theme_font_override("font", disp_f)
+	top_r.add_child(title_l)
+
+	var focus_btn: Button = Button.new()
+	focus_btn.name = "FreeWarAlertCommandBtn"
+	focus_btn.text = "DEFENDER" if is_def0 else "COMANDAR"
+	focus_btn.custom_minimum_size = Vector2(150, 52)
+	focus_btn.add_theme_font_size_override("font_size", 22)
+	UIFxScript.style_primary(focus_btn, 3, accent_c, false, 10, 4, 12)
+	var cap_tgt: String = tgt0
+	focus_btn.pressed.connect(func() -> void:
+		selected_territory_id = cap_tgt
+		_focus_territory(cap_tgt, false)
+		_sheet_manual_hold = true
+		set_sheet_expand_ratio(0.85, false)
+		refresh_all()
+	)
+	top_r.add_child(focus_btn)
+
+	var sub_l: Label = Label.new()
+	sub_l.text = "%s (%d div) × %s (%d div) · Frente %+.0f%% · %s" % [
+		state.get_nation_name(att0), att_divs, state.get_nation_name(def0), def_divs, prog, trend_s
+	]
+	sub_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub_l.add_theme_font_size_override("font_size", 22)
+	sub_l.add_theme_color_override("font_color", pal["text_primary"] as Color)
+	if mono_f != null:
+		sub_l.add_theme_font_override("font", mono_f)
+	_war_alert_vbox.add_child(sub_l)
+
+	var norm_p: float = clampf((prog + 100.0) * 0.5, 0.0, 100.0)
+	_war_alert_vbox.add_child(GradientProgressBarScript.new().setup(norm_p, 100.0, "emerald" if eff_d >= 0.0 else "coral", -1.0, 10.0))
+
+
 # =============================================================================
-# TAB 3: PAÍS (ORÇAMENTO + PREVISÃO ECONÔMICA + REFINARIAS + MERCADO + AUTOMAÇÃO)
+# TAB 3: PAÍS (PARIDADE COMPLETA COM O MODO HISTÓRIA: TELEMETRIA, PILARES,
+#        ORÇAMENTO POR SETOR + POSTURA FISCAL, REFINARIAS, MERCADO & TRATADOS)
 # =============================================================================
+func _adjust_free_budget_sector(sector_key: String, delta_pct: int) -> void:
+	if state == null:
+		return
+	var b: Dictionary = (state.budget as Dictionary).duplicate(true)
+	var keys: Array[String] = ["defense", "industry", "health", "science"]
+	var cur: int = int(b.get(sector_key, 25))
+	var next_val: int = clampi(cur + delta_pct, 5, 70)
+	var diff: int = next_val - cur
+	if diff == 0:
+		return
+	b[sector_key] = next_val
+	var remaining: int = -diff
+	var guard: int = 0
+	while remaining != 0 and guard < 40:
+		guard += 1
+		var step_dir: int = 1 if remaining > 0 else -1
+		var progressed: bool = false
+		for k: String in keys:
+			if k == sector_key or remaining == 0:
+				continue
+			var v: int = int(b.get(k, 25))
+			var cand: int = clampi(v + step_dir, 5, 70)
+			if cand != v:
+				b[k] = cand
+				remaining -= step_dir
+				progressed = true
+		if not progressed:
+			break
+	var r: Dictionary = FreeModeNationalOpsScript.set_budget(
+		state,
+		int(b.get("defense", 25)),
+		int(b.get("industry", 25)),
+		int(b.get("health", 25)),
+		int(b.get("science", 25)),
+		float(b.get("spending_rate", 1.0))
+	)
+	if bool(r.get("ok", false)):
+		_autosave_occasion("orcamento")
+	_show_feedback(str(r.get("message", "")))
+	refresh_all()
+
+
+func _add_free_pillar_bar(parent: VBoxContainer, label_txt: String, val_f: float, warn_at: float, preset_name: String, pal: Dictionary, mono_f: Font) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	parent.add_child(row)
+	var l1: Label = Label.new()
+	l1.text = label_txt
+	l1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l1.add_theme_font_size_override("font_size", 24)
+	l1.add_theme_color_override("font_color", pal["text_primary"] as Color)
+	row.add_child(l1)
+
+	var l2: Label = Label.new()
+	l2.text = "%.0f / 100" % val_f
+	l2.add_theme_font_size_override("font_size", 24)
+	l2.add_theme_color_override("font_color", pal["danger"] as Color if val_f < warn_at else pal["accent"] as Color)
+	if mono_f != null:
+		l2.add_theme_font_override("font", mono_f)
+	row.add_child(l2)
+
+	parent.add_child(GradientProgressBarScript.new().setup(val_f, 100.0, preset_name, -1.0, 14.0))
+
+
+func _make_free_stock_col(icon_key: String, val_f: float, tag_txt: String, col: Color, mono_f: Font) -> PanelContainer:
+	var p: PanelContainer = PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.08, 0.14, 0.72)
+	sb.set_border_width_all(1)
+	sb.border_color = Color(col.r, col.g, col.b, 0.35)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	p.add_theme_stylebox_override("panel", sb)
+
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 4)
+	p.add_child(vb)
+
+	var ic: TextureRect = IconRegistryScript.make_icon_rect(icon_key, 26, col)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(ic)
+
+	var vl: Label = Label.new()
+	vl.text = "%.0f" % val_f
+	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vl.add_theme_font_size_override("font_size", 26)
+	vl.add_theme_color_override("font_color", Color("#F5FAFF"))
+	if mono_f != null:
+		vl.add_theme_font_override("font", mono_f)
+	vb.add_child(vl)
+
+	var tl: Label = Label.new()
+	tl.text = tag_txt
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tl.add_theme_font_size_override("font_size", 22)
+	tl.add_theme_color_override("font_color", col)
+	if mono_f != null:
+		tl.add_theme_font_override("font", mono_f)
+	vb.add_child(tl)
+	return p
+
+
 func _refresh_country_tab() -> void:
 	for ch: Node in _country_box.get_children():
 		_country_box.remove_child(ch)
 		ch.queue_free()
 
 	var pal: Dictionary = HollowayThemeScript.get_era_palette(3)
+	var era_accent: Color = pal["accent"] as Color
+	var sec_accent: Color = pal["accent_secondary"] as Color
+	var ok_col: Color = pal["ok"] as Color
+	var warn_col: Color = pal["warn"] as Color
+	var dng_col: Color = pal["danger"] as Color
 	var disp_f: Font = HollowayThemeScript.get_font_display(3)
+	var mono_f: Font = HollowayThemeScript.get_font_mono()
 	var pid: String = state.player_country_id
 	var pn: Dictionary = state.nations.get(pid, {}) as Dictionary
 	var prev: Dictionary = FreeModeNationalOpsScript.preview_player_economy(state)
 
-	_add_tab_header(_country_box, "GESTÃO DO PAÍS · %s" % str(pn.get("name", "")).to_upper(), "country", pal, disp_f)
+	_add_tab_header(_country_box, "GESTÃO NACIONAL · %s" % str(pn.get("name", "")).to_upper(), "country", pal, disp_f)
 
-	var prev_card: PanelContainer = PanelContainer.new()
-	prev_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(3, 16, 18, 14, 0.88, pal["accent"] as Color))
-	_country_box.add_child(prev_card)
-	var pv: VBoxContainer = VBoxContainer.new()
-	pv.add_theme_constant_override("separation", 6)
-	prev_card.add_child(pv)
+	var sub_l: Label = Label.new()
+	sub_l.text = "Telemetria econômica, pilares do Estado, orçamento por setor, refinarias e mercado global."
+	sub_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub_l.add_theme_font_size_override("font_size", 22)
+	sub_l.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+	_country_box.add_child(sub_l)
 
+	# 1. Cartão de Balanço Fiscal Previsto (igual ao Modo História!)
+	var gross_rev: float = float(prev.get("gross_revenue", 0.0))
+	var upkeep_v: float = float(prev.get("upkeep", 0.0))
+	var overext_v: float = float(prev.get("overextension", 0.0))
 	var net_v: float = float(prev.get("net_treasury", 0.0))
-	var p_lbl: Label = Label.new()
-	p_lbl.text = "PREVISÃO DO TRIMESTRE: Receita +$ %.1fM | Manutenção -$ %.1fM | Saldo: %s$ %.1fM | +%.0f P&D" % [
-		float(prev.get("gross_revenue", 0.0)),
-		float(prev.get("upkeep", 0.0)),
-		"+" if net_v >= 0.0 else "-",
-		absf(net_v),
-		float(prev.get("research_points_gain", 0.0))
-	]
-	p_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	p_lbl.add_theme_font_size_override("font_size", 23)
-	p_lbl.add_theme_color_override("font_color", pal["ok"] as Color if net_v >= 0.0 else pal["danger"] as Color)
-	pv.add_child(p_lbl)
+	var rp_gain: float = float(prev.get("research_points_gain", 0.0))
+	var net_col: Color = ok_col if net_v >= 0.0 else dng_col
 
-	var st_lbl: Label = Label.new()
-	st_lbl.text = "Indústria %.0f · Saúde %.0f · Pesquisa %.0f · Aprovação %.0f%% · Quebras de Pacto: %d" % [
-		float(pn.get("industry", 50.0)),
-		float(pn.get("health", 60.0)),
-		float(pn.get("research", 50.0)),
-		float(pn.get("approval", 60.0)),
-		int(pn.get("pact_breaker_count", 0))
-	]
-	st_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	st_lbl.add_theme_font_size_override("font_size", 22)
-	st_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
-	pv.add_child(st_lbl)
+	var fiscal_card: PanelContainer = PanelContainer.new()
+	fiscal_card.name = "FiscalForecastCard"
+	fiscal_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(3, false, 20, dng_col if net_v < 0.0 else era_accent, 16))
+	_country_box.add_child(fiscal_card)
 
-	# Budget Presets + Pillars
-	_country_box.add_child(TacticalDividerScript.new().setup("ORÇAMENTO NACIONAL (100%)", 3))
+	var fv: VBoxContainer = VBoxContainer.new()
+	fv.add_theme_constant_override("separation", 8)
+	fiscal_card.add_child(fv)
+
+	var fh_row: HBoxContainer = HBoxContainer.new()
+	fh_row.add_theme_constant_override("separation", 10)
+	fv.add_child(fh_row)
+
+	var f_ic: TextureRect = IconRegistryScript.make_icon_rect("treasury", 30, era_accent)
+	f_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	fh_row.add_child(f_ic)
+
+	var fh_lbl: Label = Label.new()
+	fh_lbl.text = "BALANÇO FISCAL PREVISTO"
+	fh_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fh_lbl.add_theme_font_size_override("font_size", 26)
+	fh_lbl.add_theme_color_override("font_color", era_accent)
+	if disp_f != null:
+		fh_lbl.add_theme_font_override("font", disp_f)
+	fh_row.add_child(fh_lbl)
+
+	var net_lbl: Label = Label.new()
+	net_lbl.text = "%s$ %.1fM/T" % ["+" if net_v >= 0.0 else "-", absf(net_v)]
+	net_lbl.add_theme_font_size_override("font_size", 32)
+	net_lbl.add_theme_color_override("font_color", net_col)
+	if mono_f != null:
+		net_lbl.add_theme_font_override("font", mono_f)
+	fh_row.add_child(net_lbl)
+
+	var eq_lbl: Label = Label.new()
+	eq_lbl.text = "Receita +$ %.1fM  −  Manutenção $ %.1fM  =  Saldo %s$ %.1fM  ·  +%.0f P&D/T" % [
+		gross_rev, upkeep_v, "+" if net_v >= 0.0 else "-", absf(net_v), rp_gain
+	]
+	eq_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	eq_lbl.add_theme_font_size_override("font_size", 22)
+	eq_lbl.add_theme_color_override("font_color", pal["text_secondary"] as Color)
+	if mono_f != null:
+		eq_lbl.add_theme_font_override("font", mono_f)
+	fv.add_child(eq_lbl)
+
+	if overext_v > 0.0 or int(pn.get("pact_breaker_count", 0)) > 0:
+		var note_parts: Array[String] = []
+		if overext_v > 0.0:
+			note_parts.append("Sobrecarga Territorial: -$ %.1fM/T" % overext_v)
+		if int(pn.get("pact_breaker_count", 0)) > 0:
+			note_parts.append("Quebras de Pacto: %d" % int(pn.get("pact_breaker_count", 0)))
+		var note_l: Label = Label.new()
+		note_l.text = " · ".join(PackedStringArray(note_parts))
+		note_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note_l.add_theme_font_size_override("font_size", 22)
+		note_l.add_theme_color_override("font_color", warn_col)
+		fv.add_child(note_l)
+
+	# 2. Cartão de Pilares Nacionais & Estoques (4 colunas simétricas, igual ao Modo História!)
+	var pillars_card: PanelContainer = PanelContainer.new()
+	pillars_card.name = "PillarsForecastCard"
+	pillars_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(3, false, 20, Color(0, 0, 0, 0), 16))
+	_country_box.add_child(pillars_card)
+
+	var pv: VBoxContainer = VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 10)
+	pillars_card.add_child(pv)
+
+	pv.add_child(TacticalDividerScript.new().setup("LEITURA DOS PILARES & ESTOQUES", 3, era_accent))
+	_add_free_pillar_bar(pv, "Saúde Pública", float(pn.get("health", 60.0)), 45.0, "emerald", pal, mono_f)
+	_add_free_pillar_bar(pv, "Nível Industrial", float(pn.get("industry", 50.0)), 30.0, "gold", pal, mono_f)
+	_add_free_pillar_bar(pv, "Pesquisa (P&D)", float(pn.get("research", 50.0)), 25.0, "cyan", pal, mono_f)
+	_add_free_pillar_bar(pv, "Aprovação Popular", float(pn.get("approval", 60.0)), 40.0, "emerald", pal, mono_f)
+
+	var stk: Dictionary = pn.get("stockpile", {}) as Dictionary
+	var stock_row: HBoxContainer = HBoxContainer.new()
+	stock_row.add_theme_constant_override("separation", 10)
+	pv.add_child(stock_row)
+	stock_row.add_child(_make_free_stock_col("ore", float(stk.get("ore", 0.0)), "MIN", era_accent, mono_f))
+	stock_row.add_child(_make_free_stock_col("oil", float(stk.get("oil", 0.0)), "PET", warn_col, mono_f))
+	stock_row.add_child(_make_free_stock_col("food", float(stk.get("food", 0.0)), "ALI", ok_col, mono_f))
+	stock_row.add_child(_make_free_stock_col("science", float(pn.get("research_points", 0.0)), "P&D", sec_accent, mono_f))
+
+	# 3. Controle Orçamentário Completo por Setor (Barras + Botões -5% / +5% + Presets + Postura Fiscal!)
+	var budget_card: PanelContainer = PanelContainer.new()
+	budget_card.name = "FreeBudgetAllocationCard"
+	budget_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(3, false, 20, Color(0, 0, 0, 0), 16))
+	_country_box.add_child(budget_card)
+
+	var bv: VBoxContainer = VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 12)
+	budget_card.add_child(bv)
+
+	bv.add_child(TacticalDividerScript.new().setup("CONTROLE ORÇAMENTÁRIO (SOMA = 100%)", 3, era_accent))
 	var b_cur: Dictionary = state.budget
-	var b_lbl: Label = Label.new()
-	b_lbl.text = "Defesa %d%% · Indústria %d%% · Saúde %d%% · Ciência %d%%" % [
-		int(b_cur.get("defense", 25)),
-		int(b_cur.get("industry", 25)),
-		int(b_cur.get("health", 25)),
-		int(b_cur.get("science", 25))
-	]
-	b_lbl.add_theme_font_size_override("font_size", 24)
-	b_lbl.add_theme_color_override("font_color", pal["accent"] as Color)
-	_country_box.add_child(b_lbl)
+	for s_v: Variant in [
+		{"key": "defense", "label": "Defesa & Forças Armadas", "col": dng_col, "preset": "coral"},
+		{"key": "industry", "label": "Indústria & Siderurgia", "col": warn_col, "preset": "gold"},
+		{"key": "health", "label": "Saúde & Saneamento", "col": ok_col, "preset": "emerald"},
+		{"key": "science", "label": "Ciência & P&D Militar", "col": era_accent, "preset": "cyan"}
+	]:
+		var s: Dictionary = s_v as Dictionary
+		var skey: String = str(s["key"])
+		var pct: int = int(b_cur.get(skey, 25))
+		var scol: Color = s["col"] as Color
+
+		var rail_h: HBoxContainer = HBoxContainer.new()
+		rail_h.add_theme_constant_override("separation", 12)
+		bv.add_child(rail_h)
+
+		var mcol: VBoxContainer = VBoxContainer.new()
+		mcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mcol.alignment = BoxContainer.ALIGNMENT_CENTER
+		mcol.add_theme_constant_override("separation", 6)
+		rail_h.add_child(mcol)
+
+		var tr_row: HBoxContainer = HBoxContainer.new()
+		mcol.add_child(tr_row)
+		var sl: Label = Label.new()
+		sl.text = str(s["label"])
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.add_theme_font_size_override("font_size", 23)
+		sl.add_theme_color_override("font_color", pal["text_primary"] as Color)
+		tr_row.add_child(sl)
+
+		var pl: Label = Label.new()
+		pl.text = "%d%%" % pct
+		pl.add_theme_font_size_override("font_size", 26)
+		pl.add_theme_color_override("font_color", scol)
+		if mono_f != null:
+			pl.add_theme_font_override("font", mono_f)
+		tr_row.add_child(pl)
+
+		mcol.add_child(GradientProgressBarScript.new().setup(float(pct), 70.0, str(s["preset"]), -1.0, 16.0))
+
+		var st_box: HBoxContainer = HBoxContainer.new()
+		st_box.add_theme_constant_override("separation", 6)
+		rail_h.add_child(st_box)
+
+		var b_min: Button = Button.new()
+		b_min.name = "FreeBudgetMinus_%s" % skey
+		b_min.text = "−"
+		b_min.custom_minimum_size = Vector2(74, 78)
+		b_min.add_theme_font_size_override("font_size", 32)
+		UIFxScript.style_secondary(b_min, 3, HollowayThemeScript.BORDER_TECH, pal["text_primary"] as Color, 4, 4, 12)
+		var cap_k1: String = skey
+		b_min.pressed.connect(func() -> void: _adjust_free_budget_sector(cap_k1, -5))
+		st_box.add_child(b_min)
+
+		var b_pls: Button = Button.new()
+		b_pls.name = "FreeBudgetPlus_%s" % skey
+		b_pls.text = "+"
+		b_pls.custom_minimum_size = Vector2(74, 78)
+		b_pls.add_theme_font_size_override("font_size", 32)
+		UIFxScript.style_secondary(b_pls, 3, scol, scol, 4, 4, 12)
+		var cap_k2: String = skey
+		b_pls.pressed.connect(func() -> void: _adjust_free_budget_sector(cap_k2, 5))
+		st_box.add_child(b_pls)
 
 	var preset_row: HBoxContainer = HBoxContainer.new()
 	preset_row.add_theme_constant_override("separation", 8)
-	_country_box.add_child(preset_row)
+	bv.add_child(preset_row)
 	for pr_v: Variant in [
 		{"lbl": "EQUILIBRADO", "v": [25, 25, 25, 25]},
 		{"lbl": "GUERRA", "v": [45, 25, 15, 15]},
@@ -2261,80 +3073,158 @@ func _refresh_country_tab() -> void:
 	]:
 		var pr: Dictionary = pr_v as Dictionary
 		var arr: Array = pr["v"] as Array
-		var pb: Button = _make_action_btn(str(pr["lbl"]), pal["accent"] as Color, 22, 82)
+		var pb: Button = _make_action_btn(str(pr["lbl"]), era_accent, 22, 74)
 		pb.pressed.connect(func() -> void:
-			var r: Dictionary = FreeModeNationalOpsScript.set_budget(state, int(arr[0]), int(arr[1]), int(arr[2]), int(arr[3]))
+			var r: Dictionary = FreeModeNationalOpsScript.set_budget(state, int(arr[0]), int(arr[1]), int(arr[2]), int(arr[3]), float(state.budget.get("spending_rate", 1.0)))
+			if bool(r.get("ok", false)):
+				_autosave_occasion("orcamento")
 			_show_feedback(str(r.get("message", "")))
 			refresh_all()
 		)
 		preset_row.add_child(pb)
 
-	# Safe Fiscal Auto-Recruitment Control (Preserves Monetary Stability!)
-	_country_box.add_child(TacticalDividerScript.new().setup("AUTOMAÇÃO MILITAR & TRAVA FISCAL", 3))
-	var ar_on: bool = bool(state.auto_recruit_config.get("enabled", false))
-	var ar_tgt: int = int(state.auto_recruit_config.get("target_divisions", 12))
-	var ar_res: float = float(state.auto_recruit_config.get("min_treasury_reserve", 40.0))
-	var ar_lbl: Label = Label.new()
-	ar_lbl.text = "Auto-Recrutamento: %s · Meta: %d divisões · Reserva Monetária Protegida: $ %.0fM (só recruta com saldo positivo >= +$ 2M)" % [
-		"ATIVO" if ar_on else "DESATIVADO", ar_tgt, ar_res
-	]
-	ar_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ar_lbl.add_theme_font_size_override("font_size", 22)
-	ar_lbl.add_theme_color_override("font_color", pal["ok"] as Color if ar_on else pal["text_secondary"] as Color)
-	_country_box.add_child(ar_lbl)
+	bv.add_child(TacticalDividerScript.new().setup("POSTURA FISCAL DO ESTADO", 3, pal["text_secondary"] as Color))
+	var rate_row: HBoxContainer = HBoxContainer.new()
+	rate_row.add_theme_constant_override("separation", 8)
+	bv.add_child(rate_row)
+	var cur_rate: float = float(b_cur.get("spending_rate", 1.0))
+	for rt_v: Variant in [
+		{"val": 0.85, "lbl": "AUSTERIDADE\n0.85×"},
+		{"val": 1.0, "lbl": "PADRÃO\n1.00×"},
+		{"val": 1.2, "lbl": "EMERGÊNCIA\n1.20×"}
+	]:
+		var rt: Dictionary = rt_v as Dictionary
+		var r_val: float = float(rt["val"])
+		var is_sel: bool = is_equal_approx(cur_rate, r_val)
+		var rb: Button = Button.new()
+		rb.text = str(rt["lbl"])
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rb.custom_minimum_size = Vector2(0, 88)
+		rb.add_theme_font_size_override("font_size", 22)
+		if disp_f != null:
+			rb.add_theme_font_override("font", disp_f)
+		if is_sel:
+			UIFxScript.style_primary(rb, 3, era_accent, true, 10, 8, 14)
+		else:
+			UIFxScript.style_secondary(rb, 3, HollowayThemeScript.BORDER_TECH, pal["text_secondary"] as Color, 10, 8, 14)
+		rb.pressed.connect(func() -> void:
+			var r: Dictionary = FreeModeNationalOpsScript.set_budget(
+				state,
+				int(state.budget.get("defense", 25)),
+				int(state.budget.get("industry", 25)),
+				int(state.budget.get("health", 25)),
+				int(state.budget.get("science", 25)),
+				r_val
+			)
+			if bool(r.get("ok", false)):
+				_autosave_occasion("postura_fiscal")
+			_show_feedback(str(r.get("message", "")))
+			refresh_all()
+		)
+		rate_row.add_child(rb)
 
-	var ar_row: HBoxContainer = HBoxContainer.new()
-	ar_row.add_theme_constant_override("separation", 8)
-	_country_box.add_child(ar_row)
-	var ar_toggle: Button = _make_action_btn("DESATIVAR AUTO-RECRUT." if ar_on else "ATIVAR AUTO-RECRUT.", pal["ok"] as Color if not ar_on else pal["warn"] as Color, 22, 84)
-	ar_toggle.pressed.connect(func() -> void: _on_auto_recruit_changed(not ar_on, ar_tgt))
-	ar_row.add_child(ar_toggle)
-	var ar_dec: Button = _make_action_btn("META −2", pal["text_secondary"] as Color, 22, 84)
-	ar_dec.pressed.connect(func() -> void: _on_auto_recruit_changed(ar_on, maxi(4, ar_tgt - 2)))
-	ar_row.add_child(ar_dec)
-	var ar_inc: Button = _make_action_btn("META +2", pal["accent"] as Color, 22, 84)
-	ar_inc.pressed.connect(func() -> void: _on_auto_recruit_changed(ar_on, mini(40, ar_tgt + 2)))
-	ar_row.add_child(ar_inc)
+	# 4. Programa Nacional de Indústria Petrolífera & Mercado Global
+	var oil_card: PanelContainer = PanelContainer.new()
+	oil_card.name = "FreeOilAndMarketCard"
+	oil_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(3, false, 20, warn_col, 16))
+	_country_box.add_child(oil_card)
+	var ov: VBoxContainer = VBoxContainer.new()
+	ov.add_theme_constant_override("separation", 10)
+	oil_card.add_child(ov)
 
-	# National Oil Industry & Global Market
-	_country_box.add_child(TacticalDividerScript.new().setup("INDÚSTRIA PETROLÍFERA & MERCADO GLOBAL", 3))
+	ov.add_child(TacticalDividerScript.new().setup("INDÚSTRIA PETROLÍFERA & MERCADO GLOBAL", 3, warn_col))
 	var oil_lv: int = state.oil_industry_level
+	var oil_bonus: float = FreeModeNationalOpsScript.OIL_UPGRADE_BONUS[clampi(oil_lv, 0, 3)]
+	var oil_info: Label = Label.new()
+	oil_info.text = "Refinarias Nacionais: Nível %d/3 · Produção Permanente: +%.0f PET por turno" % [oil_lv, oil_bonus]
+	oil_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	oil_info.add_theme_font_size_override("font_size", 22)
+	oil_info.add_theme_color_override("font_color", pal["text_primary"] as Color)
+	ov.add_child(oil_info)
+	ov.add_child(GradientProgressBarScript.new().setup(float(oil_lv), 3.0, "gold", -1.0, 14.0))
+
 	var oil_cost: float = FreeModeNationalOpsScript.OIL_UPGRADE_COSTS[mini(oil_lv, 2)]
 	var oil_btn: Button = _make_action_btn(
 		"INDÚSTRIA PETROLÍFERA MÁXIMA (3/3 · +10 PET/T)" if oil_lv >= 3 else "EXPANDIR REFINARIAS (NV %d→%d · $ %.0fM)" % [oil_lv, oil_lv + 1, oil_cost],
-		pal["warn"] as Color,
+		warn_col,
 		23,
-		90
+		88
 	)
 	oil_btn.disabled = (oil_lv >= 3)
-	IconRegistryScript.apply_button_icon(oil_btn, "refinery", pal["warn"] as Color)
+	IconRegistryScript.apply_button_icon(oil_btn, "refinery", warn_col)
 	oil_btn.pressed.connect(func() -> void:
 		var r: Dictionary = FreeModeNationalOpsScript.invest_oil_industry(state)
+		if bool(r.get("ok", false)):
+			_autosave_occasion("refinaria")
 		_show_feedback(str(r.get("message", "")))
 		refresh_all()
 	)
-	_country_box.add_child(oil_btn)
+	ov.add_child(oil_btn)
 
 	var mkt_row: HBoxContainer = HBoxContainer.new()
 	mkt_row.add_theme_constant_override("separation", 8)
-	_country_box.add_child(mkt_row)
+	ov.add_child(mkt_row)
 	for mk_v: Variant in [
-		{"k": "ore", "lbl": "+12 MIN · $18M", "c": pal["accent"] as Color},
-		{"k": "oil", "lbl": "+12 PET · $22M", "c": pal["warn"] as Color},
-		{"k": "food", "lbl": "+12 ALI · $16M", "c": pal["ok"] as Color}
+		{"k": "ore", "ic": "ore", "lbl": "+12 MIN · $18M", "c": era_accent},
+		{"k": "oil", "ic": "oil", "lbl": "+12 PET · $22M", "c": warn_col},
+		{"k": "food", "ic": "food", "lbl": "+12 ALI · $16M", "c": ok_col}
 	]:
 		var mk: Dictionary = mk_v as Dictionary
 		var rk: String = str(mk["k"])
 		var mb: Button = _make_action_btn(str(mk["lbl"]), mk["c"] as Color, 22, 86)
+		IconRegistryScript.apply_button_icon(mb, str(mk["ic"]), mk["c"] as Color, false, 24)
 		mb.pressed.connect(func() -> void:
 			var r: Dictionary = FreeModeNationalOpsScript.buy_market_lot(state, rk)
+			if bool(r.get("ok", false)):
+				_autosave_occasion("mercado_global")
 			_show_feedback(str(r.get("message", "")))
 			refresh_all()
 		)
 		mkt_row.add_child(mb)
 
-	# Active Treaties Ledger
-	_country_box.add_child(TacticalDividerScript.new().setup("TRATADOS ATIVOS & ROTAS COMERCIAIS", 3))
+	# 5. Automação Militar & Trava Fiscal (Modo Livre)
+	var ar_card: PanelContainer = PanelContainer.new()
+	ar_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(3, false, 20, ok_col, 16))
+	_country_box.add_child(ar_card)
+	var arv: VBoxContainer = VBoxContainer.new()
+	arv.add_theme_constant_override("separation", 10)
+	ar_card.add_child(arv)
+
+	arv.add_child(TacticalDividerScript.new().setup("AUTOMAÇÃO MILITAR & RESERVA SEGURA", 3, ok_col))
+	var ar_on: bool = bool(state.auto_recruit_config.get("enabled", false))
+	var ar_tgt: int = int(state.auto_recruit_config.get("target_divisions", 12))
+	var ar_res: float = float(state.auto_recruit_config.get("min_treasury_reserve", 40.0))
+	var ar_lbl: Label = Label.new()
+	ar_lbl.text = "Auto-Recrutamento: %s · Meta: %d divisões · Só recruta com Caixa acima de $ %.0fM e saldo positivo." % [
+		"ATIVO" if ar_on else "DESATIVADO", ar_tgt, ar_res
+	]
+	ar_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ar_lbl.add_theme_font_size_override("font_size", 22)
+	ar_lbl.add_theme_color_override("font_color", ok_col if ar_on else pal["text_secondary"] as Color)
+	arv.add_child(ar_lbl)
+
+	var ar_row: HBoxContainer = HBoxContainer.new()
+	ar_row.add_theme_constant_override("separation", 8)
+	arv.add_child(ar_row)
+	var ar_toggle: Button = _make_action_btn("DESATIVAR AUTO-RECRUT." if ar_on else "ATIVAR AUTO-RECRUT.", ok_col if not ar_on else warn_col, 22, 84)
+	ar_toggle.pressed.connect(func() -> void: _on_auto_recruit_changed(not ar_on, ar_tgt))
+	ar_row.add_child(ar_toggle)
+	var ar_dec: Button = _make_action_btn("META −2", pal["text_secondary"] as Color, 22, 84)
+	ar_dec.pressed.connect(func() -> void: _on_auto_recruit_changed(ar_on, maxi(4, ar_tgt - 2)))
+	ar_row.add_child(ar_dec)
+	var ar_inc: Button = _make_action_btn("META +2", era_accent, 22, 84)
+	ar_inc.pressed.connect(func() -> void: _on_auto_recruit_changed(ar_on, mini(40, ar_tgt + 2)))
+	ar_row.add_child(ar_inc)
+
+	# 6. Tratados Ativos & Rotas Comerciais
+	var tr_card: PanelContainer = PanelContainer.new()
+	tr_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(3, false, 20, sec_accent, 16))
+	_country_box.add_child(tr_card)
+	var trv: VBoxContainer = VBoxContainer.new()
+	trv.add_theme_constant_override("separation", 8)
+	tr_card.add_child(trv)
+
+	trv.add_child(TacticalDividerScript.new().setup("TRATADOS ATIVOS & ROTAS COMERCIAIS", 3, sec_accent))
 	var tr_found: int = 0
 	for tr_v: Variant in state.treaties:
 		var tr: Dictionary = tr_v as Dictionary
@@ -2347,18 +3237,18 @@ func _refresh_country_tab() -> void:
 		tr_found += 1
 		var other: String = pb if pa == pid else pa
 		var tl: Label = Label.new()
-		tl.text = "%s com %s (%d turnos restantes — rota mercante prioritária ativa)" % [str(tr.get("label", "Tratado")), state.get_nation_name(other), int(tr.get("turns_remaining", 1))]
+		tl.text = "%s com %s (%d turnos restantes — rota comercial prioritária ativa)" % [str(tr.get("label", "Tratado")), state.get_nation_name(other), int(tr.get("turns_remaining", 1))]
 		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tl.add_theme_font_size_override("font_size", 22)
-		tl.add_theme_color_override("font_color", pal["ok"] as Color)
-		_country_box.add_child(tl)
+		tl.add_theme_color_override("font_color", ok_col)
+		trv.add_child(tl)
 	if tr_found == 0:
 		var none_l: Label = Label.new()
-		none_l.text = "Nenhum tratado ativo no momento. Assine tratados no Mapa para priorizar rotas de navios e aviões mercantes para seus parceiros!"
+		none_l.text = "Nenhum tratado ativo no momento. Toque em um país no Mapa para assinar acordos comerciais, pactos de não-agressão ou alianças."
 		none_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		none_l.add_theme_font_size_override("font_size", 22)
 		none_l.add_theme_color_override("font_color", pal["text_secondary"] as Color)
-		_country_box.add_child(none_l)
+		trv.add_child(none_l)
 
 	UIFxScript.enable_touch_scroll_passthrough(_country_box)
 
@@ -2384,7 +3274,7 @@ func _add_tab_header(parent: VBoxContainer, title_txt: String, help_key: String,
 	UIFxScript.style_secondary(hb, 3, pal["accent"] as Color, pal["accent"] as Color, 6, 6, 12)
 	IconRegistryScript.apply_button_icon(hb, "help", pal["accent"] as Color, true, 28)
 	hb.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	hb.pressed.connect(func() -> void: _open_commander_help(help_key))
+	hb.pressed.connect(func() -> void: _request_advisor_or_sheet(help_key))
 	row.add_child(hb)
 
 
@@ -2462,7 +3352,7 @@ func _present_pending_free_event_if_any() -> void:
 				r = FreeModeEventSystemScript.resolve_event(state, ch_id)
 			_free_event_modal.visible = false
 			_show_feedback(str(r.get("message", "")))
-			FreeModeStateScript.save_game(state)
+			_autosave_occasion("evento_global")
 			refresh_all()
 		)
 		_free_event_box.add_child(btn)
@@ -2641,8 +3531,10 @@ func _open_proposals_modal() -> void:
 			var acc_b: Button = _make_action_btn("ACEITAR TRATADO", pal["ok"] as Color, 22, 82)
 			acc_b.pressed.connect(func() -> void:
 				var r: Dictionary = TreatySystemScript.respond_to_ai_proposal(state, prop_id, true)
-				if bool(r.get("ok", false)) and _living_3d != null and not from_cid.is_empty():
-					_living_3d.call("spawn_diplomatic_flight", from_cid, state.player_country_id)
+				if bool(r.get("ok", false)):
+					_autosave_occasion("proposta_aceita")
+					if _living_3d != null and not from_cid.is_empty():
+						_living_3d.call("spawn_diplomatic_flight", from_cid, state.player_country_id)
 				_show_feedback(str(r.get("message", "")))
 				_open_proposals_modal()
 				refresh_all()
@@ -2652,6 +3544,7 @@ func _open_proposals_modal() -> void:
 			var rej_b: Button = _make_action_btn("RECUSAR", pal["danger"] as Color, 22, 82)
 			rej_b.pressed.connect(func() -> void:
 				var r: Dictionary = TreatySystemScript.respond_to_ai_proposal(state, prop_id, false)
+				_autosave_occasion("proposta_recusada")
 				_show_feedback(str(r.get("message", "")))
 				_open_proposals_modal()
 				refresh_all()
@@ -2702,18 +3595,24 @@ func _open_intrigue_modal() -> void:
 	)
 	pair_row.add_child(btn_b)
 
-	var t_ab: float = state.get_tension(_intrigue_a, _intrigue_b)
+	var fav_ab: Dictionary = TreatySystemScript.compute_favorability(state, _intrigue_a, _intrigue_b)
+	var t_ab: float = float(fav_ab.get("tension", state.get_tension(_intrigue_a, _intrigue_b)))
+	var f_ab: float = float(fav_ab.get("score", 50.0))
 	var tl: Label = Label.new()
-	tl.text = "Tensão entre %s e %s: %.0f/100 (guerra local estoura em >= 78)" % [
+	tl.name = "FreeIntrigueFavorabilityLabel"
+	tl.text = "Tensão %s ↔ %s: %.0f/100 · Favorabilidade: %.0f%% (%s)" % [
 		state.get_nation_name(_intrigue_a),
 		state.get_nation_name(_intrigue_b),
-		t_ab
+		t_ab,
+		f_ab,
+		str(fav_ab.get("label", "Pragmático"))
 	]
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tl.add_theme_font_size_override("font_size", 23)
 	tl.add_theme_color_override("font_color", pal["danger"] as Color if t_ab >= 70.0 else pal["accent"] as Color)
 	_intrigue_box.add_child(tl)
-	_intrigue_box.add_child(GradientProgressBarScript.new().setup(t_ab, 100.0, "coral" if t_ab >= 70.0 else "cyan", -1.0, 14.0))
+	_intrigue_box.add_child(GradientProgressBarScript.new().setup(t_ab, 100.0, "coral" if t_ab >= 70.0 else "cyan", -1.0, 12.0))
+	_intrigue_box.add_child(GradientProgressBarScript.new().setup(f_ab, 100.0, str(fav_ab.get("bar_preset", "cyan")), -1.0, 10.0))
 
 	for op_v: Variant in IntrigueSystemScript.get_operations():
 		var op: Dictionary = op_v as Dictionary
@@ -2742,8 +3641,10 @@ func _open_intrigue_modal() -> void:
 		var exec_b: Button = _make_action_btn("EXECUTAR OPERAÇÃO", pal["accent_secondary"] as Color, 22, 80)
 		exec_b.pressed.connect(func() -> void:
 			var r: Dictionary = IntrigueSystemScript.execute_operation(state, state.player_country_id, _intrigue_a, _intrigue_b, op_id)
-			if bool(r.get("ok", false)) and _living_3d != null:
-				_living_3d.call("spawn_diplomatic_flight", state.player_country_id, _intrigue_a)
+			if bool(r.get("ok", false)):
+				_autosave_occasion("bastidores")
+				if _living_3d != null:
+					_living_3d.call("spawn_diplomatic_flight", state.player_country_id, _intrigue_a)
 			_show_feedback(str(r.get("message", "")))
 			_open_intrigue_modal()
 			refresh_all()
@@ -2752,6 +3653,19 @@ func _open_intrigue_modal() -> void:
 
 	UIFxScript.enable_touch_scroll_passthrough(_intrigue_box)
 	_intrigue_modal.visible = true
+
+
+func _request_advisor_or_sheet(context_id: String) -> void:
+	if context_id in ["map", "cabinet", "country", "workshop"]:
+		if get_signal_connection_list("advisor_help_requested").size() > 0:
+			advisor_help_requested.emit("free_" + context_id)
+			return
+	_open_commander_help(context_id)
+
+
+func open_commander_glossary(context_id: String = "map") -> void:
+	var clean_key: String = context_id.trim_prefix("free_")
+	_open_commander_help(clean_key)
 
 
 func _open_commander_help(context_id: String) -> void:
@@ -2872,6 +3786,7 @@ func _on_next_turn_pressed() -> void:
 	if state == null:
 		return
 	var res: Dictionary = FreeModeTurnEngineScript.advance_turn(state, true)
+	_autosave_occasion("fim_de_turno")
 	if _audio_mgr != null:
 		_audio_mgr.play_sfx("turn_advance")
 	var msg_parts: Array[String] = ["Turno %d (%s) concluído." % [state.turn, state.get_date_label()]]
@@ -2893,9 +3808,13 @@ func _on_next_turn_pressed() -> void:
 		_present_pending_free_event_if_any()
 
 
-func _on_exit_to_title() -> void:
+func _autosave_occasion(occasion: String) -> void:
 	if state != null:
-		FreeModeStateScript.save_game(state)
+		FreeModeStateScript.autosave_for_occasion(state, occasion)
+
+
+func _on_exit_to_title() -> void:
+	_autosave_occasion("saida_menu")
 	leave_free_mode()
 	exit_to_title_requested.emit()
 
@@ -2912,6 +3831,9 @@ func is_clock_paused() -> bool:
 
 func handle_back_request() -> String:
 	# Priority 1: Top-most dismissible overlays & drawers inside FreeModeShell
+	if _pause_menu_modal != null and _pause_menu_modal.visible:
+		_pause_menu_modal.visible = false
+		return "modal_closed"
 	if _metric_popover_backdrop != null and _metric_popover_backdrop.visible:
 		_metric_popover_backdrop.visible = false
 		return "modal_closed"

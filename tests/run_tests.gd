@@ -22,6 +22,7 @@ const TestFreeModeCoreScript = preload("res://tests/test_free_mode_core.gd")
 const TestFreeModeEndingsScript = preload("res://tests/test_free_mode_endings.gd")
 const TestStoreUxComplianceScript = preload("res://tests/test_store_ux_compliance.gd")
 const TestStoreContentPolicyScript = preload("res://tests/test_store_content_policy.gd")
+const TestV111MenuAndWarUxScript = preload("res://tests/test_v111_menu_and_war_ux.gd")
 const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 
@@ -177,6 +178,16 @@ func _run_all() -> void:
 	var policy_status: String = "PASS" if t_policy.failed == 0 else "FAIL"
 	print("[%s] 21. Conformidade de Conteúdo: Auditoria Apple 1.1 / Google Play em Todos os JSONs, Países, Veículos & Bandeiras (%d ok, %d falhas)" % [policy_status, t_policy.passed, t_policy.failed])
 	for err: String in t_policy.failures:
+		print("  -> " + err)
+
+	# 22. v1.1.1 Menu Militar (Guerra 100% Terrestre + Continuar Modo Livre), Autosaves, Realocação de Divisões, Paz & Favorabilidade
+	var t_v111: RefCounted = TestAssertScript.new()
+	await TestV111MenuAndWarUxScript.run(t_v111, self)
+	total_passed += t_v111.passed
+	total_failed += t_v111.failed
+	var v111_status: String = "PASS" if t_v111.failed == 0 else "FAIL"
+	print("[%s] 22. v1.1.1: Menu Militar Terrestre, Continuar Modo Livre, Autosaves, Frentes Ativas, Paz & Favorabilidade (%d ok, %d falhas)" % [v111_status, t_v111.passed, t_v111.failed])
+	for err: String in t_v111.failures:
 		print("  -> " + err)
 
 	print("--------------------------------------------------")

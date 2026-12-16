@@ -74,7 +74,7 @@ flowchart LR
   - Manter o emblema centralizado com halo suave, título **PROJETO HOLLOWAY**, linha temporal das 3 Eras e botões principais amplos com ícones vetoriais (sem `★` ou `▶` em texto cru).
   - Novo rodapé elegante e discreto exibindo informações autênticas de produção:
     - **Versão do aplicativo** (lida de `ProjectSettings` / constante central `APP_VERSION`, ex.: `v0.7.0`),
-    - **Créditos do desenvolvedor:** `Desenvolvido por Alexandre Hackbart Bolsoni` *(confirmar grafia exata antes de gravar)*.
+    - **Créditos do desenvolvedor:** `Desenvolvido por Alexandre Hackbardt Bolsoni` *(confirmar grafia exata antes de gravar)*.
 
 ---
 

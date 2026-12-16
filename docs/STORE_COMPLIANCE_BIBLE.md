@@ -55,7 +55,7 @@ Jogos de estratégia sobre Segunda Guerra Mundial e geopolítica são permitidos
    - Enquanto o jogo for 100% offline, manter `permissions/internet = false` no `export_presets.cfg`.
 4. **Tela de Sobre, Créditos & Licenças Open Source (dentro de `SettingsModal`):**
    - Exibir de forma acessível:
-     - **Desenvolvedor:** Alexandre Hackbart Bolsoni + versão do app.
+     - **Desenvolvedor:** Alexandre Hackbardt Bolsoni + versão do app.
      - **Engine:** Godot Engine (Licença MIT).
      - **Ícones:** Phosphor Icons (Licença MIT) *(e Game-icons.net CC BY 3.0 caso algum ícone deles seja utilizado)*.
      - **Mapa Cartográfico:** Natural Earth 1:110m (Domínio Público).
@@ -78,7 +78,7 @@ Salve como `index.html` ou `privacidade.md` em um repositório público (GitHub 
 # Política de Privacidade — PROJETO HOLLOWAY
 
 **Última atualização:** Dezembro de 2026  
-**Desenvolvedor:** Alexandre Hackbart Bolsoni  
+**Desenvolvedor:** Alexandre Hackbardt Bolsoni  
 **Contato de suporte:** [seu-email-de-suporte@exemplo.com]
 
 ## 1. Coleta de Dados
