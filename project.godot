@@ -16,10 +16,10 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="Projeto Holloway"
 config/description="Estratégia geopolítica, gestão nacional e P&D militar ao longo de três eras (100% offline)."
-config/version="1.1.1"
-run/main_scene="res://scenes/main.tscn"
+config/version="1.2.0"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-boot_splash/bg_color=Color(0.0627451, 0.0705882, 0.0784314, 1)
+boot_splash/bg_color=Color(0.0705882, 0.0431373, 0.0156863, 1)
 boot_splash/show_image=false
 boot_splash/stretch_mode=0
 boot_splash/use_filter=false

@@ -2,9 +2,11 @@ class_name BlocAI
 extends RefCounted
 
 const GameStateScript = preload("res://core/game_state.gd")
+const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const SeededRngScript = preload("res://core/seeded_rng.gd")
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
 const EndingSystemScript = preload("res://core/ending_system.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 const MegaprojectSystemScript = preload("res://core/megaproject_system.gd")
 
 const ERA1_BLOCS: Array[String] = ["allies", "axis", "comintern"]
@@ -152,7 +154,7 @@ static func reaffirm_neutrality(state: RefCounted) -> Dictionary:
 		ai["relation_with_player"] = rel
 		ai["stance"] = GameStateScript.relation_to_stance(rel)
 		state.ai_nations[cid] = ai
-	return {"ok": true, "message": "Neutralidade armada reafirmada. Tensão Global reduzida em -3."}
+	return {"ok": true, "message": "Neutralidade armada reafirmada. Tensão Global reduzida em 3 pontos."}
 
 
 static func diplomatic_outreach(state: RefCounted, target_country_id: String) -> Dictionary:
@@ -182,7 +184,7 @@ static func mobilize_division(state: RefCounted) -> Dictionary:
 	stockpile["ore"] = roundf((ore - 8.0) * 10.0) / 10.0
 	stockpile["food"] = roundf((food - 8.0) * 10.0) / 10.0
 	state.nation["stockpile"] = stockpile
-	state.nation["divisions"] = int(state.nation.get("divisions", 0)) + 1
+	MilitaryOobSystemScript.change_land_divisions(state.nation, 1)
 	state.global_tension = clampf(state.global_tension + 1.2, 0.0, 100.0)
 	return {"ok": true, "message": "Nova divisão mobilizada! Total agora: %d divisões." % int(state.nation["divisions"])}
 
@@ -257,10 +259,10 @@ static func launch_front_offensive(state: RefCounted, catalog: RefCounted, front
 			"fueled": fueled,
 			"opening_push": roundf(opening_push * 10.0) / 10.0,
 			"progress": float(front["progress"]),
-			"message": "OFENSIVA LANÇADA contra %s com %d DIV! Avanço inicial %+.1f%% %s." % [
+			"message": "OFENSIVA LANÇADA contra %s com %d DIV! Avanço inicial %s%% %s." % [
 				opp_name,
 				assigned,
-				opening_push,
+				CurrencyFormatterScript.dec(opening_push, true),
 				fuel_note
 			]
 		}

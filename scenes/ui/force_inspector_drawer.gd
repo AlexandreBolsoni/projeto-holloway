@@ -1,9 +1,7 @@
 class_name ForceInspectorDrawer
-extends ColorRect
-## Painel Rápido de Inspeção de Forças & Arsenal no Mapa (Tanques, Aviões, Navios e Tropas):
-## - Abre a partir dos 4 botões laterais do Mapa com 1 toque sem sair da visão estratégica.
-## - Exibe modelos em serviço, poder de combate, eficiência da Era, consumo de petróleo,
-##   fila de produção (Pausar/Cancelar), automação e atalhos rápidos (Produzir/Aposentar/Exportar/Recrutar).
+extends "res://scenes/ui/kit/era_page.gd"
+## Painel de forças, aberto pelo contador da direita do mapa: tropas, veículos de cada tipo e inteligência.
+## O contador continua à mão na beira direita para trocar de força com um toque.
 
 signal produce_blueprint_requested(blueprint_id: String)
 signal pause_order_requested(order_id: String)
@@ -11,95 +9,90 @@ signal cancel_order_requested(order_id: String)
 signal retire_units_requested(blueprint_id: String, quantity: int)
 signal export_units_requested(blueprint_id: String, quantity: int)
 signal mobilize_division_requested()
+signal recruit_branch_requested(branch: String)
+signal convert_branch_requested(source_branch: String, target_branch: String)
+signal demobilize_branch_requested(branch: String)
+signal mobilization_posture_requested(posture: String)
+signal intelligence_invested(message: String)
 signal auto_recruit_changed(enabled: bool, target_divisions: int)
 signal open_workshop_requested(vehicle_type: String)
 signal closed()
 
-const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
-const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
-const WeaponDesignerScript = preload("res://core/weapon_designer.gd")
+const HelicopterProgramScript = preload("res://core/helicopter_program.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
+const FirepowerSystemScript = preload("res://core/firepower_system.gd")
+const IntelligenceSystemScript = preload("res://core/intelligence_system.gd")
 const ProductionPlannerScript = preload("res://core/production_planner.gd")
-const CabinetSystemScript = preload("res://core/cabinet_system.gd")
-const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
-const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
-const TacticalDividerScript = preload("res://scenes/ui/components/tactical_divider.gd")
-const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
+const FleetListScript = preload("res://scenes/ui/kit/fleet_list.gd")
+const ForceRailScript = preload("res://scenes/ui/kit/force_rail.gd")
 
-const CATEGORY_META: Dictionary = {
-	"tank": {"title": "FORÇA BLINDADA · TANQUES", "icon": "tank", "vehicle_type": "tank"},
-	"aircraft": {"title": "FORÇA AÉREA · AVIÕES", "icon": "aircraft", "vehicle_type": "aircraft"},
-	"ship": {"title": "MARINHA DE GUERRA · NAVIOS", "icon": "ship", "vehicle_type": "ship"},
-	"troops": {"title": "EXÉRCITO · DIVISÕES TERRESTRES", "icon": "infantry", "vehicle_type": ""}
+const CATEGORIES: Dictionary = {
+	"troops": ["Tropas", ""],
+	"tank": ["Tanques", "tanques em serviço"],
+	"aircraft": ["Aviões", "aviões em serviço"],
+	"helicopter": ["Helicópteros", "helicópteros em serviço"],
+	"ship": ["Navios", "navios em serviço"],
+	"intel": ["Inteligência", ""]
 }
+const BRANCHES: Array = [
+	["infantry", "Infantaria", "12 mil soldados, pronta em 1 turno"],
+	["armored", "Blindada", "14 mil soldados e 2 lotes de tanques, 2 turnos"],
+	["air", "Ala aérea", "3,5 mil pessoas e 3 lotes de aeronaves, 2 turnos"],
+	["naval", "Esquadra", "2,8 mil marinheiros e 2 lotes de navios, 2 turnos"]
+]
+const BRANCH_OF: Dictionary = {"tank": "armored", "aircraft": "air", "helicopter": "air", "ship": "naval"}
 
-var _active_category: String = "tank"
+var _active_category: String = "troops"
+var _opened: String = ""
 var _state_ref: RefCounted
 var _catalog_ref: RefCounted
-var _audio_mgr: RefCounted
-
-var _margin: MarginContainer
-var _card: PanelContainer
-var _content: VBoxContainer
+var _rail: PanelContainer
+var _rail_box: Control
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	color = Color(0.03, 0.05, 0.08, 0.72)
+	super._ready()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
+	_rail_box = Control.new()
+	_rail_box.name = "RailBox"
+	_rail_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_rail_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_rail_box)
+	_rail = ForceRailScript.new("InspectorRailBtn_")
+	_rail.name = "InspectorRail"
+	_rail.force_pressed.connect(_switch_to)
+	_rail_box.add_child(_rail)
+	resized.connect(_layout_rail)
 
-	gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
-			close_drawer()
-	)
 
-	_margin = MarginContainer.new()
-	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_margin.add_theme_constant_override("margin_left", 24)
-	_margin.add_theme_constant_override("margin_right", 24)
-	_margin.add_theme_constant_override("margin_top", 120)
-	_margin.add_theme_constant_override("margin_bottom", 120)
-	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_margin)
-
-	var center_v: VBoxContainer = VBoxContainer.new()
-	center_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	center_v.alignment = BoxContainer.ALIGNMENT_CENTER
-	center_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_margin.add_child(center_v)
-
-	_card = PanelContainer.new()
-	_card.name = "ForceInspectorCard"
-	_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_card.custom_minimum_size = Vector2(0, 620)
-	_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	center_v.add_child(_card)
-
-	var outer_v: VBoxContainer = VBoxContainer.new()
-	outer_v.add_theme_constant_override("separation", 12)
-	_card.add_child(outer_v)
-
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, 620)
-	UIFxScript.configure_mobile_scroll(scroll, 14)
-	outer_v.add_child(scroll)
-
-	_content = VBoxContainer.new()
-	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_content.add_theme_constant_override("separation", 12)
-	scroll.add_child(_content)
+func _layout_rail() -> void:
+	if _rail == null or size.y < 200.0:
+		return
+	var top: float = HollowayThemeScript.get_safe_area_top_inset(size.y)
+	_col.offset_top = top
+	_col.offset_right = -(float(ForceRailScript.WIDTH) + 2.0) * Kit.U
+	_rail_box.offset_top = top + 70.0 * Kit.U
+	_rail.call("fit_to", Vector2(size.x, size.y - _rail_box.offset_top))
 
 
 func open_for_category(category: String, state: RefCounted, catalog: RefCounted, audio_mgr: RefCounted = null) -> void:
-	_active_category = category if CATEGORY_META.has(category) else "tank"
+	_active_category = category if CATEGORIES.has(category) else "troops"
+	_opened = ""
+	_message = ""
 	_state_ref = state
 	_catalog_ref = catalog
 	if audio_mgr != null:
 		_audio_mgr = audio_mgr
 	visible = true
 	_rebuild_ui()
-	UIFxScript.enable_touch_scroll_passthrough(_content)
+
+
+func _switch_to(category: String) -> void:
+	if category == _active_category:
+		close_drawer()
+		return
+	open_for_category(category, _state_ref, _catalog_ref)
 
 
 func refresh_if_open(state: RefCounted, catalog: RefCounted) -> void:
@@ -107,7 +100,6 @@ func refresh_if_open(state: RefCounted, catalog: RefCounted) -> void:
 	_catalog_ref = catalog
 	if visible:
 		_rebuild_ui()
-		UIFxScript.enable_touch_scroll_passthrough(_content)
 
 
 func close_drawer() -> void:
@@ -122,388 +114,316 @@ func get_active_category() -> String:
 
 
 func _rebuild_ui() -> void:
-	if _content == null or _state_ref == null or _catalog_ref == null:
+	if body == null or _state_ref == null or _catalog_ref == null:
 		return
-	for ch: Node in _content.get_children():
-		_content.remove_child(ch)
-		ch.queue_free()
+	page = _active_category
+	begin(int(_state_ref.era), _audio_mgr)
+	var top: HBoxContainer = kit.title_row(str(CATEGORIES[_active_category][0]), "", 42.0)
+	top.get_child(0).name = "ForceInspectorTitle"
+	top.add_child(kit.icon_btn("ForceInspectorCloseBtn", "fechar", "Fechar e voltar ao mapa", close_drawer))
+	body.add_child(top)
+	if not _message.is_empty():
+		body.add_child(kit.body(_message, 14.0, kit.accent))
+	match _active_category:
+		"troops":
+			_build_troops()
+		"intel":
+			_build_intel()
+		_:
+			_build_vehicles(_active_category)
+	finish()
+	_sync_rail()
 
-	var era: int = _state_ref.era
-	var pal: Dictionary = HollowayThemeScript.get_era_palette(era)
-	var accent: Color = pal["accent"] as Color
-	var sec_acc: Color = pal["accent_secondary"] as Color
-	var ok_col: Color = pal["ok"] as Color
-	var warn_col: Color = pal["warn"] as Color
-	var dng_col: Color = pal["danger"] as Color
-	var disp_f: Font = HollowayThemeScript.get_font_display(era)
-	var mono_f: Font = HollowayThemeScript.get_font_mono()
 
-	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(era, 22, 22, 20, 0.96, accent))
+func _sync_rail() -> void:
+	var sum: Dictionary = ProductionPlannerScript.compute_global_summary(_state_ref)
+	var values: Dictionary = (sum.get("service_by_type", {}) as Dictionary).duplicate()
+	values["troops"] = int(_nation().get("divisions", 0))
+	values["intel"] = roundi(IntelligenceSystemScript.get_level(_state_ref))
+	var queued: Dictionary = sum.get("queued_by_type", {}) as Dictionary
+	var producing: Dictionary = {}
+	for t: String in ["tank", "aircraft", "helicopter", "ship"]:
+		producing[t] = int(queued.get(t, 0)) > 0
+	_rail.call("set_era", int(_state_ref.era))
+	_rail.call("set_values", values, producing, {"helicopter": HelicopterProgramScript.is_available(_state_ref)})
+	_rail.call("set_selected", _active_category)
+	_layout_rail()
 
-	var meta: Dictionary = CATEGORY_META[_active_category] as Dictionary
-	var hdr: HBoxContainer = HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", 12)
-	_content.add_child(hdr)
 
-	hdr.add_child(IconRegistryScript.make_icon_rect(str(meta["icon"]), 38, accent))
+# --- Dados da nação, iguais nos dois modos -------------------------------------------------
 
-	var title_lbl: Label = Label.new()
-	title_lbl.name = "ForceInspectorTitle"
-	title_lbl.text = str(meta["title"])
-	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title_lbl.add_theme_font_size_override("font_size", 32)
-	title_lbl.add_theme_color_override("font_color", accent)
-	if disp_f != null:
-		title_lbl.add_theme_font_override("font", disp_f)
-	hdr.add_child(title_lbl)
+func _nation() -> Dictionary:
+	if "nations" in _state_ref and typeof(_state_ref.get("nations")) == TYPE_DICTIONARY:
+		var nds: Dictionary = _state_ref.get("nations") as Dictionary
+		if nds.has(_state_ref.player_country_id):
+			return nds[_state_ref.player_country_id] as Dictionary
+	return _state_ref.nation
 
-	var close_btn: Button = Button.new()
-	close_btn.name = "ForceInspectorCloseBtn"
-	close_btn.text = "FECHAR"
-	close_btn.custom_minimum_size = Vector2(150, 76)
-	close_btn.add_theme_font_size_override("font_size", 24)
-	UIFxScript.style_secondary(close_btn, era, pal["text_secondary"] as Color)
-	IconRegistryScript.apply_button_icon(close_btn, "close", pal["text_secondary"] as Color)
-	close_btn.pressed.connect(close_drawer)
-	UIFxScript.bind_button(close_btn, _audio_mgr, "click")
-	hdr.add_child(close_btn)
 
-	# Quick category switcher pills inside drawer
-	var tab_row: HBoxContainer = HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", 8)
-	_content.add_child(tab_row)
-	for c_key: String in ["tank", "aircraft", "ship", "troops"]:
-		var is_cur: bool = (c_key == _active_category)
-		var c_lbl: String = "TANQUES" if c_key == "tank" else ("AVIÕES" if c_key == "aircraft" else ("NAVIOS" if c_key == "ship" else "TROPAS"))
-		var c_btn: Button = Button.new()
-		c_btn.text = c_lbl
-		c_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c_btn.custom_minimum_size = Vector2(0, 74)
-		c_btn.add_theme_font_size_override("font_size", 22)
-		if is_cur:
-			UIFxScript.style_primary(c_btn, era, accent, true, 10, 8, 12)
-		else:
-			UIFxScript.style_secondary(c_btn, era, HollowayThemeScript.BORDER_TECH, pal["text_secondary"] as Color)
-		var cap_key: String = c_key
-		c_btn.pressed.connect(func() -> void:
-			_active_category = cap_key
-			_rebuild_ui()
-		)
-		UIFxScript.bind_button(c_btn, _audio_mgr, "click")
-		tab_row.add_child(c_btn)
-
-	if _active_category == "troops":
-		_build_troops_body(era, pal, disp_f, mono_f, accent, sec_acc, ok_col, warn_col)
+func _commit(n: Dictionary) -> void:
+	if "nations" in _state_ref and typeof(_state_ref.get("nations")) == TYPE_DICTIONARY:
+		var nds: Dictionary = _state_ref.get("nations") as Dictionary
+		nds[_state_ref.player_country_id] = n
+		_state_ref.set("nations", nds)
+		if _state_ref.has_method("sync_views"):
+			_state_ref.call("sync_views")
 	else:
-		_build_vehicle_body(_active_category, era, pal, disp_f, mono_f, accent, sec_acc, ok_col, warn_col, dng_col)
+		_state_ref.nation = n
 
 
-func _build_troops_body(era: int, pal: Dictionary, disp_f: Font, mono_f: Font, accent: Color, sec_acc: Color, ok_col: Color, warn_col: Color) -> void:
-	var total_divs: int = int(_state_ref.nation.get("divisions", 0))
-	var assigned: int = _state_ref.get_total_assigned_divisions()
-	var free_divs: int = _state_ref.get_free_divisions()
-	var mults: Dictionary = CabinetSystemScript.compute_multipliers(_state_ref, _catalog_ref)
-	var def_pct: int = roundi((float(mults.get("defense", 1.0)) - 1.0) * 100.0)
-	var oil_burn: float = roundf(float(total_divs) * 0.45 * 10.0) / 10.0
-	var food_burn: float = roundf(float(total_divs) * 0.60 * 10.0) / 10.0
-	var upkeep: float = roundf(float(total_divs) * 0.90 * 10.0) / 10.0
+## Roda uma ação de formação numa cópia; só grava se der certo.
+func _formation_action(work: Callable, after: Signal, args: Array, rebalance: bool = true) -> void:
+	var n: Dictionary = _nation().duplicate(true)
+	var res: Dictionary = work.call(n) as Dictionary
+	set_message(str(res.get("message", "")))
+	if bool(res.get("ok", false)):
+		if rebalance:
+			MilitaryOobSystemScript.rebalance_equipment_allocations(n, _state_ref.blueprints, int(_state_ref.era))
+		_commit(n)
+		after.emit.callv(args)
+	_rebuild_ui()
 
-	var stat_panel: PanelContainer = PanelContainer.new()
-	stat_panel.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 16, accent, 14))
-	_content.add_child(stat_panel)
 
-	var sv: VBoxContainer = VBoxContainer.new()
-	sv.add_theme_constant_override("separation", 8)
-	stat_panel.add_child(sv)
+static func _people(v: int) -> String:
+	if v >= 1000000:
+		return ("%.1f mi" % (float(v) / 1000000.0)).replace(".", ",")
+	if v >= 10000:
+		return "%d mil" % roundi(float(v) / 1000.0)
+	if v >= 1000:
+		return ("%.1f mil" % (float(v) / 1000.0)).replace(".", ",").replace(",0", "")
+	return str(v)
 
-	var l1: Label = Label.new()
-	l1.text = "Total em Serviço: %d Divisões  ·  Na Reserva: %d  ·  Em Frentes: %d" % [total_divs, free_divs, assigned]
-	l1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l1.add_theme_font_size_override("font_size", 26)
-	l1.add_theme_color_override("font_color", pal["text_primary"] as Color)
-	sv.add_child(l1)
 
-	var l2: Label = Label.new()
-	l2.text = "Manutenção: %s  ·  Consumo: %.1f PET/T · %.1f ALI/T  ·  Gabinete Defesa: %+d%%" % [
-		CurrencyFormatterScript.fmt_rate(upkeep, false), oil_burn, food_burn, def_pct
-	]
-	l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l2.add_theme_font_size_override("font_size", 23)
-	l2.add_theme_color_override("font_color", pal["text_secondary"] as Color)
-	if mono_f != null:
-		l2.add_theme_font_override("font", mono_f)
-	sv.add_child(l2)
+# --- Tropas ------------------------------------------------------------------------------
 
-	var mob_btn: Button = Button.new()
-	mob_btn.name = "InspectorMobilizeBtn"
-	mob_btn.text = "RECRUTAR +1 DIVISÃO AGORA · $ 20M (8 MIN · 8 ALI)"
-	mob_btn.custom_minimum_size = Vector2(0, 108)
-	mob_btn.add_theme_font_size_override("font_size", 25)
-	if disp_f != null:
-		mob_btn.add_theme_font_override("font", disp_f)
-	UIFxScript.style_primary(mob_btn, era, accent, true, 16, 12, 14)
-	IconRegistryScript.apply_button_icon(mob_btn, "infantry", Color("#0D1014"))
-	mob_btn.pressed.connect(func() -> void: mobilize_division_requested.emit())
-	UIFxScript.bind_button(mob_btn, _audio_mgr, "click")
-	_content.add_child(mob_btn)
-
-	# Auto-Recruit Divisions controls
-	var ar_cfg: Dictionary = _state_ref.auto_recruit_config
-	var ar_on: bool = bool(ar_cfg.get("enabled", false))
-	var ar_tgt: int = clampi(int(ar_cfg.get("target_divisions", 12)), 2, 60)
-
-	var ar_row: HBoxContainer = HBoxContainer.new()
-	ar_row.add_theme_constant_override("separation", 10)
-	_content.add_child(ar_row)
-
-	var ar_toggle: Button = Button.new()
-	ar_toggle.name = "InspectorAutoRecruitBtn"
-	ar_toggle.text = ("AUTO-RECRUTAR: ATIVO (até %d Div.)" % ar_tgt) if ar_on else "ATIVAR AUTO-RECRUTAMENTO SEGURO"
-	ar_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ar_toggle.custom_minimum_size = Vector2(0, 88)
-	ar_toggle.add_theme_font_size_override("font_size", 23)
-	if ar_on:
-		UIFxScript.style_primary(ar_toggle, era, ok_col, true, 12, 10, 12)
-		IconRegistryScript.apply_button_icon(ar_toggle, "auto_cycle", Color("#0D1014"))
+func _build_troops() -> void:
+	var n: Dictionary = _nation()
+	var divs: int = int(n.get("divisions", 0))
+	if n.has("force_structure"):
+		_build_people(n)
 	else:
-		UIFxScript.style_secondary(ar_toggle, era, sec_acc)
-		IconRegistryScript.apply_button_icon(ar_toggle, "auto_cycle", sec_acc)
-	ar_toggle.pressed.connect(func() -> void: auto_recruit_changed.emit(not ar_on, ar_tgt))
-	UIFxScript.bind_button(ar_toggle, _audio_mgr, "click")
-	ar_row.add_child(ar_toggle)
+		body.add_child(kit.stat(str(divs), "divisões", 46.0, kit.accent))
+	body.add_child(kit.gap(14.0))
+	var cfg: Dictionary = _state_ref.auto_recruit_config
+	var on: bool = bool(cfg.get("enabled", false))
+	var goal: int = clampi(int(cfg.get("target_divisions", 12)), 2, 60)
+	body.add_child(kit.check_row("InspectorAutoRecruitBtn", "Recrutar sozinho", "até chegar a %d divisões" % goal, on, func(v: bool) -> void: auto_recruit_changed.emit(v, goal)))
+	body.add_child(kit.row("InspectorAutoRecruitGoal", "Meta de divisões", "", str(goal), func() -> void: auto_recruit_changed.emit(on, 8 if goal >= 24 else goal + 4)))
+	body.add_child(kit.row("UpkeepRow", "Custo das divisões", "%.0f de petróleo e %.0f de alimentos por turno" % [float(divs) * 0.45, float(divs) * 0.60], money(float(divs) * 0.90)))
+	var fronts: Array = _state_ref.fronts.filter(func(f: Variant) -> bool: return str((f as Dictionary).get("status", "")) == "active")
+	if not fronts.is_empty():
+		body.add_child(kit.section("Frentes"))
+		for f_v: Variant in fronts:
+			var f: Dictionary = f_v as Dictionary
+			body.add_child(kit.row("FrontRow", str(f.get("name", "Frente")), "%d divisões suas" % int(f.get("player_divisions_assigned", 0)), "%+.0f%%" % float(f.get("progress", 0.0))))
+	_firepower_foot()
+	footer.add_child(kit.price_btn("InspectorMobilizeBtn", "Recrutar divisão", "$ 20M", func() -> void: mobilize_division_requested.emit()))
 
-	var ar_meta: Button = Button.new()
-	ar_meta.text = "META: %d" % ar_tgt
-	ar_meta.custom_minimum_size = Vector2(160, 88)
-	ar_meta.add_theme_font_size_override("font_size", 23)
-	UIFxScript.style_secondary(ar_meta, era, accent)
-	ar_meta.pressed.connect(func() -> void:
-		var nxt: int = 8 if ar_tgt >= 24 else (ar_tgt + 4)
-		auto_recruit_changed.emit(ar_on, nxt)
+
+func _build_people(n: Dictionary) -> void:
+	var sum: Dictionary = MilitaryOobSystemScript.get_summary_for_ui(n, _state_ref.blueprints, int(_state_ref.era))
+	var p: Dictionary = sum.get("personnel", {}) as Dictionary
+	var br: Dictionary = sum.get("branches", {}) as Dictionary
+	var troops: Dictionary = {}
+	for b: Array in BRANCHES:
+		troops[b[0]] = int((br.get(str(b[0]), {}) as Dictionary).get("operational_troops", 0))
+	var card: VBoxContainer = kit.vbox()
+	card.name = "OobPersonnelCard"
+	body.add_child(card)
+	card.add_child(kit.head(_people(int(p.get("active_operational", 0))), 46.0, kit.accent))
+	card.add_child(kit.note("soldados na ativa"))
+	card.add_child(kit.gap(12.0))
+	var c3: Color = Color("#7F8E5A") if kit.era == 1 else (Color("#8FC3B4") if kit.era == 2 else Color("#4B7BE0"))
+	var land: int = int(troops["infantry"]) + int(troops["armored"])
+	card.add_child(kit.split_bar([
+		["Terra", land, _people(land), kit.ink],
+		["Mar", troops["naval"], _people(int(troops["naval"])), kit.accent],
+		["Ar", troops["air"], _people(int(troops["air"])), c3]
+	]))
+	card.add_child(kit.gap(6.0))
+	card.add_child(kit.note("%s na reserva, %s em treino, %s feridos." % [_people(int(p.get("available_reserves", 0))), _people(int(p.get("in_training", 0))), _people(int(p.get("unavailable_wounded", 0)))], 13.0))
+	var excess: int = int(p.get("over_mobilization_excess", 0))
+	if excess > 0:
+		card.add_child(kit.gap(6.0))
+		card.add_child(kit.body("Há %s soldados acima do limite de paz. Você tem %d turnos para dispensar." % [_people(excess), int(p.get("over_mobilization_grace_turns", 0))], 14.0, kit.danger))
+	body.add_child(kit.gap(16.0))
+	body.add_child(kit.rule())
+	for b2: Array in BRANCHES:
+		_build_branch(n, br.get(str(b2[0]), {}) as Dictionary, b2)
+	var queue: Array = sum.get("training_queue", []) as Array
+	if not queue.is_empty():
+		var parts: Array[String] = []
+		for q_v: Variant in queue:
+			var q: Dictionary = q_v as Dictionary
+			var nm: String = str(q.get("branch", ""))
+			for b3: Array in BRANCHES:
+				if str(b3[0]) == nm:
+					nm = str(b3[1])
+			parts.append("%s em %d turno%s" % [nm, int(q.get("turns_remaining", 1)), "" if int(q.get("turns_remaining", 1)) == 1 else "s"])
+		body.add_child(kit.gap(8.0))
+		body.add_child(kit.note("Em treino: %s." % ", ".join(PackedStringArray(parts)), 13.0))
+	body.add_child(kit.section("Quantas pessoas na ativa", "", 20.0))
+	body.add_child(kit.gap(10.0))
+	body.add_child(kit.segments([["peace", "Paz"], ["partial", "Parcial"], ["total_war", "Guerra"]], str(p.get("mobilization_posture", "peace")), _set_posture, "OobPostureBtn_"))
+	body.add_child(kit.gap(6.0))
+	body.add_child(kit.note("Até 1% da população em paz, 2,2% no parcial e 4% na guerra.", 13.0))
+
+
+func _set_posture(id: String) -> void:
+	var war: bool = _state_ref.has_method("get_active_fronts_count") and _state_ref.get_active_fronts_count() > 0
+	if "active_wars" in _state_ref:
+		for w_v: Variant in (_state_ref.get("active_wars") as Array):
+			var w: Dictionary = w_v as Dictionary
+			war = war or (str(w.get("status", "")) == "active" and _state_ref.player_country_id in [str(w.get("attacker_id", "")), str(w.get("defender_id", ""))])
+	var tension: float = float(_state_ref.global_tension) if "global_tension" in _state_ref else 25.0
+	_formation_action(func(n: Dictionary) -> Dictionary: return MilitaryOobSystemScript.set_mobilization_posture(n, id, war, tension), mobilization_posture_requested, [id], false)
+
+
+func _build_branch(n: Dictionary, info: Dictionary, meta: Array) -> void:
+	var id: String = str(meta[0])
+	var coast: bool = bool(n.get("is_coastal", true))
+	var count: int = int(info.get("count", 0))
+	var free: int = int(info.get("reserve_count", 0))
+	if id == "naval" and not coast:
+		body.add_child(kit.disable_row(kit.row("OobBranchCard_naval", str(meta[1]), "Seu país não tem mar", "")))
+		return
+	var cover: int = roundi(float(info.get("avg_coverage", 1.0)) * 100.0)
+	var detail: String = "Nenhuma ainda" if count == 0 else "%s%s" % ["Todas em posição" if free == 0 else ("1 livre" if free == 1 else "%d livres" % free), ", %d%% equipada" % cover if id != "infantry" else ""]
+	body.add_child(kit.row("OobBranchCard_%s" % id, str(meta[1]), detail, str(count), func() -> void:
+		_opened = "" if _opened == id else id
+		_rebuild_ui()
+	))
+	if _opened != id:
+		return
+	var box: VBoxContainer = kit.vbox()
+	body.add_child(box)
+	box.add_child(kit.gap(8.0))
+	box.add_child(kit.note("%s. Poder %.0f." % [str(meta[2]), float(info.get("total_power", 0.0))], 13.0))
+	var acts: HFlowContainer = HFlowContainer.new()
+	acts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	acts.add_theme_constant_override("h_separation", Kit.px(22.0))
+	box.add_child(acts)
+	acts.add_child(kit.link("OobRecruitBtn_%s" % id, "Recrutar por %s" % money(float(MilitaryOobSystemScript.RECRUIT_COST_TREASURY[id])), func() -> void:
+		_formation_action(func(nd: Dictionary) -> Dictionary: return MilitaryOobSystemScript.enqueue_recruit(nd, id, coast), recruit_branch_requested, [id], false)
+	, kit.accent))
+	if free > 0:
+		var other: String = {"infantry": "armored", "armored": "infantry"}.get(id, "")
+		if not other.is_empty():
+			acts.add_child(kit.link("OobConvertBtn_%s" % id, "Virar blindada" if other == "armored" else "Virar infantaria", func() -> void:
+				_formation_action(func(nd: Dictionary) -> Dictionary: return MilitaryOobSystemScript.enqueue_conversion(nd, id, other, coast), convert_branch_requested, [id, other])
+			))
+		acts.add_child(kit.link("OobDismissBtn_%s" % id, "Dispensar uma", func() -> void:
+			_formation_action(func(nd: Dictionary) -> Dictionary: return MilitaryOobSystemScript.demobilize_formation(nd, id, coast), demobilize_branch_requested, [id])
+		, kit.muted))
+	box.add_child(kit.rule())
+
+
+func _firepower_foot() -> void:
+	var fp: Dictionary = FirepowerSystemScript.get_player_firepower(_state_ref)
+	var rank: Dictionary = FirepowerSystemScript.get_player_rank(_state_ref)
+	var v: VBoxContainer = kit.vbox()
+	v.name = "FirepowerCard"
+	footer.add_child(v)
+	var cap: Label = kit.note("Poder de fogo do país", 13.0)
+	cap.name = "FirepowerTotalLabel"
+	v.add_child(cap)
+	var h: HBoxContainer = kit.hbox(8.0)
+	v.add_child(h)
+	var total: Label = kit.head("%d" % roundi(float(fp["total"])), 24.0)
+	total.name = "FirepowerValue"
+	total.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(total)
+	var r: Label = Kit.label("%dº de %d países" % [int(rank["rank"]), int(rank["total"])], 13.0, kit.muted)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(r)
+
+
+# --- Inteligência --------------------------------------------------------------------------
+
+func _build_intel() -> void:
+	var level: float = IntelligenceSystemScript.get_level(_state_ref)
+	var fp: Dictionary = FirepowerSystemScript.get_player_firepower(_state_ref)
+	var big: Label = kit.head("%.0f" % level, 46.0, kit.accent)
+	big.name = "IntelligenceLabel"
+	body.add_child(big)
+	body.add_child(kit.note("de 100"))
+	body.add_child(kit.gap(12.0))
+	body.add_child(kit.bar(level / 100.0, kit.accent, 8.0))
+	body.add_child(kit.gap(18.0))
+	body.add_child(kit.rule())
+	body.add_child(kit.row("IntelStaff", "Agentes e analistas", "", _people(IntelligenceSystemScript.get_staff(_state_ref))))
+	body.add_child(kit.row("IntelBonus", "Efeito no combate", "As tropas sabem onde atacar", ("%+.1f%%" % ((float(fp["intel_factor"]) - 1.0) * 100.0)).replace(".", ",")))
+	var unc: float = float(IntelligenceSystemScript.estimate_range(level, 100.0, "x")["uncertainty"])
+	body.add_child(kit.row("IntelError", "Erro ao espiar outros", "Quanto a força deles pode ser diferente", "%.0f%%" % (unc * 100.0)))
+	_firepower_foot()
+	var cost: float = IntelligenceSystemScript.get_investment_cost(_state_ref)
+	var b: Button = kit.price_btn("InvestIntelligenceBtn", "Ampliar" if level < 100.0 else "No nível máximo", money(cost) if level < 100.0 else "", func() -> void:
+		var r: Dictionary = IntelligenceSystemScript.invest(_state_ref)
+		if bool(r.get("ok", false)):
+			_commit(_state_ref.nation)
+		set_message(str(r.get("message", "")))
+		intelligence_invested.emit(str(r.get("message", "")))
+		_rebuild_ui()
 	)
-	UIFxScript.bind_button(ar_meta, _audio_mgr, "click")
-	ar_row.add_child(ar_meta)
-
-	# Active fronts breakdown
-	_content.add_child(TacticalDividerScript.new().setup("FRENTES ATIVAS (%d)" % _state_ref.get_active_fronts_count(), era, warn_col))
-	var any_front: bool = false
-	for f_v: Variant in _state_ref.fronts:
-		var f: Dictionary = f_v as Dictionary
-		if str(f.get("status", "")) != "active":
-			continue
-		any_front = true
-		var fl: Label = Label.new()
-		fl.text = "• %s — %d div. alocadas · Progresso %+.0f%%" % [
-			str(f.get("name", "Frente")),
-			int(f.get("player_divisions_assigned", 0)),
-			float(f.get("progress", 0.0))
-		]
-		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		fl.add_theme_font_size_override("font_size", 24)
-		fl.add_theme_color_override("font_color", pal["text_primary"] as Color)
-		_content.add_child(fl)
-	if not any_front:
-		var nf: Label = Label.new()
-		nf.text = "Nenhuma frente de combate aberta no momento. Todas as divisões estão prontas na reserva."
-		nf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nf.add_theme_font_size_override("font_size", 24)
-		nf.add_theme_color_override("font_color", pal["text_secondary"] as Color)
-		_content.add_child(nf)
+	b.disabled = level >= 100.0 or float(_state_ref.nation.get("treasury", 0.0)) < cost
+	footer.add_child(b)
 
 
-func _build_vehicle_body(vtype: String, era: int, pal: Dictionary, disp_f: Font, mono_f: Font, accent: Color, sec_acc: Color, ok_col: Color, warn_col: Color, dng_col: Color) -> void:
-	var total_units: int = 0
-	var total_power: float = 0.0
-	var total_oil: float = 0.0
-	var matching_bps: Array = []
+# --- Tanques, aviões, helicópteros e navios ------------------------------------------------
 
+func _build_vehicles(vtype: String) -> void:
+	if vtype == "helicopter" and not HelicopterProgramScript.is_available(_state_ref):
+		body.add_child(kit.gap(12.0))
+		body.add_child(kit.body("Os helicópteros abrem em %d." % HelicopterProgramScript.FIRST_STORY_YEAR))
+		return
+	var units: int = 0
+	var power: float = 0.0
+	var oil: float = 0.0
 	for bp_v: Variant in _state_ref.blueprints:
 		var bp: Dictionary = bp_v as Dictionary
 		if str(bp.get("vehicle_type", "tank")) != vtype:
 			continue
-		var u_cnt: int = int(bp.get("units_in_service", 0))
-		if bool(bp.get("archived", false)) and u_cnt <= 0:
-			continue
-		matching_bps.append(bp)
-		var stats: Dictionary = bp.get("stats", {}) as Dictionary
-		var dep: float = _state_ref.get_era_deprecation_factor(int(bp.get("era_designed", 1)))
-		total_units += u_cnt
-		total_power += float(u_cnt) * float(stats.get("combat_score", 0.0)) * dep
-		total_oil += float(u_cnt) * float(stats.get("fuel_use", 2.0))
-
-	var matching_orders: Array = []
-	for ord_v: Variant in _state_ref.production_queue:
-		var ord: Dictionary = ord_v as Dictionary
-		if str(ord.get("vehicle_type", "tank")) == vtype:
-			matching_orders.append(ord)
-
-	# Top summary card
-	var sum_card: PanelContainer = PanelContainer.new()
-	sum_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 16, accent, 14))
-	_content.add_child(sum_card)
-
-	var sv: VBoxContainer = VBoxContainer.new()
-	sv.add_theme_constant_override("separation", 6)
-	sum_card.add_child(sv)
-
-	var s1: Label = Label.new()
-	s1.text = "Em Serviço: %d unid.  ·  Na Fila: %d  ·  Poder Efetivo: %.1f" % [total_units, matching_orders.size(), total_power]
-	s1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	s1.add_theme_font_size_override("font_size", 25)
-	s1.add_theme_color_override("font_color", pal["text_primary"] as Color)
-	sv.add_child(s1)
-
-	var s2: Label = Label.new()
-	s2.text = "Consumo da Frota: %.1f PET/T  ·  Manutenção: %s" % [
-		total_oil, CurrencyFormatterScript.fmt_rate(float(total_units) * 1.8, false)
-	]
-	s2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	s2.add_theme_font_size_override("font_size", 23)
-	s2.add_theme_color_override("font_color", pal["text_secondary"] as Color)
-	if mono_f != null:
-		s2.add_theme_font_override("font", mono_f)
-	sv.add_child(s2)
-
-	# Active production orders for this vehicle class
-	if not matching_orders.is_empty():
-		_content.add_child(TacticalDividerScript.new().setup("PRODUÇÃO EM ANDAMENTO (%d)" % matching_orders.size(), era, ok_col))
-		for ord_v: Variant in matching_orders:
-			var ord: Dictionary = ord_v as Dictionary
-			var ord_id: String = str(ord.get("id", ""))
-			var is_p: bool = bool(ord.get("paused", false))
-			var tot_t: int = maxi(1, int(ord.get("total_turns", 2)))
-			var rem_t: int = clampi(int(ord.get("turns_remaining", 1)), 1, tot_t)
-
-			var o_card: PanelContainer = PanelContainer.new()
-			o_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 14, warn_col if is_p else ok_col, 12))
-			_content.add_child(o_card)
-
-			var ov: VBoxContainer = VBoxContainer.new()
-			ov.add_theme_constant_override("separation", 8)
-			o_card.add_child(ov)
-
-			var o_lbl: Label = Label.new()
-			o_lbl.text = "%s%s — falta %d/%dT (%s)" % [
-				str(ord.get("blueprint_name", "")),
-				" [PAUSADA]" if is_p else "",
-				rem_t, tot_t,
-				CurrencyFormatterScript.fmt_rate(float(ord.get("cost_per_turn", 0.0)), false)
-			]
-			o_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			o_lbl.add_theme_font_size_override("font_size", 23)
-			o_lbl.add_theme_color_override("font_color", warn_col if is_p else pal["text_primary"] as Color)
-			ov.add_child(o_lbl)
-
-			ov.add_child(GradientProgressBarScript.new().setup(float(tot_t - rem_t) + 0.35, float(tot_t), "amber" if is_p else "emerald", -1.0, 12.0))
-
-			var ob: HBoxContainer = HBoxContainer.new()
-			ob.add_theme_constant_override("separation", 8)
-			ov.add_child(ob)
-
-			var pb: Button = Button.new()
-			pb.text = "RETOMAR" if is_p else "PAUSAR"
-			pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			pb.custom_minimum_size = Vector2(0, 72)
-			pb.add_theme_font_size_override("font_size", 22)
-			UIFxScript.style_secondary(pb, era, ok_col if is_p else warn_col)
-			pb.pressed.connect(func() -> void: pause_order_requested.emit(ord_id))
-			ob.add_child(pb)
-
-			var cb: Button = Button.new()
-			cb.text = "CANCELAR (+60%)"
-			cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			cb.custom_minimum_size = Vector2(0, 72)
-			cb.add_theme_font_size_override("font_size", 22)
-			UIFxScript.style_secondary(cb, era, dng_col)
-			cb.pressed.connect(func() -> void: cancel_order_requested.emit(ord_id))
-			ob.add_child(cb)
-
-	# Registered models in service
-	_content.add_child(TacticalDividerScript.new().setup("MODELOS REGISTRADOS (%d)" % matching_bps.size(), era, accent))
-	if matching_bps.is_empty():
-		var empty_l: Label = Label.new()
-		empty_l.text = "Nenhum projeto registrado nesta categoria ainda. Abra a Oficina para projetar e produzir o primeiro modelo nacional!"
-		empty_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_l.add_theme_font_size_override("font_size", 24)
-		empty_l.add_theme_color_override("font_color", pal["text_secondary"] as Color)
-		_content.add_child(empty_l)
-	else:
-		for bp_v: Variant in matching_bps:
-			var bp: Dictionary = bp_v as Dictionary
-			var bp_id: String = str(bp.get("id", ""))
-			var bp_stats: Dictionary = bp.get("stats", {}) as Dictionary
-			var u_cnt: int = int(bp.get("units_in_service", 0))
-			var bp_era: int = int(bp.get("era_designed", 1))
-			var dep: float = _state_ref.get_era_deprecation_factor(bp_era)
-			var c_info: Dictionary = WeaponDesignerScript.get_production_cost_breakdown(bp_stats)
-			var auto_r: Dictionary = ProductionPlannerScript.get_auto_rule(_state_ref, bp_id)
-			var auto_tag: String = " · AUTO ON" if bool(auto_r.get("enabled", false)) else ""
-
-			var m_card: PanelContainer = PanelContainer.new()
-			m_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_tactical_plate(era, false, 14, warn_col if dep < 1.0 else Color(0, 0, 0, 0), 12))
-			_content.add_child(m_card)
-
-			var mv: VBoxContainer = VBoxContainer.new()
-			mv.add_theme_constant_override("separation", 8)
-			m_card.add_child(mv)
-
-			var ml: Label = Label.new()
-			ml.text = "%s (Era %d · %.0f%% efic.)%s\nEm Serviço: %d  ·  Poder %.1f  ·  Custo: %s" % [
-				str(bp.get("name", "")), bp_era, dep * 100.0, auto_tag, u_cnt,
-				float(bp_stats.get("combat_score", 0.0)),
-				CurrencyFormatterScript.fmt(float(c_info.get("total_treasury_cost", 0.0)))
-			]
-			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			ml.add_theme_font_size_override("font_size", 23)
-			ml.add_theme_color_override("font_color", pal["text_primary"] as Color)
-			mv.add_child(ml)
-
-			var m_btns: HBoxContainer = HBoxContainer.new()
-			m_btns.add_theme_constant_override("separation", 8)
-			mv.add_child(m_btns)
-
-			if not bool(bp.get("archived", false)):
-				var p_btn: Button = Button.new()
-				p_btn.text = "+1 PRODUZIR"
-				p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				p_btn.custom_minimum_size = Vector2(0, 72)
-				p_btn.add_theme_font_size_override("font_size", 22)
-				UIFxScript.style_secondary(p_btn, era, accent)
-				p_btn.pressed.connect(func() -> void: produce_blueprint_requested.emit(bp_id))
-				m_btns.add_child(p_btn)
-
-			if u_cnt > 0:
-				var r_btn: Button = Button.new()
-				r_btn.text = "APOSENTAR"
-				r_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				r_btn.custom_minimum_size = Vector2(0, 72)
-				r_btn.add_theme_font_size_override("font_size", 22)
-				UIFxScript.style_secondary(r_btn, era, warn_col)
-				r_btn.pressed.connect(func() -> void: retire_units_requested.emit(bp_id, 1))
-				m_btns.add_child(r_btn)
-
-				var e_btn: Button = Button.new()
-				e_btn.text = "EXPORTAR"
-				e_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				e_btn.custom_minimum_size = Vector2(0, 72)
-				e_btn.add_theme_font_size_override("font_size", 22)
-				UIFxScript.style_secondary(e_btn, era, ok_col)
-				e_btn.pressed.connect(func() -> void: export_units_requested.emit(bp_id, 1))
-				m_btns.add_child(e_btn)
-
-	var ws_btn: Button = Button.new()
-	ws_btn.name = "InspectorOpenWorkshopBtn"
-	ws_btn.text = "ABRIR OFICINA MODULAR"
-	ws_btn.custom_minimum_size = Vector2(0, 96)
-	ws_btn.add_theme_font_size_override("font_size", 25)
-	if disp_f != null:
-		ws_btn.add_theme_font_override("font", disp_f)
-	UIFxScript.style_primary(ws_btn, era, sec_acc, true, 16, 12, 14)
-	IconRegistryScript.apply_button_icon(ws_btn, "nav_workshop", Color("#0D1014"))
-	ws_btn.pressed.connect(func() -> void:
+		var st: Dictionary = bp.get("stats", {}) as Dictionary
+		var u: int = int(bp.get("units_in_service", 0))
+		units += u
+		power += float(u) * float(st.get("combat_score", 0.0)) * _state_ref.get_era_deprecation_factor(int(bp.get("era_designed", 1)))
+		oil += float(u) * float(st.get("fuel_use", 2.0))
+	body.add_child(kit.head(str(units), 46.0, kit.accent))
+	body.add_child(kit.note(str(CATEGORIES[vtype][1])))
+	body.add_child(kit.gap(12.0))
+	body.add_child(kit.stats([["%.0f" % power, "poder"], ["%.0f" % oil, "petróleo"], [money(float(units) * 1.8), "por turno"]], 22.0))
+	var n: Dictionary = _nation()
+	if n.has("force_structure"):
+		var br: String = str(BRANCH_OF[vtype])
+		var info: Dictionary = (MilitaryOobSystemScript.get_summary_for_ui(n, _state_ref.blueprints, int(_state_ref.era)).get("branches", {}) as Dictionary).get(br, {}) as Dictionary
+		if int(info.get("count", 0)) > 0:
+			var cover: float = float(info.get("avg_coverage", 0.0))
+			body.add_child(kit.gap(12.0))
+			var l: Label = kit.note("%s com %d%% do equipamento que pede." % [{"armored": "Divisões blindadas", "air": "Alas aéreas", "naval": "Esquadras"}[br], roundi(cover * 100.0)], 13.0)
+			l.name = "OobCoverageLabel_%s" % vtype
+			body.add_child(l)
+			body.add_child(kit.gap(4.0))
+			body.add_child(kit.bar(cover, kit.warn if cover < 0.6 else kit.ink, 5.0))
+	var act: Dictionary = {
+		"pause": func(id: String) -> void: pause_order_requested.emit(id),
+		"cancel": func(id: String) -> void: cancel_order_requested.emit(id),
+		"produce": func(id: String) -> void: produce_blueprint_requested.emit(id),
+		"retire": func(id: String) -> void: retire_units_requested.emit(id, 1),
+		"sell": func(id: String) -> void: export_units_requested.emit(id, 1),
+		"open": func(id: String) -> void:
+			_opened = id
+			_rebuild_ui()
+	}
+	if not FleetListScript.orders_of(_state_ref, vtype).is_empty():
+		body.add_child(kit.section("Na fábrica"))
+		FleetListScript.add_orders(body, kit, _state_ref, vtype, act)
+	body.add_child(kit.section("Modelos"))
+	var models: Array = FleetListScript.models_of(_state_ref, vtype)
+	if models.is_empty():
+		body.add_child(kit.gap(8.0))
+		body.add_child(kit.note("Nenhum projeto ainda. Desenhe o primeiro na Oficina."))
+	FleetListScript.add_models(body, kit, _state_ref, models, _opened, act, false)
+	footer.add_child(kit.main_btn("InspectorOpenWorkshopBtn", "Abrir a Oficina", func() -> void:
 		close_drawer()
 		open_workshop_requested.emit(vtype)
-	)
-	UIFxScript.bind_button(ws_btn, _audio_mgr, "click")
-	_content.add_child(ws_btn)
+	))

@@ -7,6 +7,7 @@ const DEFAULT_TANK_PARTS_PATH: String = "res://data/tank_parts.json"
 const DEFAULT_CRISES_PATH: String = "res://data/crises.json"
 const DEFAULT_AIRCRAFT_PARTS_PATH: String = "res://data/aircraft_parts.json"
 const DEFAULT_SHIP_PARTS_PATH: String = "res://data/ship_parts.json"
+const DEFAULT_HELICOPTER_PARTS_PATH: String = "res://data/helicopter_parts.json"
 const DEFAULT_ADVANCED_TANK_PARTS_PATH: String = "res://data/advanced_tank_parts.json"
 const DEFAULT_ERA_CRISES_PATH: String = "res://data/era_crises.json"
 const DEFAULT_CANDIDACY_DEBATES_PATH: String = "res://data/candidacy_debates.json"
@@ -22,6 +23,7 @@ var tank_parts: Array = []
 var advanced_tank_parts: Array = []
 var aircraft_parts: Array = []
 var ship_parts: Array = []
+var helicopter_parts: Array = []
 var all_parts: Array = []
 
 var crises: Array = []
@@ -63,6 +65,7 @@ func load_all(
 	advanced_tank_parts = _load_json_array(DEFAULT_ADVANCED_TANK_PARTS_PATH)
 	aircraft_parts = _load_json_array(DEFAULT_AIRCRAFT_PARTS_PATH)
 	ship_parts = _load_json_array(DEFAULT_SHIP_PARTS_PATH)
+	helicopter_parts = _load_json_array(DEFAULT_HELICOPTER_PARTS_PATH)
 	era_crises = _load_json_array(DEFAULT_ERA_CRISES_PATH)
 	if FileAccess.file_exists(DEFAULT_CANDIDACY_DEBATES_PATH):
 		candidacy_debates = _load_json_array(DEFAULT_CANDIDACY_DEBATES_PATH)
@@ -85,6 +88,8 @@ func load_all(
 	for p: Variant in aircraft_parts:
 		all_parts.append(p)
 	for p: Variant in ship_parts:
+		all_parts.append(p)
+	for p: Variant in helicopter_parts:
 		all_parts.append(p)
 
 	all_crises = []
@@ -237,6 +242,8 @@ func get_parts_by_slot(slot: String, vehicle_type: String = "tank") -> Array:
 		source = aircraft_parts
 	elif vehicle_type == "ship":
 		source = ship_parts
+	elif vehicle_type == "helicopter":
+		source = helicopter_parts
 	var filtered: Array = []
 	for entry_var: Variant in source:
 		var entry: Dictionary = entry_var as Dictionary

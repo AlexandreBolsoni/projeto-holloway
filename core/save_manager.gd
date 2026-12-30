@@ -7,8 +7,9 @@ extends RefCounted
 
 const GameStateScript = preload("res://core/game_state.gd")
 const RecapGeneratorScript = preload("res://core/recap_generator.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 
-const CURRENT_SCHEMA_VERSION: int = 6
+const CURRENT_SCHEMA_VERSION: int = 7
 const APP_VERSION: String = "1.0.0-offline-retention"
 const DEFAULT_SAVE_DIR: String = "user://saves"
 const DEFAULT_SAVE_PATH: String = "user://saves/autosave.json"
@@ -447,6 +448,13 @@ static func _migrate_if_needed(root: Dictionary, from_version: int) -> Dictionar
 			cur_st["inbound_mission_cooldown_weeks"] = 8
 		if not cur_st.has("embargoed_by_countries"):
 			cur_st["embargoed_by_countries"] = {}
+	if from_version < 7:
+		var cid_m: String = str(cur_st.get("player_country_id", "bra"))
+		var nat_m: Dictionary = (cur_st.get("nation", {}) as Dictionary).duplicate(true)
+		var is_c_m: bool = bool(nat_m.get("is_coastal", cid_m != "che" and cid_m != "bol"))
+		var era_m: int = int(cur_st.get("era", 1))
+		MilitaryOobSystemScript.ensure_nation_oob(nat_m, cid_m, "story_mode", is_c_m, {}, [], true, era_m)
+		cur_st["nation"] = nat_m
 	result["state"] = cur_st
 	result["schema_version"] = CURRENT_SCHEMA_VERSION
 	return result

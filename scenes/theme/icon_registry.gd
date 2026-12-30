@@ -36,6 +36,7 @@ const ICON_MAP: Dictionary = {
 	# Militar & Oficina
 	"tank": "res://assets/icons/tank.svg",
 	"aircraft": "res://assets/icons/aircraft.svg",
+	"helicopter": "res://assets/icons/helicopter.svg",
 	"ship": "res://assets/icons/ship.svg",
 	"infantry": "res://assets/icons/infantry.svg",
 	"sword": "res://assets/icons/sword.svg",

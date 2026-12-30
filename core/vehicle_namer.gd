@@ -189,6 +189,65 @@ const NAMES_BY_COUNTRY: Dictionary = {
 }
 
 
+## Designações de helicópteros, no mesmo formato de papéis dos demais veículos.
+const HELICOPTER_NAMES: Dictionary = {
+	"bra": {
+		"light": ["HB-315 Beija-Flor", "H-13 Bem-Te-Vi", "Esquilo HB-350"],
+		"medium": ["UH-1H Sapão", "HM-1 Pantera", "Super Lynx Marinha"],
+		"heavy": ["HM-4 Jaguar", "H-36 Caracal", "AH-2 Sabre"],
+		"advanced": ["Harpia Rotativa", "Boitatá Furtivo", "Gavião Coaxial-X"]
+	},
+	"usa": {
+		"light": ["R-4 Hoverfly", "H-13 Sioux", "OH-6 Cayuse"],
+		"medium": ["UH-1 Iroquois", "AH-1 Cobra", "UH-60 Black Hawk"],
+		"heavy": ["CH-47 Chinook", "CH-53 Sea Stallion", "CH-54 Tarhe"],
+		"advanced": ["AH-64E Guardian", "RAH-66 Comanche", "S-97 Raider"]
+	},
+	"deu": {
+		"light": ["Fl 282 Kolibri", "Fa 223 Drache", "Bo 105"],
+		"medium": ["Bo 105 PAH-1", "BK 117", "NH90 Heer"],
+		"heavy": ["CH-53G Stallion", "CH-53K Hansa"],
+		"advanced": ["Tiger UHT", "H145M Luchs-X", "Walküre Rotor"]
+	},
+	"ussr": {
+		"light": ["Ka-10", "Mi-1 Moskvich", "Mi-2"],
+		"medium": ["Mi-4", "Mi-8 Hip", "Ka-27 Helix"],
+		"heavy": ["Mi-6 Hook", "Mi-24 Hind", "Mi-26 Halo"],
+		"advanced": ["Ka-52 Alligator", "Mi-28NM", "Ka-92 Vysota"]
+	},
+	"gbr": {
+		"light": ["Bristol Sycamore", "Westland Dragonfly", "Westland Scout"],
+		"medium": ["Westland Wessex", "Westland Lynx", "Westland Puma"],
+		"heavy": ["Bristol Belvedere", "Sea King", "Merlin HM2"],
+		"advanced": ["Apache AH Mk.2", "Wildcat-X", "Tempest Rotor"]
+	},
+	"jpn": {
+		"light": ["Kayaba Ka-Go", "Kawasaki KH-4", "OH-1 Ninja"],
+		"medium": ["UH-1J Hiyodori", "UH-60JA", "SH-60K"],
+		"heavy": ["CH-47JA", "MCH-101"],
+		"advanced": ["AH-64D Raijin", "OH-X Kagero", "Tsubame Coaxial"]
+	},
+	"che": {
+		"light": ["Alouette II", "Alouette III", "EC635"],
+		"medium": ["Super Puma TH89", "Cougar TH98"],
+		"heavy": ["Gotthard Cargo"],
+		"advanced": ["Alpenfalke Rotor", "Matterhorn-X"]
+	},
+	"bol": {
+		"light": ["Hiller Altiplano", "SA-315 Lama"],
+		"medium": ["UH-1H Andino", "H-145 Illimani"],
+		"heavy": ["Super Puma Sucre"],
+		"advanced": ["Cóndor Rotor-X", "Inti Furtivo"]
+	},
+	"irn": {
+		"light": ["HESA Zafar", "Bell 206 Ranger"],
+		"medium": ["Panha 2061", "Panha Shabaviz"],
+		"heavy": ["CH-47C Alborz", "RH-53D Hormuz"],
+		"advanced": ["Toufan-2", "Saba-248", "Simurgh Rotor"]
+	}
+}
+
+
 static func suggest_name(
 	country_id: String,
 	vehicle_type: String,
@@ -201,7 +260,7 @@ static func suggest_name(
 	var c_key: String = country_id if NAMES_BY_COUNTRY.has(country_id) else "bra"
 	var by_country: Dictionary = NAMES_BY_COUNTRY[c_key] as Dictionary
 	var v_key: String = vehicle_type if by_country.has(vehicle_type) else "tank"
-	var by_role: Dictionary = by_country[v_key] as Dictionary
+	var by_role: Dictionary = (HELICOPTER_NAMES[c_key] if vehicle_type == "helicopter" else by_country[v_key]) as Dictionary
 
 	var role: String = _infer_role(vehicle_type, era, slot_parts, catalog)
 	var pool: Array = by_role.get(role, by_role.get("medium", ["Modelo Nacional"])) as Array
@@ -260,6 +319,12 @@ static func _infer_role(vehicle_type: String, era: int, slot_parts: Dictionary, 
 		if total_weight <= 24:
 			return "light"
 		if total_weight >= 38:
+			return "heavy"
+		return "medium"
+	if vehicle_type == "helicopter":
+		if total_weight <= 24:
+			return "light"
+		if total_weight >= 40:
 			return "heavy"
 		return "medium"
 	# ship

@@ -4,22 +4,22 @@ extends RefCounted
 ## Calibrado para viewport mobile de 1080px de largura (9:16 até 20:9 Edge-to-Edge), com fontes ampliadas.
 
 # --- Paleta Base (Era I · Aço & Pólvora — evoluída para Liquid Glass translúcido sem bordas rígidas)
-const BASE: Color = Color("#101214")
-const SURFACE: Color = Color("#191D23")
-const ELEVATED: Color = Color("#242A34")
-const ELEVATED_HOVER: Color = Color("#2E3643")
-const ELEVATED_PRESSED: Color = Color("#1B2028")
+const BASE: Color = Color("#1F1C15")
+const SURFACE: Color = Color("#29251B")
+const ELEVATED: Color = Color("#383224")
+const ELEVATED_HOVER: Color = Color("#453E2D")
+const ELEVATED_PRESSED: Color = Color("#2B261B")
 const BORDER: Color = Color(1.0, 1.0, 1.0, 0.0)
 const BORDER_DIM: Color = Color(1.0, 1.0, 1.0, 0.0)
 
 # --- Texto de alta legibilidade mobile (contraste >= 4.5:1)
-const TEXT_PRIMARY: Color = Color("#F5F1E8")
-const TEXT_SECONDARY: Color = Color("#C2BDB2")
-const TEXT_MUTED: Color = Color("#A29D92")
+const TEXT_PRIMARY: Color = Color("#EFE6CC")
+const TEXT_SECONDARY: Color = Color("#C4BA9D")
+const TEXT_MUTED: Color = Color("#A79D80")
 const TEXT_DISABLED: Color = Color("#6B6861")
 
 # --- Acentos e status
-const ACCENT: Color = Color("#C9A24D")
+const ACCENT: Color = Color("#DDB04E")
 const ACCENT_LIP: Color = Color("#8F6F2D")
 const SCIENCE: Color = Color("#4AA8AD")
 const OK: Color = Color("#6CA37C")

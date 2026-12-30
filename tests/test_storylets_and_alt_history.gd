@@ -41,14 +41,13 @@ static func run(t: RefCounted) -> void:
 	var cand_ui: Control = CandidacyScreenScript.new()
 	cand_ui.call("_ready")
 	cand_ui.call("start_for_country", "bra", catalog, null, 193888, "medium", "divergent")
-	var news_backdrop: ColorRect = cand_ui.get_node("Newspaper1938Backdrop") as ColorRect
-	t.assert_true(news_backdrop != null and news_backdrop.visible, "CandidacyScreen no Modo Divergente deve exibir Newspaper1938Backdrop ANTES do Debate 1")
+	t.assert_true(cand_ui.find_child("NewspaperHeadlineLabel", true, false) != null, "Modo alternativo mostra a manchete antes do primeiro debate")
 	t.assert_eq(_count_fonts_below_22(cand_ui), 0, "CandidacyScreen com Jornal de 1938 deve manter 100% das fontes >= 22px")
-	var proceed_btn: Button = news_backdrop.find_child("ProceedToDebatesBtn", true, false) as Button
+	var proceed_btn: Button = cand_ui.find_child("ProceedToDebatesBtn", true, false) as Button
 	t.assert_true(proceed_btn != null, "Jornal de 1938 deve ter botão 'ProceedToDebatesBtn'")
 	if proceed_btn != null:
 		proceed_btn.pressed.emit()
-	t.assert_false(news_backdrop.visible, "Clicar em 'PROSSEGUIR PARA OS DEBATES DE 1938' deve fechar a manchete e abrir Debate 1")
+	t.assert_true(cand_ui.find_child("PollBar", true, false) != null and cand_ui.find_child("ProceedToDebatesBtn", true, false) == null, "Seguir da manchete abre o primeiro debate")
 	cand_ui.free()
 
 	# Atlantic Fracture affinity + Prologue memory_tag_add propagation into GameState
@@ -157,7 +156,7 @@ static func run(t: RefCounted) -> void:
 	# 6. Schema v6 Persistence Round-Trip + v5 -> v6 Migration
 	SaveManagerScript.save_game(st_scar, TEST_V6_SAVE)
 	var load_v6: Dictionary = SaveManagerScript.load_game(TEST_V6_SAVE)
-	t.assert_true(bool(load_v6.get("ok", false)) and int(load_v6.get("schema_version", 0)) == 6, "Save schema v6 deve salvar e carregar com integridade SHA-256")
+	t.assert_true(bool(load_v6.get("ok", false)) and int(load_v6.get("schema_version", 0)) == SaveManagerScript.CURRENT_SCHEMA_VERSION, "Save schema atual deve salvar e carregar com integridade SHA-256")
 	var rel_v6: RefCounted = load_v6["state"] as RefCounted
 	t.assert_eq(rel_v6.memory_tags.size(), st_scar.memory_tags.size(), "memory_tags devem sobreviver intactas no save v6")
 	t.assert_true(rel_v6.memory_ledger.has("secret_pact_1940"), "memory_ledger deve preservar metadados completos no save v6")
@@ -172,11 +171,11 @@ static func run(t: RefCounted) -> void:
 		f_v5.store_string(JSON.stringify({"schema_version": 5, "saved_at": "2026-11-28T18:00:00", "app_version": "0.8.0-six-phases", "state": v5_dict}, "\t"))
 		f_v5.close()
 	var mig_v5: Dictionary = SaveManagerScript.load_game(TEST_V6_SAVE)
-	t.assert_true(bool(mig_v5.get("ok", false)) and int(mig_v5.get("migrated_from", 0)) == 5 and int(mig_v5.get("schema_version", 0)) == 6, "Save legado v5 deve migrar automaticamente para schema v6")
+	t.assert_true(bool(mig_v5.get("ok", false)) and int(mig_v5.get("migrated_from", 0)) == 5 and int(mig_v5.get("schema_version", 0)) == SaveManagerScript.CURRENT_SCHEMA_VERSION, "Save legado v5 deve migrar automaticamente para schema atual")
 	SaveManagerScript.delete_save(TEST_V6_SAVE)
 
 	# 7. UI Validation: CrisisModal.show_storylet + CountryTab HistoricalMemoryCard (>= 22px fonts)
-	var cm: ColorRect = CrisisModalScript.new()
+	var cm: Control = CrisisModalScript.new()
 	cm.call("_ready")
 	cm.call("show_storylet", pact_leak_inst, 2)
 	t.assert_true(cm.visible, "CrisisModal deve abrir em modo storylet")
@@ -186,6 +185,7 @@ static func run(t: RefCounted) -> void:
 	var ct: Control = CountryTabScript.new()
 	ct.call("_ready")
 	ct.call("refresh", st_scar, catalog)
+	ct.call("open_page", "memory")
 	var mem_card: Node = ct.find_child("HistoricalMemoryCard", true, false)
 	t.assert_true(mem_card != null, "CountryTab deve exibir 'HistoricalMemoryCard' quando o país possui cicatrizes/memórias gravadas")
 	t.assert_eq(_count_fonts_below_22(ct), 0, "CountryTab com Arquivo de Memória Histórica deve manter 100% das fontes >= 22px")

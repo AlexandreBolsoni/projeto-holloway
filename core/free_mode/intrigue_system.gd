@@ -9,6 +9,8 @@ extends RefCounted
 const FreeModeStateScript = preload("res://core/free_mode/free_mode_state.gd")
 const TreatySystemScript = preload("res://core/free_mode/treaty_system.gd")
 const TerritoryControlSystemScript = preload("res://core/free_mode/territory_control_system.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
+const IntelligenceSystemScript = preload("res://core/intelligence_system.gd")
 const SeededRngScript = preload("res://core/seeded_rng.gd")
 
 const OPERATIONS: Array = [
@@ -134,7 +136,7 @@ static func execute_operation(
 	if op_id == "covert_arms_support":
 		actor_n["treasury"] = roundf((float(actor_n["treasury"]) + 28.0) * 10.0) / 10.0
 		var na: Dictionary = (state.nations[country_a] as Dictionary).duplicate(true)
-		na["divisions"] = int(na.get("divisions", 5)) + 1
+		MilitaryOobSystemScript.change_land_divisions(na, 1)
 		state.nations[country_a] = na
 		if actor_id == state.player_country_id:
 			state.arms_sales_wars_fed += 1
@@ -143,6 +145,8 @@ static func execute_operation(
 
 	# Check exposure deterministically
 	var risk: float = float(spec.get("exposure_risk", 0.0))
+	if actor_id == state.player_country_id:
+		risk *= IntelligenceSystemScript.exposure_factor(IntelligenceSystemScript.get_level(state))
 	var exposed: bool = false
 	if force_exposure_mode == "force_exposed":
 		exposed = true

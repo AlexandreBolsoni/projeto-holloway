@@ -1,6 +1,8 @@
 class_name CandidacySystem
 extends RefCounted
 
+const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
+
 const GameStateScript = preload("res://core/game_state.gd")
 const SeededRngScript = preload("res://core/seeded_rng.gd")
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
@@ -294,13 +296,13 @@ static func _apply_repercussion_to_debate(debate: Dictionary, rep: Dictionary) -
 
 	var reason: String = ""
 	if prev_pillar == "health" and prev_stance == "austere":
-		reason = "Após defender '%s', sindicatos e imprensa cobram coerência entre o corte na Saúde e sua política neste debate (peso %.1f× nas urnas)." % [prev_label, mult]
+		reason = "Após defender '%s', sindicatos e imprensa cobram coerência entre o corte na Saúde e sua política neste debate (peso %s× nas urnas)." % [prev_label, CurrencyFormatterScript.dec(mult)]
 	elif prev_pillar == "defense" and prev_stance == "promise":
-		reason = "Após prometer rearme pesado ('%s'), embaixadas e eleitores cobram explicações sobre o risco de escalada internacional (peso %.1f× nas urnas)." % [prev_label, mult]
+		reason = "Após prometer rearme pesado ('%s'), embaixadas e eleitores cobram explicações sobre o risco de escalada internacional (peso %s× nas urnas)." % [prev_label, CurrencyFormatterScript.dec(mult)]
 	elif prev_stance == "austere":
-		reason = "Sua postura austera anterior ('%s') acirrou o eleitorado: manter a linha fiscal reforça o Caixa, enquanto recuar ou compensar vale %.1f× mais votos." % [prev_label, mult]
+		reason = "Sua postura austera anterior ('%s') acirrou o eleitorado: manter a linha fiscal reforça o Caixa, enquanto recuar ou compensar vale %s× mais votos." % [prev_label, CurrencyFormatterScript.dec(mult)]
 	else:
-		reason = "Sua promessa ambiciosa anterior ('%s') elevou os holofotes sobre como seu governo sustentará o programa (peso %.1f× nas urnas)." % [prev_label, mult]
+		reason = "Sua promessa ambiciosa anterior ('%s') elevou os holofotes sobre como seu governo sustentará o programa (peso %s× nas urnas)." % [prev_label, CurrencyFormatterScript.dec(mult)]
 
 	debate["repercussion_reason"] = reason
 
@@ -648,9 +650,9 @@ static func apply_midterm_election_to_state(state: RefCounted, session: Dictiona
 		"polling_pct": polling,
 		"approval_delta": app_shift,
 		"new_promises_count": added_promises,
-		"message": "Mandato renovado com %.1f%% dos votos (%+.1f%% Aprovação, %d nova(s) meta(s) de mandato)!" % [
-			polling,
-			app_shift,
+		"message": "Mandato renovado com %s%% dos votos (%s%% Aprovação, %d nova(s) meta(s) de mandato)!" % [
+			CurrencyFormatterScript.dec(polling),
+			CurrencyFormatterScript.dec(app_shift, true),
 			added_promises
 		]
 	}

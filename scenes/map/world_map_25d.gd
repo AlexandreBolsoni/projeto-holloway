@@ -10,16 +10,21 @@ signal country_selected(country_id: String)
 signal map_drag_started()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const LayoutKitScript = preload("res://scenes/ui/kit/layout_kit.gd")
 const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const ResourceCacheScript = preload("res://core/resource_cache.gd")
+const MapTerrainTexturesScript = preload("res://scenes/map/map_terrain_textures.gd")
 const CartographicCameraScript = preload("res://scenes/map/cartographic_camera_2d.gd")
 const UnitMiniatures3DScript = preload("res://scenes/map/unit_miniatures_3d.gd")
+const FrontProgressAnimatorScript = preload("res://scenes/map/front_progress_animator.gd")
+const BattlefrontGeometryScript = preload("res://scenes/map/battlefront_geometry.gd")
+const MapAtmosphereParticlesScript = preload("res://scenes/map/map_atmosphere_particles.gd")
+const BaseArtLayerScript = preload("res://scenes/map/base_art_layer.gd")
 const CartographicShader = preload("res://scenes/map/map_cartographic.gdshader")
 
-const BASE_TEX_PATH: String = "res://assets/map/world_base.png"
 const ID_TEX_PATH: String = "res://assets/map/world_id_map.png"
+const REGION_FIELD_PATH: String = "res://assets/map/world_region_field.png"
 const HITGRID_BIN_PATH: String = "res://assets/map/world_hitgrid.bin"
-const BORDER_TEX_PATH: String = "res://assets/map/world_borders.png"
 const ANCHORS_PATH: String = "res://assets/map/map_anchors.json"
 
 const INDEX_TO_ID: Array[String] = ["", "bra", "deu", "ussr", "usa", "gbr", "che", "bol", "irn", "jpn"]
@@ -42,6 +47,7 @@ var selected_country_id: String = ""
 var _ocean_backdrop: ColorRect
 var _map_sprite: Sprite2D
 var _shader_mat: ShaderMaterial
+var _atmo_particles: Node2D
 var _camera_2d: Camera2D
 var _miniatures_layer: CanvasLayer
 var _mini_viewport_container: SubViewportContainer
@@ -55,16 +61,23 @@ var _front_badges_root: Control
 
 var _id_grid: PackedByteArray = PackedByteArray()
 var _loaded_from_baked_hitgrid: bool = false
+var _war_hulls: Dictionary = {}
+var _war_colors: Array[Color] = []
 var _anchors: Dictionary = {}
 var _country_labels: Dictionary = {}
 var _country_world_anchors: Dictionary = {}
 var _conflict_entries: Array = []
+var _front_anim: RefCounted = FrontProgressAnimatorScript.new()
+var _front_meta: Array[Vector4] = []
+var _front_slot_ids: Array[String] = []
 var _ui_top_margin: float = 210.0
 var _ui_bottom_margin: float = 420.0
 var _pulse_time: float = 0.0
 var _rendering_active: bool = true
 var _last_cam_pos: Vector2 = Vector2.ZERO
 var _last_cam_zoom: float = 1.0
+var _base_art: Node2D
+var _map_fx_quality: int = 0 # nível leve até o perfil do aparelho ser aplicado
 
 
 func _ready() -> void:
@@ -123,6 +136,8 @@ func set_rendering_active(active: bool) -> void:
 		_camera_2d.set_process(active)
 	if _miniatures_3d != null:
 		_miniatures_3d.set_process(active)
+	if _atmo_particles != null and _atmo_particles.has_method("set_rendering_active"):
+		_atmo_particles.call("set_rendering_active", active)
 	if _mini_subviewport != null:
 		_mini_subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
 
@@ -132,8 +147,10 @@ func apply_performance_specs(
 	msaa_val: int,
 	secondary_shadows: bool,
 	mini_stretch_shrink: int = 1,
-	mini_fps_cap: int = 60
+	mini_fps_cap: int = 60,
+	map_fx_quality: int = 1
 ) -> void:
+	_apply_map_fx_quality(map_fx_quality)
 	if _miniatures_3d != null:
 		_miniatures_3d.call("set_secondary_shadows_enabled", secondary_shadows)
 		if _miniatures_3d.has_method("set_animation_fps_cap"):
@@ -143,6 +160,44 @@ func apply_performance_specs(
 	if _mini_subviewport != null and DisplayServer.get_name() != "headless":
 		_mini_subviewport.scaling_3d_scale = scale_val
 		_mini_subviewport.msaa_3d = msaa_val as Viewport.MSAA
+
+
+func _apply_map_fx_quality(fx_quality: int) -> void:
+	_map_fx_quality = clampi(fx_quality, 0, 2)
+	if _shader_mat != null:
+		MapTerrainTexturesScript.apply(_shader_mat, _map_fx_quality)
+
+
+func apply_pacote_b_specs(specs: Dictionary) -> void:
+	var fx_q: int = int(specs.get("map_fx_quality", _map_fx_quality))
+	_apply_map_fx_quality(fx_q)
+	if _shader_mat != null:
+		_shader_mat.set_shader_parameter("near_noise_tex", load("res://assets/map/near_noise.png"))
+		_shader_mat.set_shader_parameter("micro_noise_strength", 1.0 if bool(specs.get("map_micro_noise", false)) else 0.0)
+		_shader_mat.set_shader_parameter("caustics_strength", 1.0 if bool(specs.get("map_caustics", false)) else 0.0)
+		var scatter_on: bool = bool(specs.get("map_atmosphere_scatter", false))
+		var scatter_val: float = (1.0 if fx_q >= 2 else 0.45) if scatter_on else 0.0
+		_shader_mat.set_shader_parameter("scatter_strength", scatter_val)
+		_shader_mat.set_shader_parameter("color_grade_strength", float(specs.get("map_color_grade_strength", 0.0)))
+	if _atmo_particles != null and _atmo_particles.has_method("set_particles_cap"):
+		_atmo_particles.call("set_particles_cap", int(specs.get("map_particles_cap", 0)))
+	if _miniatures_3d != null and _miniatures_3d.has_method("set_3d_detail_high"):
+		_miniatures_3d.call("set_3d_detail_high", bool(specs.get("map_3d_detail_high", true)))
+	if _miniatures_3d != null and _miniatures_3d.has_method("set_performance_tier"):
+		_miniatures_3d.call("set_performance_tier", str(specs.get("tier", "balanced")))
+	if _mini_subviewport != null and DisplayServer.get_name() != "headless":
+		_mini_subviewport.mesh_lod_threshold = float(specs.get("mesh_lod_threshold", 1.5))
+
+
+func set_dynamic_3d_scale(scale_val: float) -> void:
+	if _mini_subviewport != null and DisplayServer.get_name() != "headless":
+		_mini_subviewport.scaling_3d_scale = scale_val
+
+
+func get_atmosphere_stats() -> Dictionary:
+	if _atmo_particles != null and _atmo_particles.has_method("get_stats"):
+		return _atmo_particles.call("get_stats") as Dictionary
+	return {}
 
 
 func set_ui_pan_margins(top_px: float, bottom_px: float) -> void:
@@ -178,6 +233,59 @@ func _process(delta: float) -> void:
 	_pulse_time += delta
 	if _shader_mat != null:
 		_shader_mat.set_shader_parameter("pulse_phase", _pulse_time)
+		if _front_anim.call("advance", delta):
+			for i: int in range(mini(_front_slot_ids.size(), _front_meta.size())):
+				_front_meta[i].z = float(_front_anim.call("get_shown", _front_slot_ids[i], _front_meta[i].z))
+			_shader_mat.set_shader_parameter("active_war_meta", _front_meta)
+			if _miniatures_3d != null:
+				_miniatures_3d.call("set_front_progress", _front_anim.call("get_all_shown"))
+
+
+## Atualização semanal leve: só o alvo do avanço muda, sem recriar etiquetas nem miniaturas.
+func sync_front_targets(state: RefCounted) -> void:
+	var targets: Dictionary = {}
+	for slot_v: Variant in _collect_war_slots(state):
+		var slot: Dictionary = slot_v as Dictionary
+		targets[str(slot["id"])] = float(slot["prog"])
+	_front_anim.call("sync_targets", targets, DisplayServer.get_name() == "headless")
+	if _war_colors.is_empty():
+		return
+	var wars: Array = _build_story_wars(state)
+	if _shader_mat != null and wars.slice(0, BattlefrontGeometryScript.MAX_WARS).map(func(w: Variant) -> String: return str((w as Dictionary)["id"])) == Array(_front_slot_ids):
+		BattlefrontGeometryScript.apply_rates(_shader_mat, wars)
+	if _miniatures_3d != null:
+		_miniatures_3d.call("sync_battlefronts", wars, _id_grid, state.era, _collect_story_outcomes(state))
+
+
+## Frentes do jogador primeiro, depois as guerras entre outras nações.
+static func _collect_war_slots(state: RefCounted) -> Array:
+	var war_slots: Array = []
+	for f_v: Variant in state.fronts:
+		var fr: Dictionary = f_v as Dictionary
+		if str(fr.get("status", "")) == "active":
+			var opp: String = str(fr.get("opponent_country_id", ""))
+			war_slots.append({
+				"id": "front|%s|%s" % [str(fr.get("id", "")), opp],
+				"att": state.player_country_id,
+				"tgt": opp,
+				"prog": clampf(float(fr.get("progress", 0.0)) / 100.0, -1.0, 1.0),
+				"focus": true,
+				"offensive": bool(fr.get("offensive_launched", false))
+			})
+	for aw_v: Variant in state.ai_wars:
+		var aw: Dictionary = aw_v as Dictionary
+		if str(aw.get("status", "")) == "active":
+			var att: String = str(aw.get("attacker_id", ""))
+			var tgt: String = str(aw.get("defender_id", ""))
+			war_slots.append({
+				"id": "war|%s|%s|%s" % [str(aw.get("id", "")), att, tgt],
+				"att": att,
+				"tgt": tgt,
+				"prog": clampf(float(aw.get("progress", 0.0)) / 100.0, -1.0, 1.0),
+				"focus": false,
+				"offensive": false
+			})
+	return war_slots
 
 
 func _world_to_screen(world_px: Vector2, cam_pos: Vector2, cam_zoom: float, vp_sz: Vector2) -> Vector2:
@@ -256,7 +364,7 @@ func _sync_camera_dependent_overlays(cam_pos: Vector2, cam_zoom: float, vp_sz: V
 		var cx: float = sc_c.x - csz.x * 0.5
 		var cy: float = sc_c.y - csz.y * 0.5
 		var in_view: bool = (
-			cx + csz.x >= -12.0 and cx <= eff_vp.x + 12.0
+			cx >= 8.0 and cx + csz.x <= eff_vp.x - 8.0
 			and cy + csz.y >= safe_top - 16.0 and cy <= safe_bottom + 16.0
 		)
 		pill_c.visible = in_view
@@ -270,6 +378,11 @@ func _sync_camera_dependent_overlays(cam_pos: Vector2, cam_zoom: float, vp_sz: V
 	# (Eliminates 1-frame stale get_canvas_transform() lag & drag flicker on tanks, ships, planes & arcs!)
 	if _miniatures_3d != null and _mini_subviewport != null:
 		_miniatures_3d.call("sync_with_2d_camera", cam_pos, z, eff_vp)
+	if _base_art != null:
+		_base_art.call("sync_zoom", z)
+	if _labels_root != null:
+		_labels_root.modulate.a = BaseArtLayerScript.get_label_alpha(z)
+		_labels_root.visible = _labels_root.modulate.a > 0.01
 
 
 static func _resolve_pill_collision(rect: Rect2, occupied: Array[Rect2], min_y: float, max_y: float) -> Rect2:
@@ -374,7 +487,7 @@ func _setup_2d_cartography() -> void:
 	_map_sprite.centered = false
 	_map_sprite.position = Vector2.ZERO
 	_map_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var btex: Texture2D = ResourceCacheScript.get_texture(BASE_TEX_PATH)
+	var btex: Texture2D = ResourceCacheScript.get_texture(MapTerrainTexturesScript.BASE_PATH)
 	if btex != null:
 		_map_sprite.texture = btex
 		if btex.get_width() > 0 and btex.get_height() > 0:
@@ -382,16 +495,22 @@ func _setup_2d_cartography() -> void:
 
 	_shader_mat = ShaderMaterial.new()
 	_shader_mat.shader = CartographicShader
-	var id_tex: Texture2D = ResourceCacheScript.get_texture(ID_TEX_PATH)
-	if id_tex != null:
-		_shader_mat.set_shader_parameter("id_tex", id_tex)
-	var border_tex: Texture2D = ResourceCacheScript.get_texture(BORDER_TEX_PATH)
-	if border_tex != null:
-		_shader_mat.set_shader_parameter("border_tex", border_tex)
+	var region_tex: Texture2D = ResourceCacheScript.get_texture(REGION_FIELD_PATH)
+	if region_tex != null:
+		_shader_mat.set_shader_parameter("region_tex", region_tex)
 	_shader_mat.set_shader_parameter("accent_color", HollowayThemeScript.ACCENT_PRIMARY)
 	_shader_mat.set_shader_parameter("danger_color", HollowayThemeScript.STATUS_DANGER)
 	_map_sprite.material = _shader_mat
+	_apply_map_fx_quality(_map_fx_quality)
 	add_child(_map_sprite)
+
+	_base_art = BaseArtLayerScript.new()
+	_base_art.name = "BaseArtLayer"
+	add_child(_base_art)
+
+	_atmo_particles = MapAtmosphereParticlesScript.new() as Node2D
+	_atmo_particles.name = "MapAtmosphereParticles"
+	add_child(_atmo_particles)
 
 	_camera_2d = CartographicCameraScript.new()
 	_camera_2d.map_tapped.connect(_on_map_pixel_tapped)
@@ -411,6 +530,7 @@ func _setup_3d_miniatures_overlay() -> void:
 	_mini_viewport_container.stretch = true
 	_mini_viewport_container.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_mini_viewport_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mini_viewport_container.material = BattlefrontGeometryScript.make_overlay_material()
 	_miniatures_layer.add_child(_mini_viewport_container)
 
 	_mini_subviewport = SubViewport.new()
@@ -490,7 +610,7 @@ func populate_countries(catalog: RefCounted, state: RefCounted) -> void:
 		var pill: PanelContainer = PanelContainer.new()
 		pill.name = "CountryPill_%s" % cid
 		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pill.add_theme_stylebox_override("panel", _make_map_pill_style(HollowayThemeScript.ACCENT_HOVER if is_player else b_col, 0.82, 4))
+		pill.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		_labels_root.add_child(pill)
 		_country_labels[cid] = pill
 
@@ -506,31 +626,16 @@ func populate_countries(catalog: RefCounted, state: RefCounted) -> void:
 		name_row.add_theme_constant_override("separation", 6)
 		vbox.add_child(name_row)
 
-		if is_player:
-			name_row.add_child(IconRegistryScript.make_icon_rect("star", 18, HollowayThemeScript.ACCENT_HOVER))
-
-		var name_lbl: Label = Label.new()
+		var name_lbl: Label = LayoutKitScript.map_label(str(c.get("name", cid.to_upper())), 15.0 if is_player else 12.5, Color.WHITE)
 		name_lbl.name = "NameLabel"
-		name_lbl.text = str(c.get("name", cid.to_upper()))
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		name_lbl.add_theme_font_size_override("font_size", 22)
-		name_lbl.add_theme_color_override("font_color", HollowayThemeScript.ACCENT_HOVER if is_player else Color("#F4F7FA"))
-		name_lbl.add_theme_constant_override("outline_size", 0)
-		if clean_f != null:
-			name_lbl.add_theme_font_override("font", clean_f)
 		name_row.add_child(name_lbl)
 
-		var sub_lbl: Label = Label.new()
+		var sub_lbl: Label = LayoutKitScript.map_label(_build_resource_tag(c), 11.0, Color("#D5DEE6"))
 		sub_lbl.name = "SubTag"
-		sub_lbl.text = _build_resource_tag(c)
 		sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sub_lbl.add_theme_font_size_override("font_size", 22)
-		sub_lbl.add_theme_color_override("font_color", Color("#C4D2E0"))
-		sub_lbl.add_theme_constant_override("outline_size", 0)
-		if clean_f != null:
-			sub_lbl.add_theme_font_override("font", clean_f)
 		vbox.add_child(sub_lbl)
 
 	refresh_state(catalog, state)
@@ -546,6 +651,7 @@ func refresh_state(catalog: RefCounted, state: RefCounted) -> void:
 		_ocean_backdrop.color = ocean_c
 	_shader_mat.set_shader_parameter("era_ocean_tint", ocean_c)
 	_shader_mat.set_shader_parameter("era_light_tint", era_pal["light_color"] as Color)
+	_shader_mat.set_shader_parameter("era_grade_id", clampi(int(state.era), 1, 3))
 	_shader_mat.set_shader_parameter("accent_color", era_pal["accent"] as Color)
 	_shader_mat.set_shader_parameter("danger_color", HollowayThemeScript.STATUS_DANGER)
 
@@ -580,16 +686,15 @@ func refresh_state(catalog: RefCounted, state: RefCounted) -> void:
 		var bloc_id: String = state.player_bloc if is_player else str((state.ai_nations.get(cid, {}) as Dictionary).get("bloc", "non_aligned"))
 		var b_col: Color = HollowayThemeScript.get_bloc_color(bloc_id)
 		colors_arr[idx] = b_col
-		# Keep country pill accent synced with live bloc alignments!
-		if _country_labels.has(cid):
-			var c_pill: PanelContainer = _country_labels[cid] as PanelContainer
-			if c_pill != null and is_instance_valid(c_pill):
-				c_pill.add_theme_stylebox_override("panel", _make_map_pill_style(HollowayThemeScript.ACCENT_HOVER if is_player else b_col, 0.82, 4))
+		if is_player and _country_labels.has(cid) and is_instance_valid(_country_labels[cid]):
+			var own_name: Label = (_country_labels[cid] as Control).find_child("NameLabel", true, false) as Label
+			own_name.add_theme_color_override("font_color", (era_pal["accent"] as Color).lightened(0.12))
 
 	_shader_mat.set_shader_parameter("country_colors", colors_arr)
 	_shader_mat.set_shader_parameter("player_index", maxi(0, INDEX_TO_ID.find(state.player_country_id)))
 	_shader_mat.set_shader_parameter("selected_index", maxi(0, INDEX_TO_ID.find(selected_country_id)))
 	_shader_mat.set_shader_parameter("conflict_mask", conflict_mask)
+	_sync_story_frontline_uniforms(state, colors_arr)
 
 	for child: Node in _front_badges_root.get_children():
 		_front_badges_root.remove_child(child)
@@ -605,7 +710,6 @@ func refresh_state(catalog: RefCounted, state: RefCounted) -> void:
 		var opp_px: Vector2 = _get_country_pixel(opp_id)
 		var mid_px: Vector2 = player_px.lerp(opp_px, 0.58)
 		var prog: float = float(front.get("progress", 0.0))
-		var divs: int = int(front.get("player_divisions_assigned", 0))
 		var is_off: bool = bool(front.get("offensive_launched", false))
 		var b_col: Color = HollowayThemeScript.STATUS_OK if prog >= 15.0 else (HollowayThemeScript.STATUS_WARN if prog >= -10.0 else HollowayThemeScript.STATUS_DANGER)
 		var opp_name: String = opp_id.to_upper()
@@ -617,7 +721,7 @@ func refresh_state(catalog: RefCounted, state: RefCounted) -> void:
 		var chip: PanelContainer = _build_conflict_pill(
 			"FrontBadge_%s" % opp_id,
 			"offensive" if is_off else "sword",
-			"%s · %+.0f%% · %dD" % [opp_name, prog, divs],
+			"%s %+.0f%%" % [opp_name, prog],
 			prog,
 			b_col,
 			clean_f
@@ -646,7 +750,7 @@ func refresh_state(catalog: RefCounted, state: RefCounted) -> void:
 		var w_chip: PanelContainer = _build_conflict_pill(
 			"AiWarBadge_%s_%s" % [att_id2, def_id2],
 			"sword",
-			"%s × %s · %+.0f%%" % [att_lbl, def_lbl, w_prog],
+			"%s × %s %+.0f%%" % [att_lbl, def_lbl, w_prog],
 			w_prog,
 			HollowayThemeScript.STATUS_WARN,
 			clean_f
@@ -658,6 +762,13 @@ func refresh_state(catalog: RefCounted, state: RefCounted) -> void:
 			"is_player_front": false
 		})
 
+	if _atmo_particles != null and _atmo_particles.has_method("set_conflict_points"):
+		var c_pts: Array[Vector2] = []
+		for ce_v: Variant in _conflict_entries:
+			var ce: Dictionary = ce_v as Dictionary
+			c_pts.append(ce.get("world_pos", Vector2(1024.0, 512.0)) as Vector2)
+		_atmo_particles.call("set_conflict_points", c_pts)
+
 	# 3. Active Neutrality Flashpoint High-Priority Map Badge
 	if typeof(state.active_flashpoint) == TYPE_DICTIONARY:
 		var fp: Dictionary = state.active_flashpoint as Dictionary
@@ -667,7 +778,7 @@ func refresh_state(catalog: RefCounted, state: RefCounted) -> void:
 		var fp_chip: PanelContainer = _build_conflict_pill(
 			"FlashpointBadge",
 			str(fp.get("icon", "warning")),
-			str(fp.get("map_tag", "INCIDENTE NO MAPA")),
+			str(fp.get("map_tag", "Incidente")),
 			fp_prog,
 			HollowayThemeScript.STATUS_DANGER,
 			clean_f
@@ -705,6 +816,7 @@ func refresh_state(catalog: RefCounted, state: RefCounted) -> void:
 
 	if _miniatures_3d != null:
 		_miniatures_3d.call("rebuild_miniatures", state, catalog, _anchors)
+		_base_art.call("set_sites", _miniatures_3d.get("base_marks"), state.era)
 	if _camera_2d != null:
 		_sync_camera_dependent_overlays(_camera_2d.position, maxf(0.1, _camera_2d.zoom.x), _camera_2d.call("get_effective_viewport_size") as Vector2)
 
@@ -738,7 +850,7 @@ static func _build_conflict_pill(
 	var chip: PanelContainer = PanelContainer.new()
 	chip.name = node_name
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_stylebox_override("panel", _make_map_pill_style(accent_col, 0.94, 5))
+	chip.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 	var cv: VBoxContainer = VBoxContainer.new()
 	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -750,24 +862,18 @@ static func _build_conflict_pill(
 	row.add_theme_constant_override("separation", 7)
 	cv.add_child(row)
 
-	row.add_child(IconRegistryScript.make_icon_rect(icon_id, 20, accent_col))
+	row.add_child(IconRegistryScript.make_icon_rect(icon_id, 26, accent_col))
 
-	var lbl: Label = Label.new()
+	var lbl: Label = LayoutKitScript.map_label(text_str, 12.5, Color.WHITE)
 	lbl.name = "ConflictTextLabel"
-	lbl.text = text_str
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.add_theme_font_size_override("font_size", 23)
-	lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
-	lbl.add_theme_constant_override("outline_size", 0)
-	if clean_f != null:
-		lbl.add_theme_font_override("font", clean_f)
 	row.add_child(lbl)
 
 	# Clean slim conquest progress bar inside the conflict tag (-100%..+100% mapped to 0..1)
 	var bar_bg: ColorRect = ColorRect.new()
 	bar_bg.custom_minimum_size = Vector2(0.0, 5.0)
 	bar_bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar_bg.color = Color(1.0, 1.0, 1.0, 0.16)
+	bar_bg.color = Color(0.0, 0.02, 0.05, 0.6)
 	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cv.add_child(bar_bg)
 
@@ -838,18 +944,65 @@ func _get_country_pixel(country_id: String) -> Vector2:
 	return Vector2(1024.0, 512.0)
 
 
+func _sync_story_frontline_uniforms(state: RefCounted, colors_arr: Array[Color]) -> void:
+	if _shader_mat == null or state == null:
+		return
+	_war_colors = colors_arr
+	sync_front_targets(state)
+	var wars: Array = _build_story_wars(state)
+	_front_slot_ids.clear()
+	for w_v: Variant in wars.slice(0, BattlefrontGeometryScript.MAX_WARS):
+		_front_slot_ids.append(str((w_v as Dictionary)["id"]))
+	_front_meta = BattlefrontGeometryScript.apply_uniforms(_shader_mat, wars)
+
+
+func _build_story_wars(state: RefCounted) -> Array:
+	if _war_hulls.is_empty():
+		_war_hulls = BattlefrontGeometryScript.build_hulls(_id_grid, INDEX_TO_ID.size() - 1)
+	var out: Array = []
+	for slot_v: Variant in _collect_war_slots(state):
+		var slot: Dictionary = slot_v as Dictionary
+		var id: String = str(slot["id"])
+		var att_idx: int = INDEX_TO_ID.find(str(slot["att"]))
+		var tgt_idx: int = INDEX_TO_ID.find(str(slot["tgt"]))
+		if att_idx < 1 or tgt_idx < 1:
+			continue
+		var att_px: Vector2 = _get_country_pixel(str(slot["att"]))
+		out.append(BattlefrontGeometryScript.make_war(
+			id, att_idx, tgt_idx, att_px, att_px, _get_country_pixel(str(slot["tgt"])), _war_hulls,
+			float(_front_anim.call("get_shown", id, float(slot["prog"]))), float(_front_anim.call("get_trend", id)),
+			_war_colors[att_idx], _war_colors[tgt_idx], bool(slot["focus"]), 1 if bool(slot["offensive"]) else 0
+		))
+	return out
+
+
+## Frentes do jogador decididas: id -> {px, color} com a cor do vencedor.
+func _collect_story_outcomes(state: RefCounted) -> Dictionary:
+	var out: Dictionary = {}
+	for f_v: Variant in state.fronts:
+		var fr: Dictionary = f_v as Dictionary
+		var status: String = str(fr.get("status", ""))
+		if status != "won" and status != "lost":
+			continue
+		var opp: String = str(fr.get("opponent_country_id", ""))
+		var winner_idx: int = INDEX_TO_ID.find(state.player_country_id if status == "won" else opp)
+		if winner_idx >= 1:
+			out["front|%s|%s" % [str(fr.get("id", "")), opp]] = {"px": _get_country_pixel(opp), "color": _war_colors[winner_idx]}
+	return out
+
+
 static func _build_resource_tag(country: Dictionary) -> String:
 	var res: Dictionary = country.get("resource_output", {}) as Dictionary
 	var tags: Array[String] = []
 	if float(res.get("oil", 0.0)) >= 14.0:
-		tags.append("Petróleo++")
+		tags.append("petróleo")
 	if float(res.get("ore", 0.0)) >= 15.0:
-		tags.append("Minério+")
+		tags.append("minério")
 	if float(res.get("food", 0.0)) >= 16.0:
-		tags.append("Alim.+")
+		tags.append("alimentos")
 	if not bool(country.get("is_coastal", true)):
-		tags.append("Sem Mar")
+		tags.append("sem mar")
 	if tags.is_empty():
 		var stats: Dictionary = country.get("starting_stats", {}) as Dictionary
-		tags.append("P&D+" if float(stats.get("research", 0.0)) >= 65.0 else "Industrial")
-	return " · ".join(PackedStringArray(tags))
+		tags.append("ciência" if float(stats.get("research", 0.0)) >= 65.0 else "indústria")
+	return ", ".join(PackedStringArray(tags))

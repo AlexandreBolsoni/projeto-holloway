@@ -11,7 +11,7 @@ signal map_drag_started()
 signal camera_updated(cam_pos: Vector2, cam_zoom: float, vp_size: Vector2)
 
 const MAP_SIZE: Vector2 = Vector2(2048.0, 1024.0)
-const BASE_MAX_ZOOM: float = 4.60
+const BASE_MAX_ZOOM: float = 34.0
 const DRAG_THRESHOLD: float = 12.0
 
 var target_pos: Vector2 = MAP_SIZE * 0.5
@@ -78,7 +78,7 @@ func get_dynamic_min_zoom() -> float:
 
 
 func get_dynamic_max_zoom() -> float:
-	return maxf(BASE_MAX_ZOOM, get_dynamic_min_zoom() * 2.65)
+	return maxf(BASE_MAX_ZOOM, get_dynamic_min_zoom() * 6.50)
 
 
 func get_visible_map_rect() -> Rect2:

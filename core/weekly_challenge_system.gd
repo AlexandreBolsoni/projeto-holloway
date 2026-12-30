@@ -128,7 +128,7 @@ const SPECIAL_MODIFIERS: Array = [
 	{
 		"id": "orcamento_austero",
 		"label": "Austeridade Extrema (Receita -12%)",
-		"description": "Arrecadação fiscal reduzida em -12%, exigindo máxima eficiência orçamentária.",
+		"description": "Arrecadação fiscal reduzida em 12%, exigindo máxima eficiência orçamentária.",
 		"icon": "treasury"
 	}
 ]

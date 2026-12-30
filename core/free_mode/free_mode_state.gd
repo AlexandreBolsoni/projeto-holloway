@@ -4,13 +4,15 @@ extends RefCounted
 ## - 36 nações autônomas em paz inicial (tensões 5–25), totalmente isolado do Modo História.
 ## - Save atômico exclusivo em user://saves/free_mode_autosave.json (.tmp + .bak + SHA-256).
 
+const HelicopterProgramScript = preload("res://core/helicopter_program.gd")
 const SeededRngScript = preload("res://core/seeded_rng.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 
 const NATIONS_DATA_PATH: String = "res://data/free_mode_nations.json"
 const MINISTERS_DATA_PATH: String = "res://data/ministers.json"
 const DEFAULT_SAVE_PATH: String = "user://saves/free_mode_autosave.json"
-const CURRENT_SCHEMA_VERSION: int = 1
+const CURRENT_SCHEMA_VERSION: int = 2
 const MINISTRIES_ORDER: Array[String] = ["defense", "economy", "health", "science"]
 
 static var _cached_ministers_by_id: Dictionary = {}
@@ -48,7 +50,7 @@ var auto_recruit_config: Dictionary = {
 	"target_divisions": 12,
 	"min_treasury_reserve": 40.0
 }
-var arsenal: Dictionary = {"tank": 2, "aircraft": 1, "ship": 1}
+var arsenal: Dictionary = {"tank": 2, "aircraft": 1, "helicopter": 0, "ship": 1}
 var fronts: Array = []                  # Frentes do jogador sincronizadas de active_wars
 var ai_nations: Dictionary = {}         # Espelho para CabinetSystem.analyze_global_context
 var ai_wars: Array = []                 # Espelho para CabinetSystem.analyze_global_context
@@ -80,14 +82,17 @@ var nations: Dictionary = {}            # cid -> Dictionary
 var territories: Dictionary = {}        # tid -> Dictionary (owner_id, original_owner_id, garrison_divisions, unrest, ...)
 var bilateral_tension: Dictionary = {}  # "a|b" (sorted) -> float (0..100)
 var treaties: Array = []                # Array[Dictionary]
+var military_access_authorizations: Array = [] # GEO-2: Corredores de passagem militar operacionais
 var pending_ai_proposals: Array = []    # Array[Dictionary]
 var active_wars: Array = []             # Array[Dictionary]
+var pending_war_reports: Array = []     # Desfechos ocorridos durante as semanas, exibidos no relatório do trimestre
 var intrigue_cooldowns: Dictionary = {}
 var recent_events: Array = []           # Latest headlines (capped at 40)
 var ai_decision_counts: Dictionary = {} # Telemetry for tests/HUD
 var triggered_twists: Array = []        # IDs of the 10 Free Mode twists already triggered
 
 var next_treaty_seq: int = 1
+var next_access_seq: int = 1
 var next_proposal_seq: int = 1
 var next_war_seq: int = 1
 
@@ -101,6 +106,7 @@ var coalition_warning_turns: int = 0
 var active_coalition_ids: Array = []
 var critical_approval_turns: int = 0
 var critical_bankruptcy_turns: int = 0
+var espionage_level: float = 20.0
 var game_over: bool = false
 var victory_completed: bool = false
 var ending_record: Variant = null
@@ -319,6 +325,7 @@ static func create_new(
 		"sh_corvette_hull", "sh_cruiser_hull", "sprop_steam_boiler", "sprop_diesel_marine",
 		"sarm_deck_steel", "sarm_belt_medium", "swpn_dual_120mm", "swpn_torpedo_tubes"
 	]
+	HelicopterProgramScript.grant_starter_parts(st.unlocked_part_ids)
 	st.unlocked_parts = st.unlocked_part_ids
 	var pn_init: Dictionary = st.nations.get(st.player_country_id, {}) as Dictionary
 	var is_coastal_p: bool = bool(pn_init.get("is_coastal", true))
@@ -366,7 +373,18 @@ static func create_new(
 	st.production_queue = []
 	st.auto_production_rules = []
 	st.auto_recruit_config = {"enabled": false, "target_divisions": 12, "min_treasury_reserve": 40.0}
-	st.arsenal = {"tank": 2, "aircraft": 1, "ship": 1 if is_coastal_p else 0}
+	st.arsenal = {"tank": 2, "aircraft": 1, "helicopter": 0, "ship": 1 if is_coastal_p else 0}
+	for cid_oob: String in valid_ids:
+		var nd_o: Dictionary = st.nations[cid_oob] as Dictionary
+		MilitaryOobSystemScript.ensure_nation_oob(
+			nd_o, cid_oob, "free_mode", bool(nd_o.get("is_coastal", true)),
+			st.territories, st.active_wars, false, 3
+		)
+		st.nations[cid_oob] = nd_o
+	if st.nations.has(st.player_country_id):
+		var pn_o: Dictionary = st.nations[st.player_country_id] as Dictionary
+		MilitaryOobSystemScript.rebalance_equipment_allocations(pn_o, st.blueprints, 3, st.territories, st.active_wars, st.bilateral_tension, st.player_country_id)
+		st.nations[st.player_country_id] = pn_o
 	st.sync_views()
 
 	# Initialize peaceful contemporary bilateral tensions (strictly 5.0..25.0!)
@@ -409,6 +427,7 @@ func sync_views() -> void:
 	# Sync arsenal counts from blueprints in service
 	var tk_c: int = 0
 	var ac_c: int = 0
+	var he_c: int = 0
 	var sh_c: int = 0
 	for bp_v: Variant in blueprints:
 		var bp: Dictionary = bp_v as Dictionary
@@ -418,9 +437,11 @@ func sync_views() -> void:
 			tk_c += u
 		elif vt == "aircraft":
 			ac_c += u
+		elif vt == "helicopter":
+			he_c += u
 		elif vt == "ship":
 			sh_c += u
-	arsenal = {"tank": tk_c, "aircraft": ac_c, "ship": sh_c}
+	arsenal = {"tank": tk_c, "aircraft": ac_c, "helicopter": he_c, "ship": sh_c}
 
 	# Sync fronts, ai_wars & ai_nations views for Story-Mode widgets (CabinetTab, WorkshopTab, ForceInspector, EconomySystem)
 	fronts.clear()
@@ -527,8 +548,9 @@ func get_arsenal_combat_bonus() -> float:
 		return clampf(bp_bonus, 0.0, 120.0)
 	var tk: float = float(arsenal.get("tank", 0))
 	var ac: float = float(arsenal.get("aircraft", 0))
+	var he: float = float(arsenal.get("helicopter", 0))
 	var sh: float = float(arsenal.get("ship", 0))
-	return clampf(tk * 2.2 + ac * 2.8 + sh * 2.4, 0.0, 90.0)
+	return clampf(tk * 2.2 + ac * 2.8 + he * 2.6 + sh * 2.4, 0.0, 90.0)
 
 
 func get_tension(country_a: String, country_b: String) -> float:
@@ -653,13 +675,16 @@ func to_dict() -> Dictionary:
 		"territories": territories.duplicate(true),
 		"bilateral_tension": bilateral_tension.duplicate(true),
 		"treaties": treaties.duplicate(true),
+		"military_access_authorizations": military_access_authorizations.duplicate(true),
 		"pending_ai_proposals": pending_ai_proposals.duplicate(true),
 		"active_wars": active_wars.duplicate(true),
+		"pending_war_reports": pending_war_reports.duplicate(true),
 		"intrigue_cooldowns": intrigue_cooldowns.duplicate(true),
 		"recent_events": recent_events.duplicate(true),
 		"ai_decision_counts": ai_decision_counts.duplicate(true),
 		"triggered_twists": triggered_twists.duplicate(true),
 		"next_treaty_seq": next_treaty_seq,
+		"next_access_seq": next_access_seq,
 		"next_proposal_seq": next_proposal_seq,
 		"next_war_seq": next_war_seq,
 		"instigated_wars_count": instigated_wars_count,
@@ -672,6 +697,7 @@ func to_dict() -> Dictionary:
 		"active_coalition_ids": active_coalition_ids.duplicate(true),
 		"critical_approval_turns": critical_approval_turns,
 		"critical_bankruptcy_turns": critical_bankruptcy_turns,
+		"espionage_level": espionage_level,
 		"game_over": game_over,
 		"victory_completed": victory_completed,
 		"ending_record": ending_record.duplicate(true) if typeof(ending_record) == TYPE_DICTIONARY else null,
@@ -680,10 +706,29 @@ func to_dict() -> Dictionary:
 	}
 
 
-static func from_dict(data: Dictionary) -> RefCounted:
+static func migrate_if_needed(data: Dictionary) -> Dictionary:
+	var out: Dictionary = data.duplicate(true)
+	var from_v: int = int(out.get("schema_version", 1))
+	if from_v < 2:
+		var n_map: Dictionary = (out.get("nations", {}) as Dictionary).duplicate(true)
+		var t_map: Dictionary = (out.get("territories", {}) as Dictionary)
+		var w_arr: Array = (out.get("active_wars", []) as Array)
+		for cid_v: Variant in n_map.keys():
+			var cid_s: String = str(cid_v)
+			var nd_m: Dictionary = (n_map[cid_s] as Dictionary).duplicate(true)
+			var is_c_s: bool = bool(nd_m.get("is_coastal", cid_s != "bol" and cid_s != "che" and cid_s != "eth" and cid_s != "kaz"))
+			MilitaryOobSystemScript.ensure_nation_oob(nd_m, cid_s, "free_mode", is_c_s, t_map, w_arr, true, 3)
+			n_map[cid_s] = nd_m
+		out["nations"] = n_map
+		out["schema_version"] = CURRENT_SCHEMA_VERSION
+	return out
+
+
+static func from_dict(raw_data: Dictionary) -> RefCounted:
+	var data: Dictionary = migrate_if_needed(raw_data)
 	var script_res: Script = load("res://core/free_mode/free_mode_state.gd") as Script
 	var st: RefCounted = script_res.new()
-	st.schema_version = int(data.get("schema_version", CURRENT_SCHEMA_VERSION))
+	st.schema_version = CURRENT_SCHEMA_VERSION
 	st.campaign_id = str(data.get("campaign_id", "free_restored"))
 	st.turn = maxi(1, int(data.get("turn", 1)))
 	st.year = int(data.get("year", 2026))
@@ -696,6 +741,7 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	st.budget = (data.get("budget", {"defense": 25, "industry": 25, "health": 25, "science": 25, "spending_rate": 1.0}) as Dictionary).duplicate(true)
 	st.oil_industry_level = clampi(int(data.get("oil_industry_level", 0)), 0, 3)
 	var raw_parts: Array = (data.get("unlocked_part_ids", data.get("unlocked_parts", [])) as Array).duplicate(true)
+	HelicopterProgramScript.grant_starter_parts(raw_parts)
 	st.unlocked_part_ids = raw_parts
 	st.unlocked_parts = st.unlocked_part_ids
 	st.blueprints = (data.get("blueprints", []) as Array).duplicate(true)
@@ -716,18 +762,21 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	st.pending_ending = (pend_e as Dictionary).duplicate(true) if typeof(pend_e) == TYPE_DICTIONARY else null
 	st.era = 3
 	st.cabinet = st.player_cabinet
-	st.sync_views()
 	st.nations = (data.get("nations", {}) as Dictionary).duplicate(true)
 	st.territories = (data.get("territories", {}) as Dictionary).duplicate(true)
+	st.sync_views()
 	st.bilateral_tension = (data.get("bilateral_tension", {}) as Dictionary).duplicate(true)
 	st.treaties = (data.get("treaties", []) as Array).duplicate(true)
+	st.military_access_authorizations = (data.get("military_access_authorizations", []) as Array).duplicate(true)
 	st.pending_ai_proposals = (data.get("pending_ai_proposals", []) as Array).duplicate(true)
 	st.active_wars = (data.get("active_wars", []) as Array).duplicate(true)
+	st.pending_war_reports = (data.get("pending_war_reports", []) as Array).duplicate(true)
 	st.intrigue_cooldowns = (data.get("intrigue_cooldowns", {}) as Dictionary).duplicate(true)
 	st.recent_events = (data.get("recent_events", []) as Array).duplicate(true)
 	st.ai_decision_counts = (data.get("ai_decision_counts", {}) as Dictionary).duplicate(true)
 	st.triggered_twists = (data.get("triggered_twists", []) as Array).duplicate(true)
 	st.next_treaty_seq = maxi(1, int(data.get("next_treaty_seq", 1)))
+	st.next_access_seq = maxi(1, int(data.get("next_access_seq", 1)))
 	st.next_proposal_seq = maxi(1, int(data.get("next_proposal_seq", 1)))
 	st.next_war_seq = maxi(1, int(data.get("next_war_seq", 1)))
 	st.instigated_wars_count = maxi(0, int(data.get("instigated_wars_count", 0)))
@@ -740,6 +789,7 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	st.active_coalition_ids = (data.get("active_coalition_ids", []) as Array).duplicate(true)
 	st.critical_approval_turns = maxi(0, int(data.get("critical_approval_turns", 0)))
 	st.critical_bankruptcy_turns = maxi(0, int(data.get("critical_bankruptcy_turns", 0)))
+	st.espionage_level = clampf(float(data.get("espionage_level", 20.0)), 0.0, 100.0)
 	st.game_over = bool(data.get("game_over", false))
 	st.victory_completed = bool(data.get("victory_completed", false))
 	var er: Variant = data.get("ending_record", null)

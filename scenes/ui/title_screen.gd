@@ -1,14 +1,7 @@
 class_name TitleScreenView
 extends Control
-## Menu Inicial Vertical Crystal Glass v1.1.1 (Retrato 9:16–20:9):
-## - Estética Apple Liquid / Crystal Glass (shader Kawase blur + refração ótica + bordas especulares translúcidas)
-##   flutuando sobre o mapa-múndi animado e o Teatro Estratégico Continental 100% em terra firme.
-## - Lista estritamente vertical (um bloco acima do outro, nunca lado a lado), elevada na tela retrato:
-##   1) Cabeçalho militar translúcido em vidro ("ALTO COMANDO DE ESTADO" + "PROJETO HOLLOWAY" + barra 3 Eras).
-##   2) Cartão Crystal Glass MODO LIVRE (Dossiê salvo + NOVO MODO LIVRE + CONTINUAR MODO LIVRE empilhados).
-##   3) Espaço de respiro revelando o teatro de guerra vivo ao fundo.
-##   4) Cartão Crystal Glass MODO CARREIRA (Dossiê salvo + NOVA CARREIRA + CONTINUAR MODO CARREIRA empilhados).
-##   5) Dock Crystal Glass inferior (DESAFIO SEMANAL | SALA DE LEGADO + CONFIGURAÇÕES) + rodapé v1.1.1.
+## Menus de entrada: principal, Modo História e Modo Livre.
+## O fundo de cada modo é o país da partida salva, em relevo; o enquadramento se ajusta à altura do aparelho.
 
 signal continue_career_requested()
 signal new_career_requested()
@@ -16,1064 +9,507 @@ signal free_mode_requested()
 signal continue_free_mode_requested()
 signal weekly_challenge_requested()
 signal legacy_hall_requested()
+signal saves_requested()
 signal settings_requested()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
-const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
-const GradientProgressBarScript = preload("res://scenes/ui/components/gradient_progress_bar.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
+const Kit = preload("res://scenes/ui/kit/layout_kit.gd")
+const SceneBackdropScript = preload("res://scenes/ui/kit/scene_backdrop.gd")
+const AmbientParticlesScript = preload("res://scenes/ui/kit/ambient_particles.gd")
 const FreeModeStateScript = preload("res://core/free_mode/free_mode_state.gd")
+const LegacyProfileManagerScript = preload("res://core/legacy_profile_manager.gd")
 
-const APP_VERSION_LABEL: String = "v1.1.1"
+const APP_VERSION_LABEL: String = "v1.2.0"
 const DEVELOPER_CREDITS: String = "Desenvolvido por Alexandre Hackbardt Bolsoni"
 
-const VIGNETTE_PATH: String = "res://assets/ui/map_vignette.png"
-const MAP_BG_PATH: String = "res://assets/map/world_base.png"
-const MAP_BORDERS_PATH: String = "res://assets/map/world_borders.png"
-const OCEAN_MASK_PATH: String = "res://assets/map/free_mode_ocean_mask.bin"
+const PAGE_MAIN: String = "main"
+const PAGE_STORY: String = "story"
+const PAGE_FREE: String = "free"
 
-const FLAG_PATHS: Dictionary = {
-	"bra": "res://assets/flags/bra.svg",
-	"deu": "res://assets/flags/deu.svg",
-	"ussr": "res://assets/flags/ussr.svg",
-	"usa": "res://assets/flags/usa.svg",
-	"gbr": "res://assets/flags/gbr.svg",
-	"che": "res://assets/flags/che.svg",
-	"bol": "res://assets/flags/bol.svg",
-	"irn": "res://assets/flags/irn.svg",
-	"jpn": "res://assets/flags/jpn.svg"
-}
+const BOOT_DIR: String = "res://assets/menu/boot/"
+const MINI_DIR: String = "res://assets/menu/mini/"
+const MAP_DIR: String = "res://assets/menu/map/"
+const DEFAULT_COUNTRY: String = "bra"
 
-const ERA_ROMAN_SHORT: Dictionary = {
-	1: "ERA I",
-	2: "ERA II",
-	3: "ERA III"
-}
+const STORY_BG: Color = Color("#140B03")
+const STORY_MUTED: Color = Color("#C9C3B0")
+const STORY_ACCENT: Color = Color("#DDB04E")
+const STORY_INK: Color = Color("#1F1D17")
+const FREE_BG: Color = Color("#10211F")
+const FREE_TEXT: Color = Color("#EDF1EA")
+const FREE_MUTED: Color = Color("#A6B8B1")
+const FREE_ACCENT: Color = Color("#F0924A")
+const FREE_INK: Color = Color("#14201E")
+const EXTRA_BG: Color = Color("#0C1A2B")
+const EXTRA_TEXT: Color = Color("#F1F7FB")
+const EXTRA_MUTED: Color = Color("#A3B6CC")
+const EXTRA_ACCENT: Color = Color("#55D3EA")
 
-const MASK_W: int = 256
-const MASK_H: int = 128
-const MAP_CANVAS_SIZE: Vector2 = Vector2(4800.0, 2400.0)
-const MAX_ACTIVE_STRIKES: int = 8
+## Onde o país aparece dentro da imagem de 390 x 844, vindo do enquadramento automático.
+const MAP_BOX_TOP: float = 80.0
+const MAP_BOX_BOTTOM: float = 452.0
 
-static var _ocean_mask_bytes: PackedByteArray = PackedByteArray()
-static var _interior_land_uvs: PackedVector2Array = PackedVector2Array()
-
-var _safe_margin: MarginContainer
-var _map_tex_a: TextureRect
-var _map_borders_a: TextureRect
-var _war_theater_canvas: WarTheaterCanvas
-var _pan_offset: float = 180.0
+var page: String = PAGE_MAIN
 var _low_power_mode: bool = false
-
-var _strikes: Array[Dictionary] = []
-var _spawn_cooldown: float = 0.35
-var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-
-var _continue_btn: Button
-var _new_career_btn: Button
-var _free_mode_btn: Button
-var _continue_free_mode_btn: Button
-var _weekly_btn: Button
-var _legacy_btn: Button
-var _settings_btn: Button
-
-var _career_info_bar: PanelContainer
-var _career_flag_rect: TextureRect
-var _career_country_lbl: Label
-var _career_era_date_lbl: Label
-
-var _free_info_bar: PanelContainer
-var _free_flag_rect: TextureRect
-var _free_country_lbl: Label
-var _free_era_date_lbl: Label
-
 var _audio_mgr: RefCounted
+var _story_summary: Dictionary = {}
+var _free_summary: Dictionary = {}
+var _legacy_counts: Vector2i = Vector2i.ZERO
 
-
-class WarTheaterCanvas extends Control:
-	var owner_view: TitleScreenView
-
-	func _draw() -> void:
-		if owner_view != null:
-			owner_view._draw_war_theater(self)
-
-
-static func _ensure_land_mask_loaded() -> void:
-	if not _ocean_mask_bytes.is_empty() and not _interior_land_uvs.is_empty():
-		return
-	if not FileAccess.file_exists(OCEAN_MASK_PATH):
-		return
-	_ocean_mask_bytes = FileAccess.get_file_as_bytes(OCEAN_MASK_PATH)
-	if _ocean_mask_bytes.size() != MASK_W * MASK_H:
-		_ocean_mask_bytes = PackedByteArray()
-		return
-
-	var pts: PackedVector2Array = PackedVector2Array()
-	for gy: int in range(20, 99):
-		for gx: int in range(4, MASK_W - 4):
-			if _ocean_mask_bytes[gy * MASK_W + gx] == 0:
-				continue
-			var all_neighbors_land: bool = true
-			for dy: int in range(-1, 2):
-				for dx: int in range(-1, 2):
-					if _ocean_mask_bytes[(gy + dy) * MASK_W + (gx + dx)] == 0:
-						all_neighbors_land = false
-						break
-				if not all_neighbors_land:
-					break
-			if all_neighbors_land:
-				pts.append(Vector2((float(gx) + 0.5) / float(MASK_W), (float(gy) + 0.5) / float(MASK_H)))
-	_interior_land_uvs = pts
-
-
-static func is_uv_strictly_land(uv: Vector2) -> bool:
-	_ensure_land_mask_loaded()
-	if _ocean_mask_bytes.size() != MASK_W * MASK_H:
-		return false
-	if uv.x < 0.0 or uv.x >= 1.0 or uv.y < 0.0 or uv.y >= 1.0:
-		return false
-	var gx: int = clampi(int(floorf(uv.x * float(MASK_W))), 0, MASK_W - 1)
-	var gy: int = clampi(int(floorf(uv.y * float(MASK_H))), 0, MASK_H - 1)
-	return _ocean_mask_bytes[gy * MASK_W + gx] != 0
+var _pages: Dictionary = {}
+var _story: Dictionary = {}
+var _free: Dictionary = {}
+var _main_story_bg: TextureRect
+var _main_free_bg: TextureRect
+var _main_extra_bg: TextureRect
+var _main_story_tap: Button
+var _main_free_tap: Button
+var _main_story_text: Control
+var _main_free_text: Control
+var _main_title: Label
+var _main_shelf: HBoxContainer
+var _main_particles: Array[Control] = []
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	clip_contents = true
-	_ensure_land_mask_loaded()
-	_rng.seed = 19382026
-
-	var pal1: Dictionary = HollowayThemeScript.get_era_palette(1)
-	var pal2: Dictionary = HollowayThemeScript.get_era_palette(2)
-	var pal3: Dictionary = HollowayThemeScript.get_era_palette(3)
-	var disp_f: Font = HollowayThemeScript.get_font_display(1)
-	var bold_f: Font = HollowayThemeScript.get_font_bold()
-	var mono_f: Font = HollowayThemeScript.get_font_mono()
-
-	# 1. Fundo Cartográfico Luminoso + Teatro de Guerra Continental (brilha por trás do Crystal Glass!)
-	var bg: ColorRect = ColorRect.new()
-	bg.color = Color("#070B13")
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-
-	var map_pan_holder: Control = Control.new()
-	map_pan_holder.name = "MapPanHolder"
-	map_pan_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	map_pan_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(map_pan_holder)
-
-	_map_tex_a = TextureRect.new()
-	_map_tex_a.name = "WorldMapBaseRect"
-	_map_tex_a.position = Vector2(-1320.0, -210.0)
-	_map_tex_a.size = MAP_CANVAS_SIZE
-	_map_tex_a.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_map_tex_a.stretch_mode = TextureRect.STRETCH_SCALE
-	_map_tex_a.modulate = Color(0.88, 0.93, 1.0, 0.84)
-	_map_tex_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if ResourceLoader.exists(MAP_BG_PATH):
-		_map_tex_a.texture = load(MAP_BG_PATH) as Texture2D
-	map_pan_holder.add_child(_map_tex_a)
-
-	_map_borders_a = TextureRect.new()
-	_map_borders_a.name = "WorldMapBordersRect"
-	_map_borders_a.position = _map_tex_a.position
-	_map_borders_a.size = MAP_CANVAS_SIZE
-	_map_borders_a.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_map_borders_a.stretch_mode = TextureRect.STRETCH_SCALE
-	_map_borders_a.modulate = Color(0.95, 0.82, 0.56, 0.56)
-	_map_borders_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if ResourceLoader.exists(MAP_BORDERS_PATH):
-		_map_borders_a.texture = load(MAP_BORDERS_PATH) as Texture2D
-	map_pan_holder.add_child(_map_borders_a)
-
-	_war_theater_canvas = WarTheaterCanvas.new()
-	_war_theater_canvas.name = "WarTheaterCanvas"
-	_war_theater_canvas.owner_view = self
-	_war_theater_canvas.position = _map_tex_a.position
-	_war_theater_canvas.size = MAP_CANVAS_SIZE
-	_war_theater_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	map_pan_holder.add_child(_war_theater_canvas)
-
-	var vig: TextureRect = TextureRect.new()
-	vig.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	vig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	vig.stretch_mode = TextureRect.STRETCH_SCALE
-	vig.modulate = Color(1.0, 1.0, 1.0, 0.62)
-	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if ResourceLoader.exists(VIGNETTE_PATH):
-		vig.texture = load(VIGNETTE_PATH) as Texture2D
-	add_child(vig)
-	add_child(HollowayThemeScript.create_subtle_grain_overlay())
-
-	# 2. Container Vertical Seguro (9:16 até 20:9)
-	_safe_margin = MarginContainer.new()
-	_safe_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_safe_margin.add_theme_constant_override("margin_left", 36)
-	_safe_margin.add_theme_constant_override("margin_right", 36)
-	_safe_margin.add_theme_constant_override("margin_top", 26)
-	_safe_margin.add_theme_constant_override("margin_bottom", 18)
-	add_child(_safe_margin)
-
-	var root_vbox: VBoxContainer = VBoxContainer.new()
-	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vbox.add_theme_constant_override("separation", 0)
-	_safe_margin.add_child(root_vbox)
-
-	# =========================================================================
-	# 3. CABEÇALHO MONUMENTAL EM CRYSTAL GLASS TRANSLÚCIDO
-	# =========================================================================
-	var hero_shell: Dictionary = _make_crystal_glass_card("TitleHeroPlate", 1, pal1["accent"] as Color, 28, 22, 14)
-	var hero_plate: PanelContainer = hero_shell["outer"] as PanelContainer
-	var hero_inner: PanelContainer = hero_shell["inner"] as PanelContainer
-	root_vbox.add_child(hero_plate)
-
-	var hero_vbox: VBoxContainer = VBoxContainer.new()
-	hero_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	hero_vbox.add_theme_constant_override("separation", 5)
-	hero_inner.add_child(hero_vbox)
-
-	var kicker_lbl: Label = Label.new()
-	kicker_lbl.name = "TitleKickerLabel"
-	kicker_lbl.text = "◆  ALTO COMANDO DE ESTADO  ◆"
-	kicker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	kicker_lbl.add_theme_font_size_override("font_size", 22)
-	kicker_lbl.add_theme_color_override("font_color", pal1["accent"] as Color)
-	if mono_f != null:
-		kicker_lbl.add_theme_font_override("font", mono_f)
-	hero_vbox.add_child(kicker_lbl)
-
-	var title_lbl: Label = Label.new()
-	title_lbl.name = "TitleMainLabel"
-	title_lbl.text = "PROJETO HOLLOWAY"
-	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_size_override("font_size", 76)
-	title_lbl.add_theme_color_override("font_color", Color("#FAFBFD"))
-	title_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.09, 0.72))
-	title_lbl.add_theme_constant_override("outline_size", 5)
-	title_lbl.add_theme_color_override("font_shadow_color", Color(0.85, 0.68, 0.30, 0.34))
-	title_lbl.add_theme_constant_override("shadow_offset_x", 0)
-	title_lbl.add_theme_constant_override("shadow_offset_y", 3)
-	if disp_f != null:
-		title_lbl.add_theme_font_override("font", disp_f)
-	hero_vbox.add_child(title_lbl)
-
-	var tagline_lbl: Label = Label.new()
-	tagline_lbl.name = "TitleTaglineLabel"
-	tagline_lbl.text = "ESTRATÉGIA GEOPOLÍTICA, ECONOMIA NACIONAL & GUERRA MODULAR"
-	tagline_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tagline_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tagline_lbl.add_theme_font_size_override("font_size", 22)
-	tagline_lbl.add_theme_color_override("font_color", Color("#DCE6F5"))
-	if disp_f != null:
-		tagline_lbl.add_theme_font_override("font", disp_f)
-	hero_vbox.add_child(tagline_lbl)
-
-	var era_grad_bar: Control = GradientProgressBarScript.new().setup(
-		100.0,
-		100.0,
-		[pal1["accent"] as Color, pal3["accent"] as Color],
-		-1.0,
-		9.0
-	)
-	hero_vbox.add_child(era_grad_bar)
-
-	var eras_labels_row: HBoxContainer = HBoxContainer.new()
-	eras_labels_row.add_theme_constant_override("separation", 10)
-	hero_vbox.add_child(eras_labels_row)
-	_add_era_label(eras_labels_row, "I · AÇO & PÓLVORA", pal1["accent"] as Color, disp_f, HORIZONTAL_ALIGNMENT_LEFT)
-	_add_era_label(eras_labels_row, "II · CORTINA & ÁTOMO", pal2["accent"] as Color, disp_f, HORIZONTAL_ALIGNMENT_CENTER)
-	_add_era_label(eras_labels_row, "III · MALHA & ÓRBITA", pal3["accent"] as Color, disp_f, HORIZONTAL_ALIGNMENT_RIGHT)
-
-	# Espaço superior calibrado: deixa o mapa vivo aparecer sem empurrar o menu para o rodapé!
-	var upper_spacer: Control = Control.new()
-	upper_spacer.name = "WarTheaterUpperSpacer"
-	upper_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	upper_spacer.size_flags_stretch_ratio = 0.62
-	upper_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root_vbox.add_child(upper_spacer)
-
-	# =========================================================================
-	# 4. COLUNA CENTRAL VERTICAL CRYSTAL GLASS (LISTA ÚNICA UM EMBAIXO DO OUTRO)
-	#    Largura elegante (~840 px centralizados) deixando o mapa brilhar nas bordas!
-	# =========================================================================
-	var vertical_menu_col: VBoxContainer = VBoxContainer.new()
-	vertical_menu_col.name = "VerticalCrystalMenuColumn"
-	vertical_menu_col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vertical_menu_col.custom_minimum_size = Vector2(840.0, 0.0)
-	vertical_menu_col.add_theme_constant_override("separation", 26)
-	root_vbox.add_child(vertical_menu_col)
-
-	# -------------------------------------------------------------------------
-	# BLOCO 1 (TOPO DA LISTA): MODO LIVRE — Ciano Orbital Crystal Glass
-	# -------------------------------------------------------------------------
-	var free_shell: Dictionary = _make_crystal_glass_card("FreeModeDiv", 3, pal3["accent"] as Color, 28, 22, 18)
-	var free_div: PanelContainer = free_shell["outer"] as PanelContainer
-	var free_inner: PanelContainer = free_shell["inner"] as PanelContainer
-	vertical_menu_col.add_child(free_div)
-
-	var free_vbox: VBoxContainer = VBoxContainer.new()
-	free_vbox.add_theme_constant_override("separation", 12)
-	free_inner.add_child(free_vbox)
-
-	free_vbox.add_child(_make_crystal_section_header("FreeModeSectionHeader", "globe", "MODO LIVRE", "40 NAÇÕES · SANDBOX", pal3["accent"] as Color, disp_f, mono_f))
-
-	var free_bar_info: Dictionary = _make_crystal_dossier_bar("FreeModeSavedInfoBar", pal3["accent"] as Color, bold_f, mono_f)
-	_free_info_bar = free_bar_info["panel"] as PanelContainer
-	_free_flag_rect = free_bar_info["flag"] as TextureRect
-	_free_country_lbl = free_bar_info["country_lbl"] as Label
-	_free_era_date_lbl = free_bar_info["meta_lbl"] as Label
-	free_vbox.add_child(_free_info_bar)
-
-	var free_btns_col: VBoxContainer = VBoxContainer.new()
-	free_btns_col.name = "FreeModeCommandRow"
-	free_btns_col.add_theme_constant_override("separation", 12)
-	free_vbox.add_child(free_btns_col)
-
-	_free_mode_btn = Button.new()
-	_free_mode_btn.name = "FreeModeButton"
-	_free_mode_btn.text = "NOVO MODO LIVRE"
-	_free_mode_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_free_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_free_mode_btn.custom_minimum_size = Vector2(0, 112)
-	_free_mode_btn.add_theme_font_size_override("font_size", 28)
-	if disp_f != null:
-		_free_mode_btn.add_theme_font_override("font", disp_f)
-	_style_crystal_button(_free_mode_btn, Color(0.14, 0.50, 0.66, 0.72), pal3["accent"] as Color, Color("#F7FCFF"), 22)
-	IconRegistryScript.apply_button_icon(_free_mode_btn, "globe", Color("#DDF7FF"), false, 32)
-	_free_mode_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_free_mode_btn.pressed.connect(func() -> void: free_mode_requested.emit())
-	free_btns_col.add_child(_free_mode_btn)
-
-	_continue_free_mode_btn = Button.new()
-	_continue_free_mode_btn.name = "ContinueFreeModeButton"
-	_continue_free_mode_btn.text = "CONTINUAR MODO LIVRE"
-	_continue_free_mode_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_continue_free_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_continue_free_mode_btn.custom_minimum_size = Vector2(0, 102)
-	_continue_free_mode_btn.add_theme_font_size_override("font_size", 26)
-	if disp_f != null:
-		_continue_free_mode_btn.add_theme_font_override("font", disp_f)
-	_continue_free_mode_btn.pressed.connect(func() -> void: continue_free_mode_requested.emit())
-	free_btns_col.add_child(_continue_free_mode_btn)
-
-	# -------------------------------------------------------------------------
-	# BLOCO 2 (ABAIXO COM RESPIRO): MODO CARREIRA — Ouro Crystal Glass
-	# -------------------------------------------------------------------------
-	var career_shell: Dictionary = _make_crystal_glass_card("CareerModeDiv", 1, pal1["accent"] as Color, 28, 22, 18)
-	var career_div: PanelContainer = career_shell["outer"] as PanelContainer
-	var career_inner: PanelContainer = career_shell["inner"] as PanelContainer
-	vertical_menu_col.add_child(career_div)
-
-	var career_vbox: VBoxContainer = VBoxContainer.new()
-	career_vbox.add_theme_constant_override("separation", 12)
-	career_inner.add_child(career_vbox)
-
-	career_vbox.add_child(_make_crystal_section_header("CareerSectionHeader", "offensive", "MODO CARREIRA", "3 ERAS · CAMPANHA", pal1["accent"] as Color, disp_f, mono_f))
-
-	var career_bar_info: Dictionary = _make_crystal_dossier_bar("CareerSavedInfoBar", pal1["accent"] as Color, bold_f, mono_f)
-	_career_info_bar = career_bar_info["panel"] as PanelContainer
-	_career_flag_rect = career_bar_info["flag"] as TextureRect
-	_career_country_lbl = career_bar_info["country_lbl"] as Label
-	_career_era_date_lbl = career_bar_info["meta_lbl"] as Label
-	career_vbox.add_child(_career_info_bar)
-
-	var career_btns_col: VBoxContainer = VBoxContainer.new()
-	career_btns_col.name = "CareerCommandRow"
-	career_btns_col.add_theme_constant_override("separation", 12)
-	career_vbox.add_child(career_btns_col)
-
-	_new_career_btn = Button.new()
-	_new_career_btn.name = "NewCareerButton"
-	_new_career_btn.text = "NOVA CARREIRA"
-	_new_career_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_new_career_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_new_career_btn.custom_minimum_size = Vector2(0, 126)
-	_new_career_btn.add_theme_font_size_override("font_size", 30)
-	if disp_f != null:
-		_new_career_btn.add_theme_font_override("font", disp_f)
-	_new_career_btn.pressed.connect(func() -> void: new_career_requested.emit())
-	career_btns_col.add_child(_new_career_btn)
-
-	_continue_btn = Button.new()
-	_continue_btn.name = "ContinueCareerButton"
-	_continue_btn.text = "CONTINUAR MODO CARREIRA"
-	_continue_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_continue_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_continue_btn.custom_minimum_size = Vector2(0, 104)
-	_continue_btn.add_theme_font_size_override("font_size", 26)
-	if disp_f != null:
-		_continue_btn.add_theme_font_override("font", disp_f)
-	_continue_btn.pressed.connect(func() -> void: continue_career_requested.emit())
-	career_btns_col.add_child(_continue_btn)
-
-	# -------------------------------------------------------------------------
-	# BLOCO 3: DOCK INFERIOR CRYSTAL GLASS (DESAFIO SEMANAL | SALA DE LEGADO + CONFIGURAÇÕES)
-	# -------------------------------------------------------------------------
-	var dock_shell: Dictionary = _make_crystal_glass_card("UtilityGlassDock", 3, Color(0.86, 0.92, 1.0, 1.0), 26, 18, 16)
-	var dock_outer: PanelContainer = dock_shell["outer"] as PanelContainer
-	var dock_inner: PanelContainer = dock_shell["inner"] as PanelContainer
-	vertical_menu_col.add_child(dock_outer)
-
-	var dock_vbox: VBoxContainer = VBoxContainer.new()
-	dock_vbox.add_theme_constant_override("separation", 12)
-	dock_inner.add_child(dock_vbox)
-
-	var modes_row: HBoxContainer = HBoxContainer.new()
-	modes_row.name = "RetentionModesRow"
-	modes_row.add_theme_constant_override("separation", 12)
-	dock_vbox.add_child(modes_row)
-
-	_weekly_btn = Button.new()
-	_weekly_btn.name = "WeeklyChallengeButton"
-	_weekly_btn.text = "DESAFIO SEMANAL"
-	_weekly_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_weekly_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_weekly_btn.custom_minimum_size = Vector2(0, 92)
-	_weekly_btn.add_theme_font_size_override("font_size", 24)
-	if disp_f != null:
-		_weekly_btn.add_theme_font_override("font", disp_f)
-	_style_crystal_button(_weekly_btn, Color(0.84, 0.92, 1.0, 0.11), pal1["accent_secondary"] as Color, Color("#F2F7FC"), 20)
-	IconRegistryScript.apply_button_icon(_weekly_btn, "clock", pal1["accent_secondary"] as Color, false, 28)
-	_weekly_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_weekly_btn.pressed.connect(func() -> void: weekly_challenge_requested.emit())
-	modes_row.add_child(_weekly_btn)
-
-	_legacy_btn = Button.new()
-	_legacy_btn.name = "LegacyHallButton"
-	_legacy_btn.text = "SALA DE LEGADO"
-	_legacy_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_legacy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_legacy_btn.custom_minimum_size = Vector2(0, 92)
-	_legacy_btn.add_theme_font_size_override("font_size", 24)
-	if disp_f != null:
-		_legacy_btn.add_theme_font_override("font", disp_f)
-	_style_crystal_button(_legacy_btn, Color(0.95, 0.88, 0.72, 0.11), pal1["accent"] as Color, Color("#FAF6EC"), 20)
-	IconRegistryScript.apply_button_icon(_legacy_btn, "trophy", pal1["accent"] as Color, false, 28)
-	_legacy_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_legacy_btn.pressed.connect(func() -> void: legacy_hall_requested.emit())
-	modes_row.add_child(_legacy_btn)
-
-	_settings_btn = Button.new()
-	_settings_btn.name = "OpenSettingsButton"
-	_settings_btn.text = "CONFIGURAÇÕES"
-	_settings_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_settings_btn.custom_minimum_size = Vector2(480, 80)
-	_settings_btn.add_theme_font_size_override("font_size", 24)
-	if disp_f != null:
-		_settings_btn.add_theme_font_override("font", disp_f)
-	_style_crystal_button(_settings_btn, Color(0.88, 0.93, 1.0, 0.09), Color(0.82, 0.90, 1.0, 0.85), Color("#EEF4FC"), 20)
-	IconRegistryScript.apply_button_icon(_settings_btn, "settings", pal1["accent"] as Color, false, 28)
-	_settings_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_settings_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_settings_btn.pressed.connect(func() -> void: settings_requested.emit())
-	dock_vbox.add_child(_settings_btn)
-
-	# Espaço inferior equilibrado mantendo o bloco vertical flutuando sobre o mapa
-	var lower_spacer: Control = Control.new()
-	lower_spacer.name = "WarTheaterLowerSpacer"
-	lower_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lower_spacer.size_flags_stretch_ratio = 0.28
-	lower_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root_vbox.add_child(lower_spacer)
-
-	# 5. Rodapé Enxuto Flutuante (Versão v1.1.1 + Créditos do Desenvolvedor)
-	var footer_vbox: VBoxContainer = VBoxContainer.new()
-	footer_vbox.name = "TitleCreditsFooter"
-	footer_vbox.add_theme_constant_override("separation", 2)
-	root_vbox.add_child(footer_vbox)
-
-	var version_lbl: Label = Label.new()
-	version_lbl.name = "VersionLabel"
-	version_lbl.text = "VERSÃO %s" % APP_VERSION_LABEL
-	version_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	version_lbl.add_theme_font_size_override("font_size", 22)
-	version_lbl.add_theme_color_override("font_color", pal1["accent"] as Color)
-	if mono_f != null:
-		version_lbl.add_theme_font_override("font", mono_f)
-	footer_vbox.add_child(version_lbl)
-
-	var credits_lbl: Label = Label.new()
-	credits_lbl.name = "DeveloperCreditsLabel"
-	credits_lbl.text = DEVELOPER_CREDITS
-	credits_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	credits_lbl.add_theme_font_size_override("font_size", 22)
-	credits_lbl.add_theme_color_override("font_color", Color("#C5D0DF"))
-	footer_vbox.add_child(credits_lbl)
-
-	_apply_safe_area()
-	resized.connect(_apply_safe_area)
-
-	_sync_pan_positions()
-	_preseed_war_theater()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var base: ColorRect = ColorRect.new()
+	base.color = Color("#0B0C0E")
+	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(base)
+	_build_main_page()
+	_story = _build_mode_page(PAGE_STORY)
+	_free = _build_mode_page(PAGE_FREE)
+	resized.connect(_layout_pages)
+	visibility_changed.connect(_sync_scenes)
+	show_page(PAGE_MAIN)
+	_layout_pages()
 
 
-func _make_crystal_glass_card(
-	card_name: String,
-	era_id: int,
-	accent_col: Color,
-	radius: int = 28,
-	pad_h: int = 22,
-	pad_v: int = 18
-) -> Dictionary:
-	# Camada externa: borda especular translúcida estilo iPhone Crystal Glass + sombra profunda suave
-	var outer: PanelContainer = PanelContainer.new()
-	outer.name = card_name
-	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rim_sb: StyleBoxFlat = StyleBoxFlat.new()
-	rim_sb.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	rim_sb.border_width_top = 2
-	rim_sb.border_width_left = 1
-	rim_sb.border_width_right = 1
-	rim_sb.border_width_bottom = 1
-	var rim_tint: Color = Color(1.0, 1.0, 1.0, 0.36).lerp(Color(accent_col.r, accent_col.g, accent_col.b, 0.54), 0.42)
-	rim_sb.border_color = rim_tint
-	rim_sb.set_corner_radius_all(radius)
-	rim_sb.content_margin_left = 1
-	rim_sb.content_margin_right = 1
-	rim_sb.content_margin_top = 2
-	rim_sb.content_margin_bottom = 1
-	rim_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.44)
-	rim_sb.shadow_size = 24
-	rim_sb.shadow_offset = Vector2(0, 10)
-	outer.add_theme_stylebox_override("panel", rim_sb)
+# --- Navegação entre os três menus -------------------------------------------------
 
-	# Camada interna: shader real Liquid Glass ("crystal") com blur Kawase + refração ótica do mapa vivo!
-	var inner: PanelContainer = PanelContainer.new()
-	inner.name = card_name + "_GlassBody"
-	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var body_sb: StyleBoxFlat = StyleBoxFlat.new()
-	body_sb.bg_color = Color(0.11, 0.15, 0.22, 0.88)
-	body_sb.set_corner_radius_all(maxi(radius - 1, 8))
-	body_sb.content_margin_left = pad_h
-	body_sb.content_margin_right = pad_h
-	body_sb.content_margin_top = pad_v
-	body_sb.content_margin_bottom = pad_v
-	inner.add_theme_stylebox_override("panel", body_sb)
-	HollowayThemeScript.apply_liquid_glass(inner, era_id, "crystal")
-	outer.add_child(inner)
-
-	return {"outer": outer, "inner": inner}
+func show_page(page_id: String) -> void:
+	page = page_id if _pages.has(page_id) else PAGE_MAIN
+	for key: String in _pages:
+		(_pages[key] as Control).visible = (key == page)
+	_sync_scenes()
+	sync_music()
+	UIFxScript.animate_tab_enter(_pages[page] as Control)
 
 
-func _style_crystal_button(
-	btn: Button,
-	fill_col: Color,
-	accent_col: Color,
-	text_col: Color,
-	radius: int = 22,
-	is_disabled_ghost: bool = false
-) -> void:
-	if btn == null:
+## O menu do Modo Livre já toca a música dele; os outros usam a de 1938.
+func sync_music() -> void:
+	if _audio_mgr == null or not visible:
 		return
-	var sb_n: StyleBoxFlat = _make_crystal_btn_style(fill_col, accent_col, radius, false, false, is_disabled_ghost)
-	var sb_h: StyleBoxFlat = _make_crystal_btn_style(fill_col.lightened(0.08), accent_col.lightened(0.12), radius, true, false, is_disabled_ghost)
-	var sb_p: StyleBoxFlat = _make_crystal_btn_style(fill_col.darkened(0.06), accent_col, radius, false, true, is_disabled_ghost)
-	var sb_d: StyleBoxFlat = _make_crystal_btn_style(Color(1.0, 1.0, 1.0, 0.045), Color(1.0, 1.0, 1.0, 0.18), radius, false, false, true)
-
-	btn.add_theme_stylebox_override("normal", sb_n)
-	btn.add_theme_stylebox_override("hover", sb_h)
-	btn.add_theme_stylebox_override("pressed", sb_p)
-	btn.add_theme_stylebox_override("disabled", sb_d)
-	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", text_col)
-	btn.add_theme_color_override("font_pressed_color", text_col)
-	btn.add_theme_color_override("font_disabled_color", Color(0.66, 0.72, 0.80, 0.56))
-
-
-func _make_crystal_btn_style(
-	fill_col: Color,
-	accent_col: Color,
-	radius: int,
-	is_hover: bool,
-	is_pressed: bool,
-	is_ghost: bool
-) -> StyleBoxFlat:
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = fill_col
-	if is_hover and not is_ghost:
-		sb.bg_color.a = clampf(fill_col.a + 0.08, 0.08, 0.96)
-	sb.set_corner_radius_all(radius)
-	sb.border_width_top = 2
-	sb.border_width_left = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	if is_ghost:
-		sb.border_color = Color(1.0, 1.0, 1.0, 0.12)
+	if page == PAGE_FREE:
+		_audio_mgr.call("set_free_music")
 	else:
-		var rim_c: Color = Color(1.0, 1.0, 1.0, 0.42).lerp(Color(accent_col.r, accent_col.g, accent_col.b, 0.72), 0.48)
-		sb.border_color = rim_c if not is_hover else rim_c.lightened(0.14)
-	sb.content_margin_left = 24
-	sb.content_margin_right = 24
-	sb.content_margin_top = 12 if not is_pressed else 14
-	sb.content_margin_bottom = 12 if not is_pressed else 10
-	if not is_ghost:
-		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
-		sb.shadow_size = 10 if not is_pressed else 4
-		sb.shadow_offset = Vector2(0, 4 if not is_pressed else 1)
-	return sb
+		_audio_mgr.call("set_era_music", 1)
 
 
-func _make_crystal_section_header(
-	hdr_name: String,
-	icon_id: String,
-	title_txt: String,
-	sub_txt: String,
-	accent_col: Color,
-	disp_f: Font,
-	mono_f: Font
-) -> HBoxContainer:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = hdr_name
-	row.add_theme_constant_override("separation", 12)
-
-	var icon_badge: PanelContainer = PanelContainer.new()
-	icon_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var bsb: StyleBoxFlat = StyleBoxFlat.new()
-	bsb.bg_color = Color(accent_col.r, accent_col.g, accent_col.b, 0.18)
-	bsb.border_width_top = 1
-	bsb.border_width_bottom = 1
-	bsb.border_width_left = 1
-	bsb.border_width_right = 1
-	bsb.border_color = Color(1.0, 1.0, 1.0, 0.34).lerp(accent_col, 0.55)
-	bsb.set_corner_radius_all(12)
-	bsb.content_margin_left = 9
-	bsb.content_margin_right = 9
-	bsb.content_margin_top = 8
-	bsb.content_margin_bottom = 8
-	icon_badge.add_theme_stylebox_override("panel", bsb)
-	icon_badge.add_child(IconRegistryScript.make_icon_rect(icon_id, 26, accent_col))
-	row.add_child(icon_badge)
-
-	var title_l: Label = Label.new()
-	title_l.text = title_txt
-	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title_l.add_theme_font_size_override("font_size", 28)
-	title_l.add_theme_color_override("font_color", Color("#F7FAFF"))
-	if disp_f != null:
-		title_l.add_theme_font_override("font", disp_f)
-	row.add_child(title_l)
-
-	var sub_pill: PanelContainer = PanelContainer.new()
-	sub_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var ssb: StyleBoxFlat = StyleBoxFlat.new()
-	ssb.bg_color = Color(1.0, 1.0, 1.0, 0.08)
-	ssb.border_width_top = 1
-	ssb.border_width_left = 1
-	ssb.border_width_right = 1
-	ssb.border_width_bottom = 1
-	ssb.border_color = Color(accent_col.r, accent_col.g, accent_col.b, 0.36)
-	ssb.set_corner_radius_all(12)
-	ssb.content_margin_left = 12
-	ssb.content_margin_right = 12
-	ssb.content_margin_top = 4
-	ssb.content_margin_bottom = 4
-	sub_pill.add_theme_stylebox_override("panel", ssb)
-
-	var sub_l: Label = Label.new()
-	sub_l.text = sub_txt
-	sub_l.add_theme_font_size_override("font_size", 22)
-	sub_l.add_theme_color_override("font_color", accent_col.lightened(0.14))
-	if mono_f != null:
-		sub_l.add_theme_font_override("font", mono_f)
-	sub_pill.add_child(sub_l)
-	row.add_child(sub_pill)
-	return row
-
-
-func _make_crystal_dossier_bar(bar_name: String, accent_col: Color, bold_f: Font, mono_f: Font) -> Dictionary:
-	var panel: PanelContainer = PanelContainer.new()
-	panel.name = bar_name
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(0, 58)
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.05, 0.09, 0.44)
-	sb.border_width_top = 1
-	sb.border_width_bottom = 1
-	sb.border_width_left = 1
-	sb.border_width_right = 1
-	sb.border_color = Color(1.0, 1.0, 1.0, 0.16).lerp(Color(accent_col.r, accent_col.g, accent_col.b, 0.28), 0.45)
-	sb.set_corner_radius_all(16)
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	panel.add_theme_stylebox_override("panel", sb)
-
-	var row: HBoxContainer = HBoxContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 12)
-	panel.add_child(row)
-
-	var flag_rect: TextureRect = TextureRect.new()
-	flag_rect.custom_minimum_size = Vector2(44, 28)
-	flag_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	flag_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	flag_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(flag_rect)
-
-	var country_lbl: Label = Label.new()
-	country_lbl.name = bar_name + "_CountryLabel"
-	country_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	country_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	country_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	country_lbl.clip_text = true
-	country_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	country_lbl.add_theme_font_size_override("font_size", 23)
-	if bold_f != null:
-		country_lbl.add_theme_font_override("font", bold_f)
-	row.add_child(country_lbl)
-
-	var meta_lbl: Label = Label.new()
-	meta_lbl.name = bar_name + "_MetaLabel"
-	meta_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	meta_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	meta_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	meta_lbl.add_theme_font_size_override("font_size", 22)
-	if mono_f != null:
-		meta_lbl.add_theme_font_override("font", mono_f)
-	row.add_child(meta_lbl)
-
-	return {
-		"panel": panel,
-		"flag": flag_rect,
-		"country_lbl": country_lbl,
-		"meta_lbl": meta_lbl
-	}
-
-
-func _apply_safe_area() -> void:
-	if _safe_margin == null:
-		return
-	var vp_h: float = HollowayThemeScript.get_viewport_height_for(self)
-	var top_in: int = int(roundf(HollowayThemeScript.get_safe_area_top_inset(vp_h)))
-	var bot_in: int = int(roundf(HollowayThemeScript.get_safe_area_bottom_inset(vp_h)))
-	_safe_margin.add_theme_constant_override("margin_top", 24 + top_in)
-	_safe_margin.add_theme_constant_override("margin_bottom", 18 + bot_in)
+## Volta um nível. Devolve false quando já está no menu principal.
+func handle_back() -> bool:
+	if page == PAGE_MAIN:
+		return false
+	show_page(PAGE_MAIN)
+	return true
 
 
 func set_low_power_mode(enabled: bool) -> void:
 	_low_power_mode = enabled
-	set_process(not enabled)
+	_sync_scenes()
 
 
-func _sync_pan_positions() -> void:
-	if _map_tex_a == null:
+## Só a página visível mantém as imagens na memória.
+func _sync_scenes() -> void:
+	if _main_story_bg == null or _story.is_empty() or _free.is_empty():
 		return
-	var wave: float = 0.5 - 0.5 * cos(_pan_offset / 1200.0 * TAU)
-	var x_pos: float = -1180.0 - wave * 1440.0
-	_map_tex_a.position.x = x_pos
-	if _map_borders_a != null:
-		_map_borders_a.position.x = x_pos
-	if _war_theater_canvas != null:
-		_war_theater_canvas.position.x = x_pos
+	var shown: bool = is_visible_in_tree()
+	var on_main: bool = shown and page == PAGE_MAIN
+	_set_scene(_main_story_bg, BOOT_DIR + "mtank1.webp", on_main)
+	_set_scene(_main_free_bg, BOOT_DIR + "mheli2.webp", on_main)
+	_set_scene(_main_extra_bg, BOOT_DIR + "msea3.webp", on_main)
+	_set_scene(_story["bg"] as TextureRect, _story_scene_path(), shown and page == PAGE_STORY)
+	_set_scene(_free["bg"] as TextureRect, _free_scene_path(), shown and page == PAGE_FREE)
+	for p: Control in _main_particles:
+		p.visible = not _low_power_mode
+	(_story["particles"] as Control).visible = not _low_power_mode
+	(_free["particles"] as Control).visible = not _low_power_mode
 
 
-func _process(delta: float) -> void:
-	if _low_power_mode or not visible or _map_tex_a == null or DisplayServer.get_name() == "headless":
-		return
-	step_war_theater(delta)
-
-
-func step_war_theater(delta: float) -> void:
-	var dt: float = clampf(delta, 0.001, 0.25)
-	_pan_offset = fmod(_pan_offset + dt * 15.0, 1200.0)
-	_sync_pan_positions()
-
-	var i: int = _strikes.size() - 1
-	while i >= 0:
-		var st: Dictionary = _strikes[i]
-		var phase: String = str(st.get("phase", "flight"))
-		if phase == "flight":
-			var prog: float = float(st.get("progress", 0.0)) + dt / maxf(0.5, float(st.get("duration", 2.8)))
-			if prog >= 1.0:
-				st["phase"] = "impact"
-				st["progress"] = 1.0
-				st["impact_time"] = 0.0
-			else:
-				st["progress"] = prog
-			_strikes[i] = st
-		else:
-			var imp_t: float = float(st.get("impact_time", 0.0)) + dt / maxf(0.4, float(st.get("impact_duration", 1.55)))
-			if imp_t >= 1.0:
-				_strikes.remove_at(i)
-			else:
-				st["impact_time"] = imp_t
-				_strikes[i] = st
-		i -= 1
-
-	_spawn_cooldown -= dt
-	if _spawn_cooldown <= 0.0 and _strikes.size() < MAX_ACTIVE_STRIKES:
-		_spawn_continental_strike()
-		_spawn_cooldown = _rng.randf_range(0.50, 1.05)
-
-	if _war_theater_canvas != null:
-		_war_theater_canvas.queue_redraw()
-
-
-func get_active_war_strikes() -> Array:
-	return _strikes.duplicate(true)
-
-
-func _preseed_war_theater() -> void:
-	_strikes.clear()
-	for _k: int in range(6):
-		_spawn_continental_strike()
-	for idx: int in range(_strikes.size()):
-		var s: Dictionary = _strikes[idx]
-		if idx == 0:
-			s["phase"] = "impact"
-			s["progress"] = 1.0
-			s["impact_time"] = 0.26
-		elif idx == 1:
-			s["phase"] = "impact"
-			s["progress"] = 1.0
-			s["impact_time"] = 0.58
-		else:
-			s["progress"] = clampf(0.22 + float(idx) * 0.16, 0.18, 0.88)
-		_strikes[idx] = s
-	if _war_theater_canvas != null:
-		_war_theater_canvas.queue_redraw()
-
-
-func _pick_visible_biased_land_uv(prefer_visible: bool) -> Vector2:
-	_ensure_land_mask_loaded()
-	if _interior_land_uvs.is_empty():
-		return Vector2(0.52, 0.36)
-
-	var vp_w: float = maxf(size.x, 1080.0)
-	var x_off: float = -_map_tex_a.position.x if _map_tex_a != null else 1320.0
-	var u_min: float = clampf((x_off + 50.0) / MAP_CANVAS_SIZE.x, 0.05, 0.90)
-	var u_max: float = clampf((x_off + vp_w - 50.0) / MAP_CANVAS_SIZE.x, u_min + 0.08, 0.96)
-
-	for _attempt: int in range(36):
-		var cand: Vector2 = _interior_land_uvs[_rng.randi_range(0, _interior_land_uvs.size() - 1)]
-		if not is_uv_strictly_land(cand):
-			continue
-		if not prefer_visible:
-			return cand
-		if cand.x >= u_min and cand.x <= u_max and cand.y >= 0.20 and cand.y <= 0.72:
-			return cand
-
-	return _interior_land_uvs[_rng.randi_range(0, _interior_land_uvs.size() - 1)]
-
-
-func _spawn_continental_strike() -> void:
-	_ensure_land_mask_loaded()
-	if _interior_land_uvs.size() < 2:
-		return
-
-	var focus_screen: bool = (_rng.randf() < 0.86)
-	var from_uv: Vector2 = _pick_visible_biased_land_uv(focus_screen)
-	var to_uv: Vector2 = from_uv
-	for _try_i: int in range(40):
-		var cand_to: Vector2 = _pick_visible_biased_land_uv(focus_screen)
-		var dist_uv: float = from_uv.distance_to(cand_to)
-		if dist_uv >= 0.055 and dist_uv <= 0.28 and is_uv_strictly_land(cand_to):
-			to_uv = cand_to
-			break
-	if to_uv == from_uv or not is_uv_strictly_land(to_uv):
-		for _fb: int in range(20):
-			var alt: Vector2 = _interior_land_uvs[_rng.randi_range(0, _interior_land_uvs.size() - 1)]
-			if alt != from_uv and is_uv_strictly_land(alt):
-				to_uv = alt
-				break
-
-	if not is_uv_strictly_land(from_uv) or not is_uv_strictly_land(to_uv):
-		return
-
-	var is_heavy: bool = (_rng.randf() < 0.45)
-	_strikes.append({
-		"from_uv": from_uv,
-		"to_uv": to_uv,
-		"progress": 0.0,
-		"duration": _rng.randf_range(2.3, 3.6),
-		"phase": "flight",
-		"impact_time": 0.0,
-		"impact_duration": _rng.randf_range(1.45, 2.05) if is_heavy else _rng.randf_range(1.10, 1.55),
-		"heavy": is_heavy
-	})
-
-
-static func _eval_parabola(p0: Vector2, pc: Vector2, p1: Vector2, t: float) -> Vector2:
-	var inv: float = 1.0 - t
-	return inv * inv * p0 + 2.0 * inv * t * pc + t * t * p1
-
-
-func _draw_war_theater(canvas: Control) -> void:
-	for st: Dictionary in _strikes:
-		var from_uv: Vector2 = st.get("from_uv", Vector2.ZERO) as Vector2
-		var to_uv: Vector2 = st.get("to_uv", Vector2.ZERO) as Vector2
-		var p0: Vector2 = Vector2(from_uv.x * MAP_CANVAS_SIZE.x, from_uv.y * MAP_CANVAS_SIZE.y)
-		var p1: Vector2 = Vector2(to_uv.x * MAP_CANVAS_SIZE.x, to_uv.y * MAP_CANVAS_SIZE.y)
-		var span: float = p0.distance_to(p1)
-		var arc_h: float = clampf(span * 0.34, 95.0, 310.0)
-		var pc: Vector2 = (p0 + p1) * 0.5 + Vector2(0.0, -arc_h)
-		var is_heavy: bool = bool(st.get("heavy", false))
-		var phase: String = str(st.get("phase", "flight"))
-
-		if phase == "flight":
-			var prog: float = clampf(float(st.get("progress", 0.0)), 0.0, 1.0)
-			var launch_fade: float = clampf(1.0 - prog * 1.35, 0.22, 1.0)
-			canvas.draw_circle(p0, 10.0, Color(1.0, 0.72, 0.28, 0.30 * launch_fade))
-			canvas.draw_circle(p0, 4.5, Color(1.0, 0.90, 0.60, 0.88 * launch_fade))
-
-			if prog > 0.20:
-				var lock_a: float = clampf((prog - 0.20) / 0.80, 0.0, 1.0)
-				var r_lock: float = lerpf(26.0, 13.0, lock_a)
-				var lock_col: Color = Color(0.98, 0.34, 0.26, 0.66 * lock_a)
-				canvas.draw_arc(p1, r_lock, 0.0, TAU, 28, lock_col, 2.2)
-				canvas.draw_line(p1 + Vector2(-r_lock - 6.0, 0.0), p1 + Vector2(-r_lock + 4.0, 0.0), lock_col, 2.2)
-				canvas.draw_line(p1 + Vector2(r_lock - 4.0, 0.0), p1 + Vector2(r_lock + 6.0, 0.0), lock_col, 2.2)
-				canvas.draw_line(p1 + Vector2(0.0, -r_lock - 6.0), p1 + Vector2(0.0, -r_lock + 4.0), lock_col, 2.2)
-				canvas.draw_line(p1 + Vector2(0.0, r_lock - 4.0), p1 + Vector2(0.0, r_lock + 6.0), lock_col, 2.2)
-
-			var proj_steps: int = 8
-			for ps: int in range(proj_steps):
-				if ps % 2 == 1:
-					continue
-				var ta: float = lerpf(prog, 1.0, float(ps) / float(proj_steps))
-				var tb: float = lerpf(prog, 1.0, float(ps + 1) / float(proj_steps))
-				canvas.draw_line(_eval_parabola(p0, pc, p1, ta), _eval_parabola(p0, pc, p1, tb), Color(1.0, 0.62, 0.28, 0.24), 1.8)
-
-			var trail_start: float = maxf(0.0, prog - 0.38)
-			var trail_segs: int = 16
-			for ts_i: int in range(trail_segs):
-				var f0: float = float(ts_i) / float(trail_segs)
-				var f1: float = float(ts_i + 1) / float(trail_segs)
-				var qa: Vector2 = _eval_parabola(p0, pc, p1, lerpf(trail_start, prog, f0))
-				var qb: Vector2 = _eval_parabola(p0, pc, p1, lerpf(trail_start, prog, f1))
-				var alpha: float = f1 * f1
-				var trail_col: Color = Color(1.0, 0.44, 0.14, 0.84 * alpha) if is_heavy else Color(1.0, 0.72, 0.26, 0.80 * alpha)
-				canvas.draw_line(qa, qb, trail_col, lerpf(1.6, 4.8 if is_heavy else 3.4, f1))
-
-			var head: Vector2 = _eval_parabola(p0, pc, p1, prog)
-			canvas.draw_circle(head, 11.0 if is_heavy else 7.5, Color(1.0, 0.56, 0.18, 0.34))
-			canvas.draw_circle(head, 4.6 if is_heavy else 3.4, Color(1.0, 0.96, 0.84, 0.98))
-		else:
-			var imp: float = clampf(float(st.get("impact_time", 0.0)), 0.0, 1.0)
-			var ease_out: float = 1.0 - pow(1.0 - imp, 2.4)
-			var fade: float = 1.0 - imp
-			var max_r: float = 78.0 if is_heavy else 50.0
-
-			canvas.draw_arc(p1, lerpf(12.0, max_r * 1.48, ease_out), 0.0, TAU, 36, Color(1.0, 0.78, 0.38, 0.66 * fade), 2.8)
-			canvas.draw_arc(p1, lerpf(8.0, max_r * 1.02, ease_out), 0.0, TAU, 32, Color(0.98, 0.40, 0.22, 0.54 * fade), 2.2)
-			canvas.draw_circle(p1, lerpf(9.0, max_r * 0.70, ease_out), Color(0.98, 0.38, 0.16, 0.46 * fade * fade))
-			canvas.draw_circle(p1, lerpf(5.0, max_r * 0.40, ease_out), Color(1.0, 0.80, 0.34, 0.72 * fade * fade))
-
-			if imp < 0.36:
-				var fl_a: float = 1.0 - (imp / 0.36)
-				canvas.draw_circle(p1, lerpf(20.0, 6.0, imp / 0.36), Color(1.0, 0.98, 0.90, 0.96 * fl_a))
-
-
-func _add_era_label(parent: HBoxContainer, txt: String, col: Color, disp_f: Font, align_mode: HorizontalAlignment) -> void:
-	var lbl: Label = Label.new()
-	lbl.text = txt
-	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl.horizontal_alignment = align_mode
-	lbl.add_theme_font_size_override("font_size", 22)
-	lbl.add_theme_color_override("font_color", col)
-	if disp_f != null:
-		lbl.add_theme_font_override("font", disp_f)
-	parent.add_child(lbl)
-
-
-func _set_flag_or_icon(rect: TextureRect, country_id: String, fallback_icon: String, tint: Color) -> void:
-	var fpath: String = str(FLAG_PATHS.get(country_id, ""))
-	if not fpath.is_empty() and ResourceLoader.exists(fpath):
-		rect.texture = load(fpath) as Texture2D
-		rect.modulate = Color.WHITE
-		rect.visible = true
+func _set_scene(bg: TextureRect, path: String, active: bool) -> void:
+	if active:
+		bg.call("set_image", path)
 	else:
-		rect.texture = IconRegistryScript.get_icon(fallback_icon)
-		rect.modulate = tint
-		rect.visible = (rect.texture != null)
+		bg.call("release")
 
+
+func _story_scene_path() -> String:
+	var cid: String = str(_story_summary.get("country_id", DEFAULT_COUNTRY))
+	var path: String = "%shistoria_%s.webp" % [MAP_DIR, cid]
+	return path if ResourceLoader.exists(path) else "%shistoria_%s.webp" % [MAP_DIR, DEFAULT_COUNTRY]
+
+
+func _free_scene_path() -> String:
+	if bool(_free_summary.get("exists", false)):
+		var path: String = "%slivre_%s.webp" % [MAP_DIR, str(_free_summary.get("country_id", ""))]
+		if ResourceLoader.exists(path):
+			return path
+	return BOOT_DIR + "heli2.webp"
+
+
+# --- Construção ---------------------------------------------------------------------
+
+func _new_page(page_id: String, node_name: String) -> Control:
+	var c: Control = Control.new()
+	c.name = node_name
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(c)
+	_pages[page_id] = c
+	return c
+
+
+func _add_backdrop(parent: Control, color: Color) -> TextureRect:
+	var bg: TextureRect = SceneBackdropScript.new()
+	bg.call("param", "base_color", color)
+	parent.add_child(bg)
+	return bg
+
+
+func _build_main_page() -> void:
+	var root: Control = _new_page(PAGE_MAIN, "MainMenuPage")
+	_main_story_bg = _add_backdrop(root, Color("#1A1005"))
+	_main_particles.append(_add_particles(root, 0))
+	_main_free_bg = _add_backdrop(root, Color("#07201B"))
+	_main_particles.append(_add_particles(root, 1))
+	_main_extra_bg = _add_backdrop(root, EXTRA_BG)
+	_main_particles.append(_add_particles(root, 2))
+
+	_main_title = Kit.label("Projeto Holloway", 28.0, Color("#EFE6CC"), Kit.font_menu())
+	_main_title.name = "TitleMainLabel"
+	root.add_child(_main_title)
+
+	_main_story_text = _make_door("Modo História", "Um país atravessando três eras", Color("#EFE6CC"), Color("#CFC5A8"), STORY_ACCENT)
+	root.add_child(_main_story_text)
+	_main_free_text = _make_door("Modo Livre", "40 países, sem data para acabar", FREE_TEXT, Color("#BCCBC5"), FREE_ACCENT)
+	root.add_child(_main_free_text)
+
+	_main_story_tap = Kit.tap_area("OpenStoryMenuButton", "Modo História")
+	_main_story_tap.pressed.connect(func() -> void: show_page(PAGE_STORY))
+	root.add_child(_main_story_tap)
+	_main_free_tap = Kit.tap_area("OpenFreeMenuButton", "Modo Livre")
+	_main_free_tap.pressed.connect(func() -> void: show_page(PAGE_FREE))
+	root.add_child(_main_free_tap)
+
+	_main_shelf = _make_shelf(root, "MainMenuShelf")
+	_add_shelf_item(_main_shelf, "WeeklyChallengeButton", "Desafio", "da semana", MINI_DIR + "ship3.webp", EXTRA_TEXT, EXTRA_MUTED, EXTRA_ACCENT, func() -> void: weekly_challenge_requested.emit())
+	_add_shelf_item(_main_shelf, "LegacyHallButton", "Sala de legado", "Finais e museu", "legado", EXTRA_TEXT, EXTRA_MUTED, EXTRA_ACCENT, func() -> void: legacy_hall_requested.emit())
+	_add_shelf_item(_main_shelf, "OpenSettingsButton", "Configurações", "Som e imagem", "ajustes", EXTRA_TEXT, EXTRA_MUTED, EXTRA_ACCENT, func() -> void: settings_requested.emit())
+
+
+func _make_door(title: String, detail: String, ink: Color, muted: Color, accent: Color) -> Control:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", Kit.px(12.0))
+	var col: VBoxContainer = VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 0)
+	col.add_child(Kit.label(title, 48.0, ink, Kit.font_menu()))
+	col.add_child(Kit.label(detail, 16.0, muted))
+	row.add_child(col)
+	var ic: TextureRect = Kit.icon("seguir", 32.0, accent)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(ic)
+	return row
+
+
+func _add_particles(parent: Control, kind: int) -> Control:
+	var p: Control = AmbientParticlesScript.new(kind)
+	p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(p)
+	return p
+
+
+func _make_shelf(parent: Control, node_name: String) -> HBoxContainer:
+	var h: HBoxContainer = HBoxContainer.new()
+	h.name = node_name
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 0)
+	parent.add_child(h)
+	return h
+
+
+## Miniatura parada sobre uma linha, com nome e detalhe embaixo.
+func _add_shelf_item(shelf: HBoxContainer, node_name: String, title: String, detail: String, picture: String, ink: Color, muted: Color, accent: Color, on_press: Callable) -> Button:
+	var b: Button = Kit.tap_area(node_name, "%s, %s" % [title, detail])
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(on_press)
+	shelf.add_child(b)
+
+	var col: VBoxContainer = VBoxContainer.new()
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 0)
+	b.add_child(col)
+
+	var stand: Control = Control.new()
+	stand.name = "Stand"
+	stand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stand.custom_minimum_size = Vector2(0.0, float(Kit.px(68.0)))
+	col.add_child(stand)
+	if picture.begins_with("res://"):
+		var pic: TextureRect = TextureRect.new()
+		pic.texture = load(picture) as Texture2D
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.offset_top = float(Kit.px(4.0))
+		pic.offset_bottom = float(Kit.px(4.0))
+		stand.add_child(pic)
+	else:
+		var ic: TextureRect = Kit.icon(picture, 46.0, ink)
+		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ic.offset_top = float(Kit.px(11.0))
+		ic.offset_bottom = -float(Kit.px(11.0))
+		stand.add_child(ic)
+	col.add_child(Kit.rule(accent, 2.0))
+	var t: Label = Kit.label(title, 19.5 if title.length() > 12 else 21.0, ink, Kit.font_menu())
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.custom_minimum_size.y = float(Kit.px(33.0))
+	t.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	col.add_child(t)
+	var d: Label = Kit.label(detail, 13.0, muted)
+	d.name = "Detail"
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(d)
+	return b
+
+
+func _build_mode_page(page_id: String) -> Dictionary:
+	var is_story: bool = page_id == PAGE_STORY
+	var bg_col: Color = STORY_BG if is_story else FREE_BG
+	var ink: Color = Kit.CREAM if is_story else FREE_TEXT
+	var muted: Color = STORY_MUTED if is_story else FREE_MUTED
+	var accent: Color = STORY_ACCENT if is_story else FREE_ACCENT
+	var root: Control = _new_page(page_id, "StoryMenuPage" if is_story else "FreeMenuPage")
+	var bg: TextureRect = _add_backdrop(root, bg_col)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var particles: Control = _add_particles(root, 0 if is_story else 1)
+	var cover: ColorRect = ColorRect.new()
+	cover.color = bg_col
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(cover)
+
+	var back: Button = Kit.icon_button("StoryMenuBackButton" if is_story else "FreeMenuBackButton", "voltar", "Voltar ao menu principal", ink)
+	back.pressed.connect(func() -> void: show_page(PAGE_MAIN))
+	root.add_child(back)
+	var head: Label = Kit.label("Modo História" if is_story else "Modo Livre", 24.0, ink, Kit.font_menu())
+	head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	root.add_child(head)
+	var gear: Button = Kit.icon_button("StoryMenuSettingsButton" if is_story else "FreeMenuSettingsButton", "ajustes", "Configurações", ink)
+	gear.pressed.connect(func() -> void: settings_requested.emit())
+	root.add_child(gear)
+
+	var col: VBoxContainer = VBoxContainer.new()
+	col.name = "StoryMenuContent" if is_story else "FreeMenuContent"
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 0)
+	root.add_child(col)
+	var country: Label = Kit.label("", 72.0, ink, Kit.font_menu())
+	country.name = "CareerCountryLabel" if is_story else "FreeCountryLabel"
+	country.add_theme_constant_override("line_spacing", 0)
+	country.clip_text = true
+	country.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	col.add_child(country)
+	var meta: Label = Kit.label("", 16.0, muted)
+	meta.name = "CareerMetaLabel" if is_story else "FreeMetaLabel"
+	col.add_child(meta)
+	col.add_child(_gap(18.0))
+	var go: Button
+	if is_story:
+		go = Kit.main_button("ContinueCareerButton", "Continuar", Kit.CREAM, STORY_INK)
+		go.pressed.connect(func() -> void:
+			if bool(_story_summary.get("exists", false)): continue_career_requested.emit()
+			else: new_career_requested.emit()
+		)
+	else:
+		go = Kit.main_button("ContinueFreeModeButton", "Continuar", FREE_ACCENT, FREE_INK)
+		go.pressed.connect(func() -> void:
+			if bool(_free_summary.get("exists", false)): continue_free_mode_requested.emit()
+			else: free_mode_requested.emit()
+		)
+	col.add_child(go)
+	col.add_child(_gap(22.0))
+	var shelf: HBoxContainer = _make_shelf(col, "StoryMenuShelf" if is_story else "FreeMenuShelf")
+	shelf.custom_minimum_size = Vector2(0.0, float(Kit.px(124.0)))
+	var out: Dictionary = {"root": root, "bg": bg, "particles": particles, "cover": cover, "back": back, "head": head, "gear": gear, "col": col, "country": country, "meta": meta, "go": go, "color": bg_col}
+	if is_story:
+		_add_shelf_item(shelf, "NewCareerButton", "Novo jogo", "Escolher país", MINI_DIR + "tank1.webp", ink, muted, accent, func() -> void: new_career_requested.emit())
+		_add_shelf_item(shelf, "StoryWeeklyButton", "Desafio", "da semana", MINI_DIR + "ship1.webp", ink, muted, accent, func() -> void: weekly_challenge_requested.emit())
+		out["legacy"] = _add_shelf_item(shelf, "StoryLegacyButton", "Legado", "", MINI_DIR + "aircraft1.webp", ink, muted, accent, func() -> void: legacy_hall_requested.emit())
+	else:
+		_add_shelf_item(shelf, "FreeModeButton", "Novo jogo", "Escolher país", MINI_DIR + "tank2.webp", ink, muted, accent, func() -> void: free_mode_requested.emit())
+		out["saves"] = _add_shelf_item(shelf, "FreeSavesButton", "Partidas", "", MINI_DIR + "ship2.webp", ink, muted, accent, func() -> void: saves_requested.emit())
+		out["legacy"] = _add_shelf_item(shelf, "FreeLegacyButton", "Legado", "", MINI_DIR + "aircraft2.webp", ink, muted, accent, func() -> void: legacy_hall_requested.emit())
+	return out
+
+
+func _gap(units: float) -> Control:
+	var c: Control = Control.new()
+	c.custom_minimum_size = Vector2(0.0, float(Kit.px(units)))
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+# --- Medidas --------------------------------------------------------------------------
+
+func _layout_pages() -> void:
+	if _pages.is_empty() or _free.is_empty() or size.y < 100.0:
+		return
+	var h: float = size.y / Kit.U
+	var w: float = size.x / Kit.U
+	var top: float = HollowayThemeScript.get_safe_area_top_inset(size.y) / Kit.U
+	var bottom: float = HollowayThemeScript.get_safe_area_bottom_inset(size.y) / Kit.U
+	_layout_main(w, h, top, bottom)
+	_layout_mode(_story, w, h, top, bottom)
+	_layout_mode(_free, w, h, top, bottom)
+
+
+func _layout_main(w: float, h: float, top: float, bottom: float) -> void:
+	const SLOPE: float = 52.0
+	var extra_h: float = 208.0 + bottom
+	var share: float = h + 92.0 - extra_h
+	var story_h: float = share * 374.0 / 720.0
+	var free_top: float = story_h - 46.0
+	var free_h: float = share - story_h
+	var extra_top: float = h - extra_h
+
+	Kit.place(_main_story_bg, 0.0, 0.0, w, story_h)
+	var s1: float = _cover_scale(story_h / 374.0)
+	_main_story_bg.call("place_image", Rect2((w - 390.0 * s1) * 0.5, minf(0.0, story_h - 374.0 * s1) + top * 0.5, 390.0 * s1, 374.0 * s1), 0.0 if s1 >= 0.999 else 0.14)
+	_main_story_bg.call("glow", AmbientParticlesScript.COLORS[0], Rect2(60.0, 0.0, 280.0, story_h * 0.8), 0.0)
+	_main_story_bg.call("fades", Color("#1A1005"), 0.0, 100.0 + top, story_h - 178.0, story_h - 82.0, 0.9, 0.85)
+
+	Kit.place(_main_free_bg, 0.0, free_top, w, free_h)
+	var s2: float = _cover_scale(free_h / 346.0)
+	_main_free_bg.call("place_image", Rect2((w - 390.0 * s2) * 0.5, -6.0, 390.0 * s2, 358.0 * s2), 0.0 if s2 >= 0.999 else 0.14)
+	_main_free_bg.call("glow", AmbientParticlesScript.COLORS[1], Rect2(40.0, 10.0, 300.0, free_h * 0.75), 2.0)
+	_main_free_bg.call("fades", Color("#07201B"), -2.0, -1.0, free_h - 176.0, free_h - 80.0, 0.9)
+	_main_free_bg.call("param", "cut_top", SLOPE * Kit.U)
+
+	Kit.place(_main_extra_bg, 0.0, extra_top, w, extra_h)
+	_main_extra_bg.call("place_image", Rect2(0.0, 0.0, w, extra_h))
+	_main_extra_bg.call("param", "veil_color", Color("#0A1626B8"))
+	_main_extra_bg.call("param", "cut_top", SLOPE * Kit.U)
+
+	Kit.place(_main_title, 20.0, 18.0 + top, w - 40.0, 40.0)
+	Kit.place(_main_story_text, 20.0, story_h - 116.0, w - 34.0, 76.0)
+	Kit.place(_main_free_text, 20.0, extra_top - 70.0, w - 34.0, 76.0)
+	Kit.place(_main_story_tap, 0.0, 0.0, w, free_top + 26.0)
+	Kit.place(_main_free_tap, 0.0, free_top + 26.0, w, extra_top - free_top)
+	Kit.place(_main_shelf, 20.0, extra_top + 60.0, w - 40.0, 128.0)
+	var full: Rect2 = Rect2(0.0, 0.0, size.x, 0.0)
+	full.size.y = story_h * Kit.U
+	_main_particles[0].call("set_area", full)
+	_main_particles[1].call("set_area", Rect2(0.0, (free_top + SLOPE) * Kit.U, size.x, (free_h - 180.0) * Kit.U))
+	_main_particles[2].call("set_area", Rect2(0.0, (extra_top + 70.0) * Kit.U, size.x, (extra_h - 80.0) * Kit.U))
+
+
+## Em telas altas a cena cobre a faixa toda; só encolhe, com as bordas esfumadas, quando falta altura.
+static func _cover_scale(ratio: float) -> float:
+	return maxf(1.0, ratio) if ratio >= 0.86 else maxf(ratio, 0.72)
+
+
+func _layout_mode(p: Dictionary, w: float, h: float, top: float, bottom: float) -> void:
+	var compact: bool = h < 760.0
+	var country: Label = p["country"] as Label
+	_fit_country_name(country, 56.0 if compact else 72.0, w - 40.0)
+	var col: VBoxContainer = p["col"] as VBoxContainer
+	var need: float = col.get_combined_minimum_size().y / Kit.U
+	var content_top: float = h - bottom - need - (14.0 if compact else 30.0)
+	Kit.place(col, 20.0, content_top, w - 40.0, need)
+
+	var head_y: float = 12.0 + top
+	Kit.place(p["back"] as Control, 2.0, head_y, 48.0, 48.0)
+	Kit.place(p["head"] as Control, 44.0, head_y, 240.0, 48.0)
+	Kit.place(p["gear"] as Control, w - 58.0, head_y, 48.0, 48.0)
+
+	# O país inteiro cabe entre o cabeçalho e o nome, em qualquer altura de tela.
+	var room_top: float = head_y + 50.0
+	var room_bottom: float = content_top - 6.0
+	var fit: float = clampf((room_bottom - room_top) / (MAP_BOX_BOTTOM - MAP_BOX_TOP), 0.5, 1.0)
+	var img_y: float = room_bottom - MAP_BOX_BOTTOM * fit
+	var bg: TextureRect = p["bg"] as TextureRect
+	bg.call("place_image", Rect2((w - 390.0 * fit) * 0.5, img_y, 390.0 * fit, 844.0 * fit), 0.0 if fit >= 0.999 else 0.16)
+	bg.call("fades", p["color"] as Color, head_y + 22.0, head_y + 96.0, content_top - 84.0, content_top + 40.0)
+	bg.call("glow", AmbientParticlesScript.COLORS[0 if p == _story else 1], Rect2(30.0, room_top - 20.0, 330.0, 420.0 * fit), 1.0)
+	Kit.place(p["cover"] as Control, 0.0, content_top + 60.0, w, h - content_top)
+	(p["particles"] as Control).call("set_area", Rect2(0.0, room_top * Kit.U, size.x, (room_bottom - room_top) * Kit.U))
+
+
+## Nomes longos, como União Soviética, diminuem até caber em uma linha.
+func _fit_country_name(l: Label, wanted_units: float, width_units: float) -> void:
+	var units: float = wanted_units
+	var f: Font = Kit.font_menu()
+	while units > 34.0 and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, Kit.px(units)).x > width_units * Kit.U:
+		units -= 2.0
+	l.add_theme_font_size_override("font_size", Kit.px(units))
+
+
+# --- Dados das partidas ----------------------------------------------------------------
 
 func refresh_save_state(save_summary: Dictionary, audio_mgr: RefCounted = null, free_mode_summary: Variant = null) -> void:
 	if audio_mgr != null:
 		_audio_mgr = audio_mgr
-	UIFxScript.bind_button(_continue_btn, _audio_mgr, "click", false)
-	UIFxScript.bind_button(_new_career_btn, _audio_mgr, "click", false)
-	UIFxScript.bind_button(_free_mode_btn, _audio_mgr, "click", false)
-	UIFxScript.bind_button(_continue_free_mode_btn, _audio_mgr, "click", false)
-	UIFxScript.bind_button(_weekly_btn, _audio_mgr, "click", false)
-	UIFxScript.bind_button(_legacy_btn, _audio_mgr, "click", false)
-	UIFxScript.bind_button(_settings_btn, _audio_mgr, "click", false)
+	for b: Node in find_children("*", "Button", true, false):
+		UIFxScript.bind_button(b as Button, _audio_mgr, "click", false)
+	_story_summary = save_summary
+	_free_summary = free_mode_summary as Dictionary if typeof(free_mode_summary) == TYPE_DICTIONARY else FreeModeStateScript.peek_save_summary()
+	var profile: Dictionary = LegacyProfileManagerScript.load_profile()
+	_legacy_counts = Vector2i((profile.get("unlocked_endings", {}) as Dictionary).size(), (profile.get("free_mode_unlocked_endings", {}) as Dictionary).size())
 
-	var pal1: Dictionary = HollowayThemeScript.get_era_palette(1)
-	var pal3: Dictionary = HollowayThemeScript.get_era_palette(3)
+	var has_story: bool = bool(_story_summary.get("exists", false))
+	(_story["country"] as Label).text = str(_story_summary.get("country_name", "")) if has_story else "Seu país"
+	(_story["meta"] as Label).text = _story_meta_text() if has_story else "Governe de 1938 até depois de 2035"
+	(_story["go"] as Button).text = "Continuar" if has_story else "Começar"
 
-	# Botão Heroi Dourado Crystal Glass: NOVA CARREIRA
-	_style_crystal_button(_new_career_btn, Color(0.84, 0.66, 0.28, 0.88), Color(1.0, 0.92, 0.68, 1.0), Color("#0C1016"), 22)
-	IconRegistryScript.apply_button_icon(_new_career_btn, "offensive", Color("#0C1016"), false, 34)
-	_new_career_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var has_free: bool = bool(_free_summary.get("exists", false))
+	(_free["country"] as Label).text = str(_free_summary.get("country_name", "")) if has_free else "Mundo livre"
+	(_free["meta"] as Label).text = _free_meta_text() if has_free else "Escolha um entre 40 países, em 2026"
+	(_free["go"] as Button).text = "Continuar" if has_free else "Começar"
 
-	# 1. BLOCO MODO LIVRE (TOPO DA LISTA): Botões fixos + Dossiê em vidro
-	_continue_free_mode_btn.text = "CONTINUAR MODO LIVRE"
-	var fm_sum: Dictionary = {}
-	if typeof(free_mode_summary) == TYPE_DICTIONARY:
-		fm_sum = free_mode_summary as Dictionary
-	else:
-		fm_sum = FreeModeStateScript.peek_save_summary()
+	_set_detail(_story["legacy"] as Button, "%d de %d finais" % [_legacy_counts.x, LegacyProfileManagerScript.get_all_endings_catalog().size()])
+	_set_detail(_free["legacy"] as Button, "%d de %d finais" % [_legacy_counts.y, LegacyProfileManagerScript.get_free_mode_endings_catalog().size()])
+	var saves: int = int(has_story) + int(has_free)
+	_set_detail(_free["saves"] as Button, "Nenhuma" if saves == 0 else ("1 salva" if saves == 1 else "2 salvas"))
+	_layout_pages()
+	_sync_scenes()
 
-	var has_fm_save: bool = bool(fm_sum.get("exists", false))
-	_continue_free_mode_btn.disabled = not has_fm_save
-	var fm_acc: Color = pal3["ok"] as Color
-	if has_fm_save:
-		var fm_cid: String = str(fm_sum.get("country_id", "bra"))
-		var fm_country: String = str(fm_sum.get("country_name", fm_cid.to_upper()))
-		var fm_date: String = str(fm_sum.get("date_label", "2026 T%d" % int(fm_sum.get("turn", 1))))
 
-		_style_crystal_button(_continue_free_mode_btn, Color(0.18, 0.72, 0.56, 0.22), fm_acc, Color("#F4FCFF"), 22)
-		IconRegistryScript.apply_button_icon(_continue_free_mode_btn, "play", fm_acc.lightened(0.14), false, 28)
-		_continue_free_mode_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+func _set_detail(item: Button, text: String) -> void:
+	(item.find_child("Detail", true, false) as Label).text = text
 
-		_set_flag_or_icon(_free_flag_rect, fm_cid, "globe", pal3["accent"] as Color)
-		_free_country_lbl.text = "País: %s" % fm_country
-		_free_country_lbl.add_theme_color_override("font_color", Color("#F5FAFF"))
-		_free_era_date_lbl.text = "ERA III · %s" % fm_date
-		_free_era_date_lbl.add_theme_color_override("font_color", (pal3["accent"] as Color).lightened(0.10))
-		_free_era_date_lbl.visible = true
-	else:
-		_continue_free_mode_btn.icon = null
-		_style_crystal_button(_continue_free_mode_btn, Color(1.0, 1.0, 1.0, 0.05), Color(1.0, 1.0, 1.0, 0.16), Color(0.68, 0.74, 0.82, 0.62), 22, true)
-		_free_flag_rect.visible = false
-		_free_country_lbl.text = "Sem partida livre salva"
-		_free_country_lbl.add_theme_color_override("font_color", Color("#93A1B4"))
-		_free_era_date_lbl.text = "40 NAÇÕES"
-		_free_era_date_lbl.add_theme_color_override("font_color", Color("#79879A"))
-		_free_era_date_lbl.visible = true
 
-	# 2. BLOCO MODO CARREIRA (SEGUNDO DA LISTA): Botões fixos + Dossiê em vidro
-	_continue_btn.text = "CONTINUAR MODO CARREIRA"
-	var has_save: bool = bool(save_summary.get("exists", false))
-	_continue_btn.disabled = not has_save
-	if has_save:
-		var cid: String = str(save_summary.get("country_id", "bra"))
-		var saved_era: int = clampi(int(save_summary.get("era", 1)), 1, 3)
-		var era_pal: Dictionary = HollowayThemeScript.get_era_palette(saved_era)
-		var era_acc: Color = era_pal["accent"] as Color
-		var cname: String = str(save_summary.get("country_name", cid.to_upper()))
-		var date_lbl: String = str(save_summary.get("date_label", "1938 T%d" % int(save_summary.get("turn", 1))))
-		var era_tag: String = str(ERA_ROMAN_SHORT.get(saved_era, "ERA I"))
+static func _date_text(date_label: String) -> String:
+	var parts: PackedStringArray = date_label.split(" T")
+	if parts.size() == 2 and parts[1].is_valid_int():
+		return Kit.quarter_text(int(parts[0]), int(parts[1]))
+	return date_label
 
-		_style_crystal_button(_continue_btn, Color(era_acc.r, era_acc.g, era_acc.b, 0.18), era_acc, Color("#FAF7F0"), 22)
-		IconRegistryScript.apply_button_icon(_continue_btn, "play", era_acc.lightened(0.14), false, 28)
-		_continue_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
-		_set_flag_or_icon(_career_flag_rect, cid, "shield", era_acc)
-		_career_country_lbl.text = "País: %s" % cname
-		_career_country_lbl.add_theme_color_override("font_color", Color("#FAF7F0"))
-		_career_era_date_lbl.text = "%s · %s" % [era_tag, date_lbl]
-		_career_era_date_lbl.add_theme_color_override("font_color", era_acc.lightened(0.10))
-		_career_era_date_lbl.visible = true
-	else:
-		_continue_btn.icon = null
-		_style_crystal_button(_continue_btn, Color(1.0, 1.0, 1.0, 0.05), Color(1.0, 1.0, 1.0, 0.16), Color(0.68, 0.74, 0.82, 0.62), 22, true)
-		_career_flag_rect.visible = false
-		_career_country_lbl.text = "Sem campanha salva"
-		_career_country_lbl.add_theme_color_override("font_color", Color("#93A1B4"))
-		_career_era_date_lbl.text = "3 ERAS"
-		_career_era_date_lbl.add_theme_color_override("font_color", Color("#79879A"))
-		_career_era_date_lbl.visible = true
+func _story_meta_text() -> String:
+	var era: int = clampi(int(_story_summary.get("era", 1)), 1, 3)
+	return "%s, %s" % [str(Kit.ERA_TITLES[era]), _date_text(str(_story_summary.get("date_label", "")))]
+
+
+func _free_meta_text() -> String:
+	var owned: int = int(_free_summary.get("territories_owned", 1))
+	var lands: String = "1 território" if owned == 1 else "%d territórios" % owned
+	return "%s, %s" % [_date_text(str(_free_summary.get("date_label", ""))), lands]

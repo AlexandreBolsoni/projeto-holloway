@@ -3,6 +3,8 @@ extends RefCounted
 ## Motor de 30 Eventos Aleatórios Orgânicos + 12 Dilemas Diplomáticos Bilaterais (42 eventos).
 ## Dispara acontecimentos mesmo quando o país está estável, respeitando janela de recarga.
 
+const HelicopterProgramScript = preload("res://core/helicopter_program.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 const SeededRngScript = preload("res://core/seeded_rng.gd")
 const BlocAIScript = preload("res://core/bloc_ai.gd")
 const GameStateScript = preload("res://core/game_state.gd")
@@ -209,7 +211,7 @@ static func _apply_event_effects(
 	if effects.has("research_points"):
 		state.nation["research_points"] = maxf(0.0, float(state.nation.get("research_points", 0.0)) + float(effects["research_points"]))
 	if effects.has("divisions"):
-		state.nation["divisions"] = maxi(1, int(state.nation.get("divisions", 4)) + int(effects["divisions"]))
+		MilitaryOobSystemScript.change_land_divisions(state.nation, int(effects["divisions"]), 1)
 
 	if effects.has("global_tension"):
 		state.global_tension = clampf(roundf((state.global_tension + float(effects["global_tension"])) * 10.0) / 10.0, 0.0, 100.0)
@@ -274,7 +276,7 @@ static func _apply_event_effects(
 		for p_var: Variant in catalog.all_parts:
 			var p: Dictionary = p_var as Dictionary
 			var pid: String = str(p.get("id", ""))
-			if int(p.get("era_unlocked", 1)) <= state.era and not state.unlocked_part_ids.has(pid):
+			if int(p.get("era_unlocked", 1)) <= state.era and not state.unlocked_part_ids.has(pid) and HelicopterProgramScript.is_part_available(state, p):
 				locked_parts.append(p)
 		if not locked_parts.is_empty():
 			var rng: RefCounted = SeededRngScript.new(state.event_rng_state)

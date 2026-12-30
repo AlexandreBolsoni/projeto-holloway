@@ -18,8 +18,8 @@ const MOBILIZE_TREASURY_COST: float = 20.0
 
 
 static func compute_global_summary(state: RefCounted) -> Dictionary:
-	var service_by_type: Dictionary = {"tank": 0, "aircraft": 0, "ship": 0, "total": 0}
-	var queued_by_type: Dictionary = {"tank": 0, "aircraft": 0, "ship": 0, "total": 0}
+	var service_by_type: Dictionary = {"tank": 0, "aircraft": 0, "helicopter": 0, "ship": 0, "total": 0}
+	var queued_by_type: Dictionary = {"tank": 0, "aircraft": 0, "helicopter": 0, "ship": 0, "total": 0}
 	var bp_type_by_id: Dictionary = {}
 	var fleet_oil: float = 0.0
 	var active_blueprints: int = 0

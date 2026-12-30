@@ -20,6 +20,7 @@ const ALL_ADVISOR_SCREENS: Array[String] = [
 
 var graphics_quality: String = "auto" # "auto" | "eco" | "balanced" | "high" | "ultra"
 var music_volume: float = 0.65
+var ambience_volume: float = 0.60
 var sfx_volume: float = 0.85
 var voice_volume: float = 0.90
 var master_muted: bool = false
@@ -47,6 +48,7 @@ func to_dict() -> Dictionary:
 	return {
 		"graphics_quality": PerformanceManagerScript.normalize_setting(graphics_quality),
 		"music_volume": roundf(clampf(music_volume, 0.0, 1.0) * 100.0) / 100.0,
+		"ambience_volume": roundf(clampf(ambience_volume, 0.0, 1.0) * 100.0) / 100.0,
 		"sfx_volume": roundf(clampf(sfx_volume, 0.0, 1.0) * 100.0) / 100.0,
 		"voice_volume": roundf(clampf(voice_volume, 0.0, 1.0) * 100.0) / 100.0,
 		"master_muted": master_muted,
@@ -58,9 +60,11 @@ func to_dict() -> Dictionary:
 func apply_dict(data: Dictionary) -> void:
 	graphics_quality = PerformanceManagerScript.normalize_setting(str(data.get("graphics_quality", "auto")))
 	var mv: float = float(data.get("music_volume", 0.65))
+	var av: float = float(data.get("ambience_volume", 0.60))
 	var sv: float = float(data.get("sfx_volume", 0.85))
 	var vv: float = float(data.get("voice_volume", 0.90))
 	music_volume = clampf(mv if is_finite(mv) else 0.65, 0.0, 1.0)
+	ambience_volume = clampf(av if is_finite(av) else 0.60, 0.0, 1.0)
 	sfx_volume = clampf(sv if is_finite(sv) else 0.85, 0.0, 1.0)
 	voice_volume = clampf(vv if is_finite(vv) else 0.90, 0.0, 1.0)
 	master_muted = bool(data.get("master_muted", false))

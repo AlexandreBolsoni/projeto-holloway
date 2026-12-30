@@ -60,7 +60,7 @@ static func build_cliffhanger_hook(state: RefCounted, catalog: RefCounted = null
 	if typeof(state.weekly_challenge_meta) == TYPE_DICTIONARY:
 		var wc: Dictionary = state.weekly_challenge_meta as Dictionary
 		var rem_wc: int = maxi(1, state.max_turns_in_era - state.turn + 1)
-		return "Faltam %d turno(s) para o veredito final do Desafio '%s' — cada decisão define sua pontuação exportável." % [
+		return "Faltam %d turnos para o fim do desafio %s." % [
 			rem_wc,
 			str(wc.get("title", "Desafio da Semana"))
 		]
@@ -71,7 +71,7 @@ static func build_cliffhanger_hook(state: RefCounted, catalog: RefCounted = null
 		var dur: int = maxi(1, int(mp.get("duration_turns", 10)))
 		var mp_name: String = str(mp.get("name", "Megaprojeto Nacional"))
 		var status_note: String = " (pausado)" if bool(mp.get("paused", false)) else ""
-		return "O Megaprojeto '%s' está em %d/%d turnos%s; sustentá-lo consolidará um bônus permanente para o século." % [
+		return "O megaprojeto %s está no turno %d de %d%s." % [
 			mp_name,
 			inv,
 			dur,
@@ -84,22 +84,19 @@ static func build_cliffhanger_hook(state: RefCounted, catalog: RefCounted = null
 			var opp_id: String = str(f.get("opponent_country_id", ""))
 			var opp_name: String = str(catalog.get_country(opp_id).get("name", opp_id.to_upper())) if catalog != null else opp_id.to_upper()
 			var prog: float = float(f.get("progress", 0.0))
-			return "A frente contra %s está em %+.0f%% de avanço — a próxima ofensiva ou reforço pode decidir a campanha." % [
+			return "A guerra contra %s está em %.0f%% de avanço." % [
 				opp_name,
 				prog
 			]
 
 	if state.era_transition_ready:
-		return "A fase atual atingiu seu marco final: acione a transição para inaugurar o próximo capítulo histórico."
+		return "Esta fase da história terminou. A próxima começa quando você avançar."
 
 	if state.is_endgame_infinite:
-		return "Na Nova Ordem Global (2035+), sua nação disputa a hegemonia contínua com projetos repetíveis e crises permanentes."
+		return "Você segue no comando depois de 2035, sem data para acabar."
 
 	var rem_turns: int = maxi(1, state.max_turns_in_era - state.turn + 1)
-	return "Restam %d turno(s) nesta fase (%s) antes da próxima virada geopolítica global." % [
-		rem_turns,
-		state.get_phase_short_label()
-	]
+	return "Faltam %d turnos para a próxima fase da história." % rem_turns
 
 
 static func _build_last_milestone_sentence(state: RefCounted, catalog: RefCounted, country_name: String) -> String:
@@ -107,7 +104,7 @@ static func _build_last_milestone_sentence(state: RefCounted, catalog: RefCounte
 		var last_mp_id: String = str(state.completed_megaproject_ids[state.completed_megaproject_ids.size() - 1])
 		var mp_def: Dictionary = catalog.get_megaproject(last_mp_id) if catalog != null else {}
 		var mp_title: String = str(mp_def.get("name", last_mp_id))
-		return "Marco recente: %s concluiu o Megaprojeto '%s' (%d obra(s) histórica(s) entregue(s))." % [
+		return "%s concluiu o megaprojeto %s. Já são %d." % [
 			country_name,
 			mp_title,
 			state.completed_megaproject_ids.size()
@@ -118,8 +115,8 @@ static func _build_last_milestone_sentence(state: RefCounted, catalog: RefCounte
 		var last_cid: String = str(keys[keys.size() - 1])
 		var occ_name: String = str(catalog.get_country(last_cid).get("name", last_cid.to_upper())) if catalog != null else last_cid.to_upper()
 		var doc: String = str((state.conquered_tributes[last_cid] as Dictionary).get("doctrine", "cooperative"))
-		var doc_lbl: String = "Administração Cooperativa" if doc == "cooperative" else "Extração Militar Forçada"
-		return "Marco territorial: %s administra %s sob %s (%d território(s) ocupado(s))." % [
+		var doc_lbl: String = "cooperação" if doc == "cooperative" else "extração"
+		return "%s governa %s com %s. Territórios ocupados: %d." % [
 			country_name,
 			occ_name,
 			doc_lbl,
@@ -133,7 +130,7 @@ static func _build_last_milestone_sentence(state: RefCounted, catalog: RefCounte
 		var p_name: String = str(p_dict.get("country_name", ""))
 		if p_name.is_empty():
 			p_name = str(catalog.get_country(p_cid).get("name", p_cid.to_upper())) if catalog != null else p_cid.to_upper()
-		return "Diplomacia oculta: %s mantém um Acordo Comercial Secreto ativo com %s sob vigilância internacional." % [
+		return "%s mantém um acordo secreto com %s." % [
 			country_name,
 			p_name
 		]
@@ -147,20 +144,20 @@ static func _build_last_milestone_sentence(state: RefCounted, catalog: RefCounte
 			best_units = u_cnt
 			best_bp = bp
 	if not best_bp.is_empty():
-		return "Arsenal nacional: o projeto '%s' lidera a Oficina com %d unidade(s) em serviço ativo." % [
+		return "O projeto %s é o mais usado, com %d unidades em serviço." % [
 			str(best_bp.get("name", "Protótipo")),
 			best_units
 		]
 
 	if state.timeline_mode == "divergent" and not state.alt_history_bulletins.is_empty():
 		var b0: Dictionary = state.alt_history_bulletins[0] as Dictionary
-		return "Linha Divergente de 1938: o mundo segue sob o impacto de '%s' com %s em %s." % [
+		return "O mundo ainda sente a virada %s. Bloco atual, %s: %s." % [
 			str(b0.get("title", "Virada Mundial")),
 			country_name,
 			state.get_bloc_display_name(state.player_bloc, catalog)
 		]
 
-	return "Situação de Estado: %s opera com Indústria %.0f, Pesquisa %.0f e %d divisão(ões) mobilizada(s)." % [
+	return "%s tem indústria %.0f, pesquisa %.0f e %d divisões." % [
 		country_name,
 		float(state.nation.get("industry", 40.0)),
 		float(state.nation.get("research", 35.0)),
@@ -171,21 +168,21 @@ static func _build_last_milestone_sentence(state: RefCounted, catalog: RefCounte
 static func _build_imminent_alert_sentence(state: RefCounted, _catalog: RefCounted) -> String:
 	if not state.active_warnings.is_empty():
 		var w0: Dictionary = state.active_warnings[0] as Dictionary
-		return "Alerta pendente (%dT): %s exige correção antes de virar crise severa." % [
-			int(w0.get("turns_remaining", 1)),
-			str(w0.get("title", "Alerta do Diretor de Crises"))
+		return "%s: se nada mudar, vira crise em %d turnos." % [
+			str(w0.get("title", "Aviso de crise")),
+			int(w0.get("turns_remaining", 1))
 		]
 
 	if not state.get_unresolved_crises().is_empty():
-		return "Despacho urgente: há %d crise(s) aberta(s) aguardando resposta imediata do Alto Comando." % state.get_unresolved_crises().size()
+		return "Crises esperando sua decisão: %d." % state.get_unresolved_crises().size()
 
 	if typeof(state.active_flashpoint) == TYPE_DICTIONARY:
 		var fp: Dictionary = state.active_flashpoint as Dictionary
-		return "Incidente ao vivo no mapa: '%s' pressiona a postura internacional do país." % str(fp.get("title", "Incidente de Neutralidade"))
+		return "Risco de guerra no mapa: %s." % str(fp.get("title", "Incidente de Neutralidade"))
 
 	if typeof(state.active_diplomatic_mission) == TYPE_DICTIONARY:
 		var dm: Dictionary = state.active_diplomatic_mission as Dictionary
-		return "Comitiva em voo: sua missão diplomática para %s está na rodada %d/%d." % [
+		return "Sua missão diplomática para %s está na rodada %d de %d." % [
 			str(dm.get("target_name", "Parceiro")),
 			int(dm.get("current_round", 1)),
 			int(dm.get("total_rounds", 2))
@@ -193,19 +190,19 @@ static func _build_imminent_alert_sentence(state: RefCounted, _catalog: RefCount
 
 	if typeof(state.active_inbound_diplomatic_mission) == TYPE_DICTIONARY:
 		var im: Dictionary = state.active_inbound_diplomatic_mission as Dictionary
-		return "Emissário estrangeiro em aproximação: aeronave diplomática de %s ruma para a capital." % str(im.get("sender_name", "Potência"))
+		return "Um avião diplomático de %s está a caminho da capital." % str(im.get("sender_name", "Potência"))
 
 	if bool((state.anti_hegemony_coalition as Dictionary).get("active", false)):
-		return "Coalizão Anti-Hegemônica ativa: potências rivais coordenam embargo comercial e defesa reforçada."
+		return "Seus rivais formaram uma coalizão contra você, com embargo e defesa reforçada."
 
 	if state.war_exhaustion_turns >= 5:
-		return "Fadiga de Guerra em %d turnos contínuos — prolongar o conflito drenará Aprovação e Tesouro." % state.war_exhaustion_turns
+		return "São %d turnos seguidos de guerra. Continuar custa aprovação e dinheiro." % state.war_exhaustion_turns
 
 	if state.is_peace_phase and state.turns_since_last_election >= 11:
 		var rem_el: int = maxi(1, 16 - state.turns_since_last_election)
-		return "Calendário eleitoral: faltam %d turno(s) para o próximo Pleito Nacional de renovação de mandato." % rem_el
+		return "Faltam %d turnos para a próxima eleição." % rem_el
 
-	return "Termômetro atual: Caixa em %s, Aprovação popular em %.0f%% e Tensão Global em %.0f/100." % [
+	return "Há %s em caixa, aprovação de %.0f%% e tensão mundial em %.0f." % [
 		CurrencyFormatterScript.fmt(float(state.nation.get("treasury", 0.0))),
 		float(state.nation.get("approval", 60.0)),
 		state.global_tension

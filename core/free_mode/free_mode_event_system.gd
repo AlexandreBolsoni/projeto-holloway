@@ -4,6 +4,7 @@ extends RefCounted
 ## - Totalmente coerentes com o cenário contemporâneo (semicondutores, comércio marítimo,
 ##   aviação civil, ciberdefesa, petróleo, mediação global — zero anacronismos da 2ª Guerra!).
 
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 const EVENTS_PATH: String = "res://data/free_mode_events.json"
 
 
@@ -88,7 +89,7 @@ static func resolve_event(state: RefCounted, choice_id: String) -> Dictionary:
 	if eff.has("fear"):
 		pn["fear"] = clampf(float(pn.get("fear", 12.0)) + float(eff["fear"]), 0.0, 100.0)
 	if eff.has("divisions"):
-		pn["divisions"] = maxi(1, int(pn.get("divisions", 5)) + int(eff["divisions"]))
+		MilitaryOobSystemScript.change_land_divisions(pn, int(eff["divisions"]), 1)
 	for rk: String in ["ore", "oil", "food"]:
 		if eff.has(rk):
 			stk[rk] = maxf(0.0, roundf((float(stk.get(rk, 0.0)) + float(eff[rk])) * 10.0) / 10.0)

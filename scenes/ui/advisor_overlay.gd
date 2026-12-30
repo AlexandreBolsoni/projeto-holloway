@@ -1,16 +1,15 @@
 class_name AdvisorOverlay
 extends Control
-## Conselheiro de Estado-Maior — Despacho Flutuante Translúcido com Safe Area Inferior:
-## - Cartão arredondado 20px, retrato 156×176 px, texto falado legível (28 px) e botões de 120 px.
+## Conselheiro: uma gaveta curta no pé da tela, com uma dica por vez.
 
 signal advisor_finished(screen_id: String)
 signal tutorial_skipped()
 signal glossary_requested(screen_id: String)
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
-const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
+const Kit = preload("res://scenes/ui/kit/layout_kit.gd")
+const EraKitScript = preload("res://scenes/ui/kit/era_kit.gd")
 const AudioManagerScript = preload("res://core/audio_manager.gd")
-const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 
 const PORTRAIT_PATH: String = "res://assets/portraits/advisor_chief.svg"
 const ADVISOR_LINES_JSON_PATH: String = "res://data/advisor_lines.json"
@@ -98,11 +97,11 @@ const FALLBACK_DETAILS: Dictionary = {
 	]
 }
 
+const TITLES: Dictionary = {"nation_select": "Escolha o país", "candidacy": "Eleição", "map": "Mapa", "cabinet": "Gabinete", "country": "País", "workshop": "Oficina", "select": "Escolha o país"}
+
 var _backdrop: ColorRect
-var _bottom_margin: MarginContainer
 var _card: PanelContainer
-var _portrait_frame: PanelContainer
-var _name_lbl: Label
+var _title_lbl: Label
 var _step_lbl: Label
 var _speech_lbl: Label
 var _skip_btn: Button
@@ -125,7 +124,6 @@ var _line_index: int = 0
 var _full_text: String = ""
 var _revealed_chars: float = 0.0
 var _is_typing: bool = false
-var _playing_recorded_voice: bool = false
 var _opened_via_help: bool = false
 var _showing_details: bool = false
 
@@ -144,170 +142,68 @@ func _ready() -> void:
 	add_child(_voice_player)
 
 	_backdrop = ColorRect.new()
-	_backdrop.color = Color(0.02, 0.03, 0.05, 0.62)
+	_backdrop.color = Color(0.0, 0.0, 0.0, 0.45)
 	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_backdrop)
-
-	var layout_vbox: VBoxContainer = VBoxContainer.new()
-	layout_vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layout_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(layout_vbox)
-
-	var top_spacer: Control = Control.new()
-	top_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout_vbox.add_child(top_spacer)
-
-	_bottom_margin = MarginContainer.new()
-	_bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bottom_margin.add_theme_constant_override("margin_left", 22)
-	_bottom_margin.add_theme_constant_override("margin_right", 22)
-	_bottom_margin.add_theme_constant_override("margin_bottom", 26)
-	layout_vbox.add_child(_bottom_margin)
-
 	_card = PanelContainer.new()
 	_card.name = "AdvisorCard"
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	_bottom_margin.add_child(_card)
-
-	var card_vbox: VBoxContainer = VBoxContainer.new()
-	card_vbox.add_theme_constant_override("separation", 16)
-	_card.add_child(card_vbox)
-
-	var body_hbox: HBoxContainer = HBoxContainer.new()
-	body_hbox.add_theme_constant_override("separation", 18)
-	card_vbox.add_child(body_hbox)
-
-	_portrait_frame = PanelContainer.new()
-	_portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	body_hbox.add_child(_portrait_frame)
-
-	var portrait_rect: TextureRect = TextureRect.new()
-	portrait_rect.custom_minimum_size = Vector2(148, 168)
-	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	if ResourceLoader.exists(PORTRAIT_PATH):
-		portrait_rect.texture = load(PORTRAIT_PATH) as Texture2D
-	_portrait_frame.add_child(portrait_rect)
-
-	var text_col: VBoxContainer = VBoxContainer.new()
-	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_col.add_theme_constant_override("separation", 8)
-	body_hbox.add_child(text_col)
-
-	var role_row: HBoxContainer = HBoxContainer.new()
-	text_col.add_child(role_row)
-
-	_name_lbl = Label.new()
-	_name_lbl.text = "CHEFE DE ESTADO-MAIOR"
-	_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_lbl.add_theme_font_size_override("font_size", 28)
-	role_row.add_child(_name_lbl)
-
-	_step_lbl = Label.new()
-	_step_lbl.add_theme_font_size_override("font_size", 23)
-	role_row.add_child(_step_lbl)
-
-	_speech_lbl = Label.new()
-	_speech_lbl.name = "AdvisorSpeechLabel"
-	_speech_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_speech_lbl.custom_minimum_size = Vector2(0, 148)
-	_speech_lbl.add_theme_font_size_override("font_size", 28)
-	text_col.add_child(_speech_lbl)
-
-	var hair: ColorRect = ColorRect.new()
-	hair.custom_minimum_size = Vector2(0, 1)
-	hair.color = Color(1.0, 1.0, 1.0, 0.08)
-	card_vbox.add_child(hair)
-
-	var btn_row: HBoxContainer = HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 12)
-	card_vbox.add_child(btn_row)
-
-	_skip_btn = Button.new()
-	_skip_btn.name = "SkipTutorialButton"
-	_skip_btn.text = "PULAR"
-	_skip_btn.custom_minimum_size = Vector2(150, 120)
-	_skip_btn.add_theme_font_size_override("font_size", 26)
-	_skip_btn.pressed.connect(_on_skip_pressed)
-	UIFxScript.bind_button(_skip_btn, null, "click", false)
-	btn_row.add_child(_skip_btn)
-
-	_glossary_btn = Button.new()
-	_glossary_btn.name = "OpenGlossaryButton"
-	_glossary_btn.text = "GUIA & SIGLAS"
-	_glossary_btn.custom_minimum_size = Vector2(220, 120)
-	_glossary_btn.add_theme_font_size_override("font_size", 25)
-	_glossary_btn.pressed.connect(func() -> void:
-		var sid_cur: String = _current_screen_id
-		_close_overlay()
-		glossary_requested.emit(sid_cur)
-	)
-	UIFxScript.bind_button(_glossary_btn, null, "click", false)
-	btn_row.add_child(_glossary_btn)
-
-	_details_btn = Button.new()
-	_details_btn.name = "MoreDetailsButton"
-	_details_btn.text = "MAIS DETALHES"
-	_details_btn.custom_minimum_size = Vector2(244, 120)
-	_details_btn.add_theme_font_size_override("font_size", 25)
-	_details_btn.pressed.connect(request_more_details)
-	UIFxScript.bind_button(_details_btn, null, "click", false)
-	btn_row.add_child(_details_btn)
-
-	_next_btn = Button.new()
-	_next_btn.name = "AdvisorNextButton"
-	_next_btn.text = "ENTENDI"
-	_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_next_btn.custom_minimum_size = Vector2(0, 120)
-	_next_btn.add_theme_font_size_override("font_size", 28)
-	_next_btn.pressed.connect(func() -> void: advance_or_close(false))
-	UIFxScript.bind_button(_next_btn, null, "click", false)
-	btn_row.add_child(_next_btn)
-
+	_card.anchor_right = 1.0
+	_card.anchor_top = 1.0
+	_card.anchor_bottom = 1.0
+	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_card)
 	set_era_style(1)
-	resized.connect(_apply_safe_area)
 
 
-func _apply_safe_area() -> void:
-	if _bottom_margin == null:
-		return
-	var vp_h: float = HollowayThemeScript.get_viewport_height_for(self)
-	var bot_in: int = int(roundf(HollowayThemeScript.get_safe_area_bottom_inset(vp_h)))
-	_bottom_margin.add_theme_constant_override("margin_bottom", 24 + bot_in)
-
-
+## Monta o cartão com as cores da era.
 func set_era_style(era: int) -> void:
 	_era_style = clampi(era, 1, 3)
 	if _card == null:
 		return
-	_apply_safe_area()
-	var pal: Dictionary = HollowayThemeScript.get_era_palette(_era_style)
-	var accent: Color = pal["accent"] as Color
-	var sec_acc: Color = pal["accent_secondary"] as Color
-	var disp_f: Font = HollowayThemeScript.get_font_display(_era_style)
-	var mono_f: Font = HollowayThemeScript.get_font_mono()
+	EraKitScript.clear(_card)
+	var kit: RefCounted = EraKitScript.new(_era_style, _audio_mgr)
+	var box: StyleBoxFlat = kit.sheet_box()
+	box.content_margin_bottom = 22.0 * Kit.U + HollowayThemeScript.get_safe_area_bottom_inset(HollowayThemeScript.get_viewport_height_for(self))
+	_card.add_theme_stylebox_override("panel", box)
+	var v: VBoxContainer = kit.vbox()
+	_card.add_child(v)
+	if _era_style == 1:
+		v.add_child(kit.gap(4.0))
+	var top: HBoxContainer = kit.title_row(_title_for(_current_screen_id), " ", 28.0)
+	_title_lbl = top.get_child(0) as Label
+	_step_lbl = top.get_child(1) as Label
+	v.add_child(top)
+	v.add_child(kit.gap(6.0))
+	_speech_lbl = kit.body(_full_text, 16.0)
+	_speech_lbl.name = "AdvisorSpeechLabel"
+	_speech_lbl.custom_minimum_size.y = 92.0 * Kit.U
+	v.add_child(_speech_lbl)
+	v.add_child(kit.gap(8.0))
+	v.add_child(kit.note("Conselheiro do Estado-Maior"))
+	v.add_child(kit.gap(12.0))
+	var acts: HBoxContainer = kit.hbox(12.0)
+	v.add_child(acts)
+	_next_btn = kit.main_btn("AdvisorNextButton", "Entendi", func() -> void: advance_or_close(false), 19.0, 50.0)
+	_next_btn.custom_minimum_size.x = 112.0 * Kit.U
+	acts.add_child(_next_btn)
+	_details_btn = kit.link("MoreDetailsButton", "Mais detalhes", func() -> void: request_more_details())
+	acts.add_child(_details_btn)
+	_glossary_btn = kit.link("OpenGlossaryButton", "Como jogar", func() -> void:
+		var sid_cur: String = _current_screen_id
+		_close_overlay()
+		glossary_requested.emit(sid_cur)
+	)
+	acts.add_child(_glossary_btn)
+	_skip_btn = kit.link("SkipTutorialButton", "Não mostrar mais dicas", _on_skip_pressed, kit.muted)
+	_skip_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(_skip_btn)
+	_skip_btn.visible = not _opened_via_help
 
-	_card.add_theme_stylebox_override("panel", HollowayThemeScript.make_floating_glass(_era_style, 22, 24, 22, 0.90, accent))
-	HollowayThemeScript.apply_liquid_glass(_card, _era_style, "modal")
-	_portrait_frame.add_theme_stylebox_override("panel", HollowayThemeScript.make_era_insignia_frame(_era_style, accent, 8))
-	_name_lbl.add_theme_color_override("font_color", accent)
-	if disp_f != null:
-		_name_lbl.add_theme_font_override("font", disp_f)
-		_skip_btn.add_theme_font_override("font", disp_f)
-		_glossary_btn.add_theme_font_override("font", disp_f)
-		_details_btn.add_theme_font_override("font", disp_f)
-		_next_btn.add_theme_font_override("font", disp_f)
-	_step_lbl.add_theme_color_override("font_color", sec_acc)
-	if mono_f != null:
-		_step_lbl.add_theme_font_override("font", mono_f)
-	_speech_lbl.add_theme_color_override("font_color", pal["text_primary"] as Color)
 
-	UIFxScript.style_tertiary(_skip_btn, pal["text_secondary"] as Color, 12, 10, 14)
-	UIFxScript.style_secondary(_glossary_btn, _era_style, accent, accent, 14, 12, 14)
-	UIFxScript.style_secondary(_details_btn, _era_style, sec_acc, sec_acc, 14, 12, 14)
-	UIFxScript.style_primary(_next_btn, _era_style, accent, true, 18, 14, 16)
+static func _title_for(screen_id: String) -> String:
+	return str(TITLES.get(screen_id.trim_prefix("free_"), "Conselheiro"))
 
 
 func _load_advisor_lines() -> void:
@@ -355,7 +251,6 @@ func _load_advisor_lines() -> void:
 func _process(delta: float) -> void:
 	if not visible or not _is_typing:
 		return
-	var prev_count: int = int(_revealed_chars)
 	_revealed_chars += delta * 58.0
 	var cur_count: int = int(_revealed_chars)
 	if cur_count >= _full_text.length():
@@ -364,8 +259,6 @@ func _process(delta: float) -> void:
 		_update_button_label()
 	else:
 		_speech_lbl.visible_characters = cur_count
-		if cur_count > prev_count and not _playing_recorded_voice and _audio_mgr != null:
-			_audio_mgr.call("play_voice_blip")
 
 
 func try_show_for_screen(
@@ -377,7 +270,6 @@ func try_show_for_screen(
 	_settings = settings
 	_audio_mgr = audio_mgr
 	_settings_path = settings_path
-	_bind_buttons_audio()
 
 	if settings == null or not bool(settings.call("should_show_advisor", screen_id)):
 		return false
@@ -401,7 +293,6 @@ func open_help_for_screen(
 	if audio_mgr != null:
 		_audio_mgr = audio_mgr
 	_settings_path = settings_path
-	_bind_buttons_audio()
 
 	var target_sid: String = screen_id if _intro_by_screen.has(screen_id) else "map"
 	_opened_via_help = true
@@ -431,7 +322,7 @@ func _present_screen_lines(screen_id: String, lines_list: Array) -> void:
 	_lines = lines_list
 	_line_index = 0
 	_skip_btn.visible = not _opened_via_help
-	_apply_safe_area()
+	_title_lbl.text = _title_for(screen_id)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -442,13 +333,6 @@ func _present_screen_lines(screen_id: String, lines_list: Array) -> void:
 		_card.modulate.a = 0.0
 		var tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_property(_card, "modulate:a", 1.0, 0.16)
-
-
-func _bind_buttons_audio() -> void:
-	UIFxScript.bind_button(_next_btn, _audio_mgr, "click", false)
-	UIFxScript.bind_button(_skip_btn, _audio_mgr, "click", false)
-	UIFxScript.bind_button(_glossary_btn, _audio_mgr, "click", false)
-	UIFxScript.bind_button(_details_btn, _audio_mgr, "click", false)
 
 
 func _show_current_line() -> void:
@@ -462,10 +346,7 @@ func _show_current_line() -> void:
 		_full_text = str(item_var)
 
 	_speech_lbl.text = _full_text
-	if _showing_details:
-		_step_lbl.text = "DETALHES %d/%d" % [_line_index + 1, _lines.size()]
-	else:
-		_step_lbl.text = "ORIENTAÇÃO %d/%d" % [_line_index + 1, _lines.size()]
+	_step_lbl.text = "%d de %d" % [_line_index + 1, _lines.size()] if _lines.size() > 1 else ""
 
 	var has_details: bool = _detail_by_screen.has(_current_screen_id) and not (_detail_by_screen[_current_screen_id] as Array).is_empty()
 	_details_btn.visible = has_details and not _showing_details
@@ -483,7 +364,6 @@ func _show_current_line() -> void:
 
 
 func _play_voice_for_line(line_id: String) -> void:
-	_playing_recorded_voice = false
 	if _voice_player == null:
 		return
 	_voice_player.stop()
@@ -492,10 +372,12 @@ func _play_voice_for_line(line_id: String) -> void:
 
 	var stream: AudioStream = try_load_voice_stream(line_id)
 	if stream == null:
+		# Sem gravação para esta fala: só o murmúrio do rádio, uma vez.
+		if _audio_mgr != null:
+			_audio_mgr.call("play_radio_voice")
 		return
 
 	_voice_player.stream = stream
-	_playing_recorded_voice = true
 	var voices_idx: int = AudioServer.get_bus_index(AudioManagerScript.BUS_VOICES)
 	var bus_muted: bool = AudioServer.is_bus_mute(0) or (voices_idx != -1 and AudioServer.is_bus_mute(voices_idx))
 	if not bus_muted and DisplayServer.get_name() != "headless":
@@ -523,14 +405,11 @@ func is_showing_details() -> bool:
 
 func _update_button_label() -> void:
 	if _line_index + 1 < _lines.size():
-		_next_btn.text = "PRÓXIMA"
-		IconRegistryScript.apply_button_icon(_next_btn, "chevron_right", Color("#0D1014"))
+		_next_btn.text = "Próxima"
 	elif _opened_via_help:
-		_next_btn.text = "FECHAR"
-		IconRegistryScript.apply_button_icon(_next_btn, "check", Color("#0D1014"))
+		_next_btn.text = "Fechar"
 	else:
-		_next_btn.text = "ENTENDI"
-		IconRegistryScript.apply_button_icon(_next_btn, "check", Color("#0D1014"))
+		_next_btn.text = "Entendi"
 
 
 func advance_or_close(force_step: bool = false) -> void:
@@ -569,10 +448,11 @@ func dismiss_via_back() -> void:
 
 func _close_overlay() -> void:
 	_is_typing = false
-	_playing_recorded_voice = false
 	_showing_details = false
 	if _voice_player != null:
 		_voice_player.stop()
+	if _audio_mgr != null:
+		_audio_mgr.call("stop_radio_voice")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE

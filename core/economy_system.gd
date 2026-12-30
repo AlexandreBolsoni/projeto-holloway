@@ -327,6 +327,14 @@ static func _compute_turn_core(
 	return {
 		"gross_revenue": roundf(gross_revenue * 10.0) / 10.0,
 		"upkeep": roundf(upkeep * 10.0) / 10.0,
+		"base_revenue": roundf(base_tax_revenue * 10.0) / 10.0,
+		"outside_revenue": roundf((bloc_treasury_aid + tribute_treasury) * 10.0) / 10.0,
+		"civil_upkeep": roundf(civil_upkeep * 10.0) / 10.0,
+		"military_upkeep": roundf((1.05 * float(divisions) + 1.9 * float(units_in_service)) * mil_upkeep_mult * 10.0) / 10.0,
+		"cabinet_salary": roundf(cabinet_salary * 10.0) / 10.0,
+		"spending_rate_cost": roundf(extra_spend_cost * 10.0) / 10.0,
+		"secret_pact_fees": roundf(secret_pact_fees * 10.0) / 10.0,
+		"occupation_unrest_cost": roundf(occupation_unrest_cost * 10.0) / 10.0,
 		"overextension_cost": roundf(overextension_cost * 10.0) / 10.0,
 		"megaproject_upkeep": roundf(mp_tr_preview * 10.0) / 10.0,
 		"megaproject_treasury_bonus": roundf(mp_treasury_bonus * 10.0) / 10.0,
@@ -378,7 +386,7 @@ static func apply_war_fatigue_step(state: RefCounted) -> Dictionary:
 	var penalty: float = clampf(1.5 + 0.25 * float(wt - pen_turn), 1.5, 3.0)
 	var cur_app: float = float(state.nation.get("approval", 50.0))
 	state.nation["approval"] = clampf(roundf((cur_app - penalty) * 10.0) / 10.0, 0.0, 100.0)
-	var active_msg: String = "FADIGA DE GUERRA ATIVA (%dT em guerra): desgaste social reduziu Aprovação em -%.1f%% neste trimestre." % [wt, penalty]
+	var active_msg: String = "FADIGA DE GUERRA ATIVA (%dT em guerra): desgaste social reduziu Aprovação em -%s%% neste trimestre." % [wt, CurrencyFormatterScript.dec(penalty)]
 	return {
 		"war_turns": wt,
 		"approval_penalty": penalty,

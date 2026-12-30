@@ -21,7 +21,7 @@
 **[Telas do Jogo](#-galeria-real-do-jogo-retrato-916)** ·
 **[Temas & Cores](#-identidade-visual--os-3-temas-dinâmicos)** ·
 **[Modos de Jogo](#-dois-modos-completos-no-mesmo-aplicativo)** ·
-**[Oficina 3D](#-oficina-modular-de-armamentos-em-3d-144-peças)** ·
+**[Oficina 3D](#-oficina-modular-de-armamentos-em-3d-204-peças)** ·
 **[Como Jogar](#-como-funciona-cada-turno-fácil-de-entender)** ·
 **[Arquitetura](#-arquitetura-limpa--otimização-mobile)** ·
 **[Como Rodar & Testar](#-como-executar-testar-e-exportar)**
@@ -35,6 +35,17 @@
 - **Link permanente sempre na última versão:** [`ProjetoHolloway.apk`](https://github.com/AlexandreBolsoni/projeto-holloway/releases/latest/download/ProjetoHolloway.apk)
 - **Todas as versões e notas de lançamento:** [GitHub Releases](https://github.com/AlexandreBolsoni/projeto-holloway/releases)
 - **Requisitos:** Android 8.0+ (`arm64-v8a` / `16 KB page size`), 100% offline, sem anúncios e sem login.
+
+---
+
+## ✨ Novidades da v1.2.0
+
+- **Visual novo em todas as telas:** menus, mapa, gabinete, país, oficina e configurações redesenhados, sempre no escuro, com uma cor para cada época.
+- **Mapa novo:** de longe, só ícones; de perto, bases desenhadas vistas de cima, com hangares, pistas e portos, e zoom até três vezes mais próximo.
+- **Guerra em tempo real:** a invasão avança no mapa enquanto o tempo corre (`1x`, `5x` ou `10x`).
+- **Oficina com helicópteros:** 60 peças novas e modelos 3D refeitos para tanques, aviões, navios e helicópteros.
+- **Som novo:** ambiente, música, veículos e toques próprios de cada época.
+- **Abertura animada** e tela de carregamento, com o jogo sendo lido por trás.
 
 ---
 
@@ -59,14 +70,14 @@ Diferente de jogos em que você controla apenas um governante temporário, aqui 
 | **1. Menu Inicial Militar Tático** | **2. Mapa Estratégico 2.5D (Era I · Ouro)** | **3. Oficina Modular 3D (Hangar 360°)** |
 | :---: | :---: | :---: |
 | <img src="docs/readme/01_menu_inicial.png" alt="Menu Inicial do Projeto Holloway" width="265" /> | <img src="docs/readme/02_mapa_era1_ouro.png" alt="Mapa Estratégico 2.5D na Era I" width="265" /> | <img src="docs/readme/03_oficina_3d_hangar.png" alt="Oficina Modular com Hangar 3D" width="265" /> |
-| Teatro de guerra continental em tempo real, barra das **3 Eras**, divs separadas de **Modo Carreira** e **Modo Livre** (com País, Era e Data salvos), Desafio Semanal e Sala de Legado. | Visão global com relevo cartográfico, patrulhas navais na costa, barra **Liquid Glass** de indicadores e gaveta tática de uma mão. | Protótipo **M3A1 Xingu** girável em 360° no Hangar 3D com barras claras de **Peso × Motor**, **Recuo × Chassi**, **Custo** e **Complexidade**. |
+| **Modo História** e **Modo Livre** em destaque, com Desafio da Semana, Sala de Legado e Configurações logo abaixo. | Mapa com relevo, bases do país em ícones, contador de forças à direita e gaveta de comandos ao alcance do polegar. | Protótipo **M3A1 Xingu** girável em 360° no Hangar 3D, com ataque, defesa e mobilidade na hora e o parecer dos engenheiros. |
 
 ### Gabinete Geracional (Era II), Modo Livre (2026+) & Sala de Legado
 
 | **4. Gabinete de Estado (Era II · Âmbar)** | **5. Modo Livre 40 Nações (Tema Azul 2026+)** | **6. Sala de Legado & Árvore *"E se?"*** |
 | :---: | :---: | :---: |
 | <img src="docs/readme/04_gabinete_era2_atomo.png" alt="Gabinete Ministerial na Era II" width="265" /> | <img src="docs/readme/05_modo_livre_azul_2026.png" alt="Modo Livre Contemporâneo 2026+" width="265" /> | <img src="docs/readme/06_sala_de_legado.png" alt="Sala de Legado e Finais Múltiplos" width="265" /> |
-| Na Guerra Fria (`1962`), a interface assume o tema **Cortina & Átomo** e seus **4 Ministros** evoluem para uma nova geração de especialistas. | Paleta **Azul/Ciano Orbital**, **40 nações jogáveis**, rotas vivas 3D de aviões e navios desviando dos continentes via malha oceânica A*. | Registro permanente offline dos **9 Finais da História**, **8 Finais do Modo Livre**, Museu de Engenharia e dicas contrafactuais *"E se?"*. |
+| Na Guerra Fria (`1962`), a interface assume o tema **Cortina & Átomo** e seus **4 Ministros** evoluem para uma nova geração de especialistas. | Paleta **Azul/Ciano Orbital**, **40 nações jogáveis**, rotas vivas 3D de aviões e navios desviando dos continentes via malha oceânica A*. | Registro permanente offline dos **10 Finais da História**, **8 Finais do Modo Livre**, Museu de Engenharia e dicas contrafactuais *"E se?"*. |
 
 <img src="docs/readme/divider_era2_amber.svg" alt="" width="100%" />
 
@@ -102,7 +113,7 @@ Você pode escolher entre uma **grande campanha histórica guiada por Eras** ou 
 | **Progressão** | **3 Eras conectadas no mesmo save** (6 fases históricas + Modo Infinito após `2035`), com renovação geracional de ministros e depreciação de armas antigas. | Sandbox contínuo trimestral com **posse dinâmica de territórios**, fronteiras vivas em shader e IA de Utilidade autônoma. |
 | **Diplomacia & Rotas** | Missões diplomáticas de ida/volta, Acordos Secretos, Embargos, 6 Flashpoints 3D animados e Blocos Geopolíticos. | **Tratados Vinculantes** (Comércio, Não-Agressão, Aliança), **Propostas da IA**, **Bastidores A↔B** (aproximar ou instigar atrito entre terceiros) e **3 tipos de rotas 3D** (Mercantil, Diplomática e Militar). |
 | **Narrativa & Desafios** | **52 Storylets** com memória intergeracional, **12 Megaprojetos**, **42 Eventos**, **6 Cenários de História Alternativa** e eleições periódicas. | **24 Arcos Paramétricos**, **10 Grandes Reviravoltas** (*Dossiê Vazado*, *Cúpula de Genebra*, *Último Bastião*...), **Sobrecarga Imperial** e **Coalizão Global de Contenção**. |
-| **Finais na Sala de Legado** | **9 Finais Históricos** (6 vitórias + 3 quedas com *Dossiês Desclassificados* de aprendizado). | **8 Finais Exclusivos** (4 vitórias — incluindo *Federação Global Pacífica* e *Mestre das Sombras* — + 4 quedas, como *O Império que Caiu*). |
+| **Finais na Sala de Legado** | **10 Finais Históricos** (6 vitórias + 4 quedas com *Dossiês Desclassificados* de aprendizado). | **8 Finais Exclusivos** (4 vitórias — incluindo *Federação Global Pacífica* e *Mestre das Sombras* — + 4 quedas, como *O Império que Caiu*). |
 
 ---
 
@@ -124,13 +135,13 @@ flowchart LR
 1. **🗺️ MAPA:** gire/arraste o mundo, toque em qualquer país para ver recursos e tratados, envie missões diplomáticas, mobilize divisões ou abra a barra rápida de Forças à direita.
 2. **🏛️ GABINETE:** gerencie seus **4 Ministros** (*Defesa*, *Economia*, *Saúde* e *Ciência*). Ministros competentes e leais multiplicam sua eficiência; cortar a verba de uma pasta derruba a lealdade deles!
 3. **📊 PAÍS:** distribua o **Orçamento Nacional (100%)** vendo na hora a previsão de lucro ou déficit do próximo trimestre, invista na **Indústria Petrolífera**, negocie no **Mercado Global** ou construa **Megaprojetos**.
-4. **🔧 OFICINA:** projete seus próprios Tanques, Aviões e Navios em 3D.
+4. **🔧 OFICINA:** projete seus próprios Tanques, Aviões, Helicópteros e Navios em 3D.
 
 ---
 
-## 🔧 Oficina Modular de Armamentos em 3D (144 Peças)
+## 🔧 Oficina Modular de Armamentos em 3D (204 Peças)
 
-Nada de física pesada que trava o celular nem fórmulas escondidas: na **Oficina Modular**, você monta veículos terrestres, aéreos e navais combinando **4 slots** (*Chassi/Fuselagem/Casco*, *Motor*, *Blindagem/Sistemas* e *Armamento*) dentre **144 peças divididas nas 3 Eras**, visualizando o modelo **3D em 360°** no Hangar.
+Nada de física pesada que trava o celular nem fórmulas escondidas: na **Oficina Modular**, você monta tanques, aviões, helicópteros e navios combinando **4 slots** (*Chassi/Fuselagem/Casco*, *Motor*, *Blindagem/Sistemas* e *Armamento*) dentre **204 peças divididas nas 3 Eras**, visualizando o modelo **3D em 360°** no Hangar.
 
 Os engenheiros avaliam seu projeto na hora com **4 regras matemáticas transparentes**:
 
@@ -160,14 +171,14 @@ flowchart TB
 
     subgraph CORE["Núcleo Puro & Determinístico — core/ (Zero Dependência de UI)"]
         Turn["TurnEngine & WeeklyClock<br/>Economia, Gabinete & Crises"]
-        Work["WeaponDesigner & Production<br/>144 Peças & Validador Matemático"]
+        Work["WeaponDesigner & Production<br/>204 Peças & Validador Matemático"]
         Dip["Diplomacy, BlocAI & Market<br/>Storylets & Flashpoints"]
         FreeCore["core/free_mode/<br/>Utility AI, Tratados, Bastidores,<br/>Sobrecarga & 8 Finais"]
         Save["SaveManager & LegacyProfile<br/>JSON Versionado 100% Local (user://)"]
     end
 
     subgraph DATA["Catálogos Estáticos Embutidos — data/ & assets/"]
-        JSONs["20 Catálogos JSON Auditados<br/>(Países, Peças, Eventos, Debates)"]
+        JSONs["21 Catálogos JSON Auditados<br/>(Países, Peças, Eventos, Debates)"]
         Bins["Malhas Binárias Cartográficas<br/>(Hitgrids & Ocean Mask A* 32 KB)"]
     end
 
@@ -182,11 +193,11 @@ projeto-holloway/
 ├── assets/                  # Ícones SVG Phosphor, fontes (Inter/Barlow/Rajdhani/JetBrains), música/SFX e mapas (.png/.bin)
 ├── core/                    # Simulação pura e determinística (Economia, Turnos, Gabinete, Oficina, Crises, SaveManager)
 │   └── free_mode/           # Motor completo do Modo Livre (40 nações, Tratados, Bastidores, Sobrecarga, Twists e Finais)
-├── data/                    # 20 catálogos JSON 100% offline (9 + 40 países, 144 peças, 48 ministros, crises, storylets)
+├── data/                    # 21 catálogos JSON 100% offline (9 + 40 países, 204 peças, 48 ministros, crises, storylets)
 ├── docs/                    # Documentação técnica, Política de Privacidade HTML, Kit das Lojas e mídia deste README
 ├── ios/                     # Manifesto oficial Apple (PrivacyInfo.xcprivacy)
 ├── scenes/                  # Telas, componentes Liquid Glass, Mapa 2.5D, Rotas 3D e Temas (HollowayTheme)
-├── tests/                   # 21 suítes automatizadas de testes CLI headless (2.223 asserções)
+├── tests/                   # Testes automatizados via CLI headless (4.302 asserções)
 └── tools/                   # Geradores de malha oceânica e verificadores de release (.py / .mjs)
 ```
 
@@ -210,7 +221,7 @@ Basta abrir a pasta `projeto-holloway` no **Godot 4.7.2** e pressionar **F5**, o
 godot --path projeto-holloway --rendering-driver opengl3
 ```
 
-### 2. Executar as 21 Suítes de Testes Automatizados (`2.223` Asserções)
+### 2. Executar os Testes Automatizados (`4.302` Asserções)
 Todo o motor de simulação, layout responsivo (`9:16` e `9:20`), persistência, Modo Livre, UX mobile e conformidade de conteúdo das lojas é validado via CLI headless em poucos segundos:
 
 ```powershell
@@ -243,7 +254,7 @@ python projeto-holloway/tools/verify_release_bundle.py "projeto-holloway/builds/
 
 <div align="center">
 
-**PROJETO HOLLOWAY · v1.1.1**  
+**PROJETO HOLLOWAY · v1.2.0**  
 Desenvolvido por **Alexandre Hackbardt Bolsoni**
 
 *Estratégia geopolítica, economia nacional e engenharia modular 3D — 100% offline na palma da mão.*

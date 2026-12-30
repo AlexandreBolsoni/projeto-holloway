@@ -204,14 +204,14 @@ static func get_era_palette(era: int) -> Dictionary:
 				"era_years": "1950–1989",
 				"glyph": "▪",
 				"corner_radius": 18,
-				"base": Color("#0E1214"),
-				"surface": Color("#161D22"),
-				"elevated": Color("#212B33"),
-				"accent": Color("#E08238"),
+				"base": Color("#10211F"),
+				"surface": Color("#18302D"),
+				"elevated": Color("#22423E"),
+				"accent": Color("#F0924A"),
 				"accent_lip": Color("#9E561E"),
-				"accent_secondary": Color("#4AA8AD"),
-				"text_primary": Color("#EEF3F5"),
-				"text_secondary": Color("#A8B7C0"),
+				"accent_secondary": Color("#8FC2B4"),
+				"text_primary": Color("#EDF1EA"),
+				"text_secondary": Color("#A6B8B1"),
 				"ok": Color("#52AD8F"),
 				"warn": Color("#E2A83B"),
 				"danger": Color("#D85B52"),
@@ -227,14 +227,14 @@ static func get_era_palette(era: int) -> Dictionary:
 				"era_years": "1990–2040+",
 				"glyph": "┼",
 				"corner_radius": 18,
-				"base": Color("#090C11"),
-				"surface": Color("#131A27"),
-				"elevated": Color("#1D283C"),
-				"accent": Color("#3CCEE8"),
+				"base": Color("#080C15"),
+				"surface": Color("#101828"),
+				"elevated": Color("#1A2539"),
+				"accent": Color("#55D3EA"),
 				"accent_lip": Color("#1D8AA1"),
-				"accent_secondary": Color("#7B89F4"),
-				"text_primary": Color("#F3F8FC"),
-				"text_secondary": Color("#A5BBD6"),
+				"accent_secondary": Color("#8C98F6"),
+				"text_primary": Color("#F1F7FB"),
+				"text_secondary": Color("#A3B6CC"),
 				"ok": Color("#38C995"),
 				"warn": Color("#F0B941"),
 				"danger": Color("#E86464"),
@@ -250,14 +250,14 @@ static func get_era_palette(era: int) -> Dictionary:
 				"era_years": "1938–1949",
 				"glyph": "◆",
 				"corner_radius": 18,
-				"base": Color("#101214"),
-				"surface": Color("#191D23"),
-				"elevated": Color("#242A34"),
-				"accent": Color("#C9A24D"),
+				"base": Color("#1F1C15"),
+				"surface": Color("#29251B"),
+				"elevated": Color("#383224"),
+				"accent": Color("#DDB04E"),
 				"accent_lip": Color("#8F6F2D"),
-				"accent_secondary": Color("#5B9EA6"),
-				"text_primary": Color("#F5F1E8"),
-				"text_secondary": Color("#BDB7AB"),
+				"accent_secondary": Color("#9DB07A"),
+				"text_primary": Color("#EFE6CC"),
+				"text_secondary": Color("#B5AB8E"),
 				"ok": Color("#6CA37C"),
 				"warn": Color("#D49446"),
 				"danger": Color("#D95B5B"),
@@ -350,6 +350,17 @@ static func get_font_mono() -> Font:
 	return _cached_mono_font
 
 
+## Forma por era no layout novo: canto reto na Segunda Guerra, redondo na Guerra Fria, corte fino na era tecnológica.
+static func shape_radius(era: int, wanted: int) -> int:
+	match clampi(era, 1, 3):
+		2:
+			return maxi(wanted, 28)
+		3:
+			return 8
+		_:
+			return 6
+
+
 ## Superfície Liquid Glass Sem Bordas (elevação limpa + tint sutil + sombra macia — ZERO borda rígida)
 static func make_tactical_plate(
 	era: int = 1,
@@ -367,10 +378,7 @@ static func make_tactical_plate(
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = Color(base_surf.r, base_surf.g, base_surf.b, alpha)
 	sb.set_border_width_all(0)
-	sb.set_corner_radius_all(maxi(radius, 14))
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.34)
-	sb.shadow_size = 12
-	sb.shadow_offset = Vector2(0.0, 4.0)
+	sb.set_corner_radius_all(shape_radius(target_era, radius))
 	sb.content_margin_left = pad
 	sb.content_margin_right = pad
 	sb.content_margin_top = pad
@@ -395,10 +403,7 @@ static func make_floating_glass(
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = Color(surf.r, surf.g, surf.b, alpha)
 	sb.set_border_width_all(0)
-	sb.set_corner_radius_all(radius)
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
-	sb.shadow_size = 16
-	sb.shadow_offset = Vector2(0.0, 5.0)
+	sb.set_corner_radius_all(0 if radius <= 0 else shape_radius(era, radius))
 	sb.content_margin_left = pad_h
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v
@@ -421,10 +426,7 @@ static func make_primary_button(
 	var s: StyleBoxFlat = StyleBoxFlat.new()
 	s.bg_color = fill_col.darkened(0.08) if pressed_state else fill_col
 	s.set_border_width_all(0)
-	s.set_corner_radius_all(radius)
-	s.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
-	s.shadow_size = 4 if pressed_state else 10
-	s.shadow_offset = Vector2(0.0, 1.0 if pressed_state else 4.0)
+	s.set_corner_radius_all(shape_radius(era, 64))
 	s.content_margin_left = pad_h
 	s.content_margin_right = pad_h
 	s.content_margin_top = pad_v
@@ -449,10 +451,7 @@ static func make_secondary_button(
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = Color(bg_col.r, bg_col.g, bg_col.b, 0.90)
 	sb.set_border_width_all(0)
-	sb.set_corner_radius_all(radius)
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
-	sb.shadow_size = 6
-	sb.shadow_offset = Vector2(0.0, 3.0)
+	sb.set_corner_radius_all(shape_radius(era, 64))
 	sb.content_margin_left = pad_h
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v

@@ -24,6 +24,11 @@ static func get_texture(path: String) -> Texture2D:
 	return tex
 
 
+## Solta uma textura do cache; a memória volta quando ninguém mais a usa.
+static func release_texture(path: String) -> void:
+	_textures.erase(path)
+
+
 static func get_font(path: String) -> Font:
 	if path.is_empty():
 		return null

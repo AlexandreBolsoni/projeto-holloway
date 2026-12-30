@@ -11,6 +11,14 @@ extends Node3D
 ##   3) ROTAS DE GUERRA (Vermelho pulsante) & TROPAS 3D (Tanques com sombra patrulhando e avançando em guerras!).
 
 const ResourceCacheScript = preload("res://core/resource_cache.gd")
+const TacticalMiniatureMeshes3DScript = preload("res://scenes/map/tactical_miniature_meshes_3d.gd")
+const FREE_MODE_ERA: int = 3  # O Modo Livre se passa em 2026+
+const PATROL_FROM_ZOOM: float = 10.0
+const StrategicRoutePlannerScript = preload("res://core/strategic_route_planner.gd")
+const GeographicTopologyServiceScript = preload("res://core/geographic_topology_service.gd")
+const BaseArtLayerScript = preload("res://scenes/map/base_art_layer.gd")
+const Battlefront3DScript = preload("res://scenes/map/battlefront_3d.gd")
+const BattlefrontGeometryScript = preload("res://scenes/map/battlefront_geometry.gd")
 
 const PX_TO_3D: float = 0.01
 const LOGICAL_W: float = 2048.0
@@ -22,6 +30,12 @@ const LAT_MIN: float = -60.0
 const OCEAN_MASK_PATH: String = "res://assets/map/free_mode_ocean_mask.bin"
 const OCEAN_W: int = 256
 const OCEAN_H: int = 128
+const FREE_HITGRID_PATH: String = "res://assets/map/free_mode_hitgrid.bin"
+const HITGRID_W: int = 512
+const HITGRID_H: int = 256
+
+static var _hitgrid_bytes: PackedByteArray = PackedByteArray()
+static var _country_geo_cache: Dictionary = {}
 
 const TEX_SHIP: String = "res://assets/units/warship_top.png"
 const TEX_WAKE: String = "res://assets/units/wake_foam.png"
@@ -69,6 +83,9 @@ const PORT_INFO: Dictionary = {
 	"aus": {"ll": Vector2(152.2, -33.8)}
 }
 
+## No nível alto cada país mostra todas as bases que sustenta. No nível leve, uma parte delas:
+## a fração mantém as potências com mais bases do que os demais.
+
 var camera_3d: Camera3D
 var _trade_root: Node3D
 var _diplomacy_root: Node3D
@@ -77,13 +94,35 @@ var _troops_root: Node3D
 
 var _trade_agents: Array = []
 var _diplomatic_agents: Array = []
-var _war_agents: Array = []
 var _troop_markers: Array = []
+## Navios, aviões e linhas de rota acompanham o zoom: [nó, escala] e [material, meia largura].
+var _zoom_units: Array = []
+var _zoom_lines: Array = []
+var _unit_zoom: float = 1.0
+var _patrol_root: Node3D
+var _air_patrol_agents: Array = []
+var _naval_patrol_agents: Array = []
+## Bases do mapa: [{"site", "own"}]; quem desenha é a BaseArtLayer, no mapa plano.
+var base_marks: Array = []
+var _facilities_stats: Dictionary = {
+	"depots": 0,
+	"airbases": 0,
+	"navals": 0,
+	"supports": 0,
+	"compact_markers": 0,
+	"commercial_planes": 0,
+	"military_fighters": 0,
+	"air_patrols": 0,
+	"naval_patrols": 0
+}
 
 var _anchors: Dictionary = {}
 var _anim_time: float = 0.0
 var _speed_scale: float = 1.0
 var _last_signature: String = ""
+static var _war_hulls: Dictionary = {}   # extremos de cada país, para projetar as frentes
+static var _detail_high_static: bool = true
+var _map_key_light: DirectionalLight3D
 
 static var _ocean_mask: PackedByteArray = PackedByteArray()
 static var _coast_penalty: PackedFloat32Array = PackedFloat32Array()
@@ -221,10 +260,17 @@ func _ready() -> void:
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#DCE8F6")
-	env.ambient_light_energy = 1.05
 	env_node.environment = env
 	add_child(env_node)
+
+	_map_key_light = DirectionalLight3D.new()
+	add_child(_map_key_light)
+
+	var map_rim_light: DirectionalLight3D = DirectionalLight3D.new()
+	map_rim_light.rotation_degrees = Vector3(-28.0, -142.0, 0.0)
+	map_rim_light.light_color = Color("#7DD3FC")
+	add_child(map_rim_light)
+	TacticalMiniatureMeshes3DScript.configure_map_lighting(env, _map_key_light, map_rim_light)
 
 	camera_3d = Camera3D.new()
 	camera_3d.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -243,13 +289,19 @@ func _ready() -> void:
 	_diplomacy_root.name = "DiplomaticRoutes"
 	add_child(_diplomacy_root)
 
-	_war_root = Node3D.new()
+	_war_root = Battlefront3DScript.new()
 	_war_root.name = "WarRoutes"
 	add_child(_war_root)
 
 	_troops_root = Node3D.new()
 	_troops_root.name = "GarrisonTroops"
 	add_child(_troops_root)
+
+	# Tanques das bases: só de perto, junto com o desenho delas
+	_patrol_root = Node3D.new()
+	_patrol_root.name = "BasePatrols"
+	_patrol_root.visible = false
+	add_child(_patrol_root)
 
 
 func set_anchors(anchors_dict: Dictionary) -> void:
@@ -258,6 +310,24 @@ func set_anchors(anchors_dict: Dictionary) -> void:
 
 func set_speed_scale(mult: float) -> void:
 	_speed_scale = clampf(mult, 0.25, 6.0)
+
+
+func set_3d_detail_high(high: bool) -> void:
+	if _detail_high_static == high:
+		return
+	_detail_high_static = high
+	_last_signature = ""
+
+
+func set_performance_tier(tier: String) -> void:
+	if _map_key_light != null:
+		TacticalMiniatureMeshes3DScript.apply_sun_quality(_map_key_light, tier)
+
+
+func get_living_3d_stats() -> Dictionary:
+	var out: Dictionary = _facilities_stats.duplicate(true)
+	out["route_counts"] = get_route_counts()
+	return out
 
 
 func sync_with_2d_camera(cam_pos_px: Vector2, cam_zoom: float, vp_sz: Vector2) -> void:
@@ -269,6 +339,26 @@ func sync_with_2d_camera(cam_pos_px: Vector2, cam_zoom: float, vp_sz: Vector2) -
 	camera_3d.size = maxf(0.05, vis_h_px * PX_TO_3D)
 	camera_3d.position = Vector3(target_3d.x, 14.0, target_3d.z)
 	camera_3d.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	if _war_root != null:
+		_war_root.call("set_camera_zoom", cam_zoom)
+	_patrol_root.visible = cam_zoom >= PATROL_FROM_ZOOM
+	var unit_zoom: float = TacticalMiniatureMeshes3DScript.get_unit_zoom_scale(cam_zoom)
+	if absf(unit_zoom - _unit_zoom) > 0.004:
+		_unit_zoom = unit_zoom
+		_apply_unit_zoom()
+
+
+func _add_zoom_unit(actor: Node3D, base_scale: float) -> void:
+	_zoom_units.append([actor, base_scale])
+	actor.scale = Vector3.ONE * base_scale * _unit_zoom
+
+
+func _apply_unit_zoom() -> void:
+	_zoom_units = _zoom_units.filter(func(e: Array) -> bool: return is_instance_valid(e[0]))
+	for unit: Array in _zoom_units:
+		(unit[0] as Node3D).scale = Vector3.ONE * float(unit[1]) * _unit_zoom
+	for line: Array in _zoom_lines:
+		(line[0] as StandardMaterial3D).grow_amount = float(line[1]) * _unit_zoom
 
 
 func spawn_diplomatic_flight(from_id: String, to_id: String) -> void:
@@ -281,6 +371,7 @@ func spawn_diplomatic_flight(from_id: String, to_id: String) -> void:
 	_diplomacy_root.add_child(line_mesh)
 	var plane: Node3D = _create_plane_actor(TEX_AIR_CIVIL, 0.00145, Color("#E6F7FF"), 12)
 	_diplomacy_root.add_child(plane)
+	_add_zoom_unit(plane, 1.0)
 	_diplomatic_agents.append({
 		"segs": [arc_pts],
 		"seg_lens": [_polyline_length(arc_pts)],
@@ -295,17 +386,33 @@ func spawn_diplomatic_flight(from_id: String, to_id: String) -> void:
 func rebuild_from_state(state: RefCounted) -> void:
 	if state == null:
 		return
+	sync_wars(state)
 	var sig: String = _compute_signature(state)
 	if sig == _last_signature and not _trade_agents.is_empty():
 		return
 	_last_signature = sig
 
 	_clear_node(_trade_root)
-	_clear_node(_war_root)
 	_clear_node(_troops_root)
 	_trade_agents.clear()
-	_war_agents.clear()
 	_troop_markers.clear()
+	_zoom_units.clear()
+	_zoom_lines.clear()
+	_clear_node(_patrol_root)
+	_air_patrol_agents.clear()
+	_naval_patrol_agents.clear()
+	base_marks.clear()
+	_facilities_stats = {
+		"depots": 0,
+		"airbases": 0,
+		"navals": 0,
+		"supports": 0,
+		"compact_markers": 0,
+		"commercial_planes": 0,
+		"military_fighters": 0,
+		"air_patrols": 0,
+		"naval_patrols": 0
+	}
 
 	var pid: String = state.player_country_id
 
@@ -356,7 +463,8 @@ func rebuild_from_state(state: RefCounted) -> void:
 		_trade_root.add_child(ribbon_node)
 
 		var ship_col: Color = Color("#F5D782") if is_pass else (Color("#5EEAD4") if is_prio else Color("#CBD5E1"))
-		var ship_actor: Node3D = _create_ship_actor(ship_col)
+		var ship_actor: Node3D = _create_ship_actor(ship_col, "cargo")
+		_add_zoom_unit(ship_actor, TacticalMiniatureMeshes3DScript.SCALE_CARGO_SHIP)
 		_trade_root.add_child(ship_actor)
 		var lens: Array[float] = []
 		var tot_len: float = 0.0
@@ -394,6 +502,8 @@ func rebuild_from_state(state: RefCounted) -> void:
 		_trade_root.add_child(air_ribbon)
 		var plane_actor: Node3D = _create_plane_actor(TEX_AIR_CIVIL, 0.00125, Color("#FFF7E0") if (ai_i % 2 == 0) else Color("#BAE6FD"), 10)
 		_trade_root.add_child(plane_actor)
+		_add_zoom_unit(plane_actor, 1.0)
+		_facilities_stats["commercial_planes"] = int(_facilities_stats["commercial_planes"]) + 1
 		var alen: float = maxf(0.01, _polyline_length(arc))
 		_trade_agents.append({
 			"segs": [arc],
@@ -404,100 +514,152 @@ func rebuild_from_state(state: RefCounted) -> void:
 			"speed": 0.080
 		})
 
-	# 4. ACTIVE WAR ROUTES (Stylized Tactical Corridor + Frontline Clash Ring + Advance/Retreat Direction!)
-	var war_idx: int = 0
-	for w_v: Variant in state.active_wars:
-		var w: Dictionary = w_v as Dictionary
-		if str(w.get("status", "")) != "active":
-			continue
-		var att_id: String = str(w.get("attacker_id", ""))
-		var def_id: String = str(w.get("defender_id", ""))
-		var tid: String = str(w.get("target_territory_id", ""))
-		var prog: float = clampf(float(w.get("progress", 0.0)), -100.0, 100.0)
-		var last_delta: float = float(w.get("last_delta", 0.0))
-		var advancing: bool = (last_delta >= 0.0)
-		var front_ratio: float = clampf((prog + 100.0) / 200.0, 0.15, 0.85)
-
-		var p0: Vector2 = _get_country_px(att_id)
-		var p1: Vector2 = _get_country_px(tid)
-		var p_front: Vector2 = p0.lerp(p1, front_ratio)
-
-		# Outer stylized tactical corridor aura
-		var war_arc: Array[Vector3] = _build_arc_3d(p0, p1, 0.34, 18)
-		var aura_col: Color = Color("#FF6B35") if (att_id == pid and advancing) else (Color("#38BDF8") if (def_id == pid and not advancing) else Color("#EF4444"))
-		var war_aura: Node3D = _make_route_ribbons([war_arc], Color(aura_col.r, aura_col.g, aura_col.b, 0.32), 0.042)
-		_war_root.add_child(war_aura)
-
-		# Ground split corridor: Attacker control (p0 -> p_front) vs Defender hold (p_front -> p1)
-		var g0: Vector3 = px_to_3d(p0, 0.075)
-		var gf: Vector3 = px_to_3d(p_front, 0.082)
-		var g1: Vector3 = px_to_3d(p1, 0.075)
-		var att_seg_col: Color = Color("#FF5A36") if advancing else Color("#F59E0B")
-		var def_seg_col: Color = Color("#7F1D1D") if advancing else Color("#38BDF8")
-		var att_seg: Array[Vector3] = [g0, gf]
-		var def_seg: Array[Vector3] = [gf, g1]
-		_war_root.add_child(_make_route_ribbons([att_seg], att_seg_col, 0.026))
-		_war_root.add_child(_make_route_ribbons([def_seg], def_seg_col, 0.018))
-
-		# Pulsing 3D Frontline Clash Ring right at the active front
-		var clash_marker: Node3D = _create_frontline_clash_marker(aura_col)
-		clash_marker.position = gf
-		_war_root.add_child(clash_marker)
-
-		var tank_tint: Color = Color("#FDBA74") if advancing else Color("#7DD3FC")
-		var tank_actor: Node3D = _create_tank_actor(tank_tint)
-		_war_root.add_child(tank_actor)
-		var jet_tint: Color = Color("#FF6B6B") if advancing else Color("#93C5FD")
-		var jet_actor: Node3D = _create_plane_actor(TEX_AIR_WAR, 0.00145, jet_tint, 11)
-		_war_root.add_child(jet_actor)
-		var wlen: float = maxf(0.01, _polyline_length(war_arc))
-		_war_agents.append({
-			"segs": [war_arc],
-			"seg_lens": [wlen],
-			"total_len": wlen,
-			"ground_a": px_to_3d(p0, 0.09),
-			"ground_front": px_to_3d(p_front, 0.09),
-			"ground_b": px_to_3d(p1, 0.09),
-			"advancing": advancing,
-			"clash": clash_marker,
-			"tank": tank_actor,
-			"jet": jet_actor,
-			"phase": float(war_idx) * 0.31
-		})
-		war_idx += 1
-
-	# 5. GARRISON TROOPS & TANKS VISIBLY PATROLLING DEFENDED TERRITORIES
-	var shown_troops: int = 0
+	# 5. SPECIALIZED 3D BASES (LandDepot3D, AirbaseRunway3D, NavalBase3D, CompactTacticalMarker3D) + DYNAMIC PATROLS (v1.7.2 F5!)
+	_ensure_hitgrid_geo_cache()
+	var air_patrol_budget: int = 6
+	var naval_patrol_budget: int = 6
 	var ordered_tids: Array[String] = state.get_owned_territories(pid)
 	for tid_v: Variant in state.territories.keys():
 		var tid_s: String = str(tid_v)
 		if not ordered_tids.has(tid_s):
 			ordered_tids.append(tid_s)
 
+	var shown_bases: int = 0
 	for tid: String in ordered_tids:
-		if shown_troops >= 12:
-			break
 		var td: Dictionary = state.territories[tid] as Dictionary
-		var g_cnt: int = int(td.get("garrison_divisions", 0))
 		var owner_id: String = str(td.get("owner_id", tid))
-		if g_cnt <= 0:
-			continue
-		if owner_id != pid and g_cnt < 5:
-			continue
-		var base_px: Vector2 = _get_country_px(tid)
-		var tank_col: Color = Color("#38BDF8") if owner_id == pid else Color("#E2E8F0")
-		var tr_actor: Node3D = _create_tank_actor(tank_col)
-		var center_3d: Vector3 = px_to_3d(base_px, 0.08)
-		tr_actor.position = center_3d
-		_troops_root.add_child(tr_actor)
-		_troop_markers.append({
-			"actor": tr_actor,
-			"center": center_3d,
-			"phase": float(shown_troops) * 0.85
-		})
-		shown_troops += 1
+		var is_player_base: bool = (owner_id == pid)
+		var map_idx: int = int(td.get("map_index", 0))
+		var owner_nation: Dictionary = state.nations.get(owner_id, {}) as Dictionary
+		var is_coastal_owner: bool = bool(owner_nation.get("is_coastal", PORT_INFO.has(tid)))
+		var plan: Dictionary = StrategicRoutePlannerScript.get_country_plan(
+			"free_mode", tid, owner_nation, 2 if is_coastal_owner else 0
+		)
+		var tank_col: Color = Color("#4CC9F0") if is_player_base else Color("#CBD5E1")
+
+		if not plan.is_empty():
+			if bool(plan.get("use_compact_symbol", false)):
+				base_marks.append({"site": {"kind": "outpost", "px": plan["polylabel_px"]}, "own": is_player_base})
+				_facilities_stats["compact_markers"] = int(_facilities_stats["compact_markers"]) + 1
+				shown_bases += 1
+				continue
+
+			# 5A-5C. Instalações terrestres, aéreas, navais e de apoio nos lugares conferidos contra a fronteira
+			var air_limit: int = 0
+			var nav_limit: int = 0
+			var sites: Array = TacticalMiniatureMeshes3DScript.interleave_sites(plan)
+			for site_v: Variant in sites:
+				var site: Dictionary = site_v as Dictionary
+				var kind: String = str(site.get("kind", "depot"))
+				var family: String = str((TacticalMiniatureMeshes3DScript.FACILITIES[kind] as Dictionary)["family"])
+				base_marks.append({"site": site, "own": is_player_base})
+				_facilities_stats[family] = int(_facilities_stats[family]) + 1
+				shown_bases += 1
+				if family == "airbases":
+					air_limit += 1
+				elif family == "navals":
+					nav_limit += 1
+				# Tanque em patrulha: todas as bases blindadas do jogador e a principal dos demais países
+				if kind == "depot" or (kind == "outpost" and is_player_base):
+					_add_depot_patrol(site, map_idx, tank_col, shown_bases)
+
+			# 5D. Patrulha Aérea Soberana de Caça Militar (Decolagem -> Perímetro -> Pouso em Base Aérea!)
+			var air_wps_raw: Array = plan.get("air_patrol_waypoints_px", []) as Array
+			if air_wps_raw.size() >= 2 and air_limit > 0 and (is_player_base or _air_patrol_agents.size() < air_patrol_budget):
+				var air_pts: Array[Vector3] = []
+				for wp_v: Variant in air_wps_raw:
+					var wp_arr: Array = wp_v as Array
+					if wp_arr.size() >= 2:
+						air_pts.append(px_to_3d(Vector2(float(wp_arr[0]), float(wp_arr[1])), 0.24))
+				if air_pts.size() >= 2:
+					var fighter_col: Color = Color("#38BDF8") if is_player_base else Color("#94A3B8")
+					var fighter_actor: Node3D = TacticalMiniatureMeshes3DScript.create_military_fighter_actor(fighter_col, FREE_MODE_ERA, _detail_high_static, TacticalMiniatureMeshes3DScript.SCALE_FIGHTER, true)
+					_troops_root.add_child(fighter_actor)
+					_add_zoom_unit(fighter_actor, 1.0)
+					_facilities_stats["military_fighters"] = int(_facilities_stats["military_fighters"]) + 1
+					_facilities_stats["air_patrols"] = int(_facilities_stats["air_patrols"]) + 1
+					_air_patrol_agents.append({
+						"actor": fighter_actor,
+						"pts": air_pts,
+						"total_len": maxf(0.01, _polyline_length(air_pts)),
+						"phase": float(_air_patrol_agents.size()) * 0.27,
+						"speed": 0.072 if is_player_base else 0.058
+					})
+
+			# 5E. Patrulha Naval Costeira (Estaleiro -> Águas Navegáveis -> Retorno/Atracação!)
+			var nav_wps_raw: Array = plan.get("naval_patrol_waypoints_px", []) as Array
+			if is_coastal_owner and nav_wps_raw.size() >= 2 and nav_limit > 0 and (is_player_base or _naval_patrol_agents.size() < naval_patrol_budget):
+				var nav_pts: Array[Vector3] = []
+				for nw_v: Variant in nav_wps_raw:
+					var nw_arr: Array = nw_v as Array
+					if nw_arr.size() >= 2:
+						nav_pts.append(px_to_3d(Vector2(float(nw_arr[0]), float(nw_arr[1])), 0.052))
+				if nav_pts.size() >= 2:
+					var navy_col: Color = Color("#60A5FA") if is_player_base else Color("#94A3B8")
+					var navy_ship: Node3D = _create_ship_actor(navy_col)
+					_add_zoom_unit(navy_ship, TacticalMiniatureMeshes3DScript.SCALE_WARSHIP)
+					_troops_root.add_child(navy_ship)
+					_facilities_stats["naval_patrols"] = int(_facilities_stats["naval_patrols"]) + 1
+					_naval_patrol_agents.append({
+						"actor": navy_ship,
+						"pts": nav_pts,
+						"total_len": maxf(0.01, _polyline_length(nav_pts)),
+						"phase": float(_naval_patrol_agents.size()) * 0.31,
+						"speed": 0.048 if is_player_base else 0.038
+					})
 
 	_process(0.0)
+
+
+## Tanque que sai do pátio da base, patrulha dentro da fronteira e volta.
+func _add_depot_patrol(site: Dictionary, map_idx: int, tank_col: Color, order: int) -> void:
+	# Todas as bases blindadas são desenhadas com uma estrada reta que sai do meio pelo portão de baixo
+	var art_w: float = float((site["art"] as Array)[2]) if site.has("art") else 20.0
+	var center_3d: Vector3 = px_to_3d(BaseArtLayerScript.get_site_px(site), 0.062)
+	var step: Vector3 = Vector3(0.0, 0.0, art_w * PX_TO_3D)
+	var p_home: Vector3 = center_3d + step * 0.06
+	var can_patrol: bool = _is_3d_point_inside_country(center_3d + step * 0.62, map_idx)
+	var p_post: Vector3 = center_3d + step * (0.60 if can_patrol else 0.30)
+	var tr_actor: Node3D = _create_tank_actor(tank_col)
+	# Mesmo tamanho dos tanques desenhados nesta base
+	var drawn_len: float = art_w * (0.075 if str(site["kind"]) == "depot" else 0.11)
+	tr_actor.scale = Vector3.ONE * (drawn_len / TacticalMiniatureMeshes3DScript.TANK_LENGTH_PX)
+	_patrol_root.add_child(tr_actor)
+	_place_facing_forward(tr_actor, p_home, p_post)
+	_troop_markers.append({
+		"actor": tr_actor,
+		"turret": tr_actor.get_node_or_null("TurretPivot"),
+		"p_home": p_home,
+		"p_ctrl": p_home.lerp(p_post, 0.5),
+		"p_post": p_post,
+		"heading": Vector3.BACK,
+		"can_patrol": true,
+		"center": center_3d,
+		"phase": float(order) * 1.37
+	})
+
+
+## Atualiza as frentes sem reconstruir o resto do mapa (também a cada semana de combate).
+func sync_wars(state: RefCounted) -> void:
+	if _war_root == null:
+		return
+	_ensure_hitgrid_geo_cache()
+	if _war_hulls.is_empty():
+		_war_hulls = BattlefrontGeometryScript.build_hulls(_hitgrid_bytes, 40)
+	_war_root.call(
+		"sync_wars", BattlefrontGeometryScript.collect_free_mode_wars(state, _anchors, _war_hulls), _hitgrid_bytes,
+		FREE_MODE_ERA, _detail_high_static, BattlefrontGeometryScript.collect_free_mode_outcomes(state, _anchors)
+	)
+
+
+## Move as frentes já desenhadas, sem reconstruir o mapa. Valores de -1 a +1 por guerra.
+func set_front_progress(shown: Dictionary) -> void:
+	if _war_root != null:
+		_war_root.call("set_progress", shown)
+
+
+func get_front_ground_positions() -> Dictionary:
+	return _war_root.call("get_front_positions") as Dictionary if _war_root != null else {}
 
 
 func _process(delta: float) -> void:
@@ -538,50 +700,100 @@ func _process(delta: float) -> void:
 				act_d.queue_free()
 	_diplomatic_agents = alive_dip
 
-	# 3. War Routes (Directional Advance vs. Retreat + Pulsing Frontline Clash!)
-	for w_v: Variant in _war_agents:
-		var w: Dictionary = w_v as Dictionary
-		var u_w: float = fmod(_anim_time * 0.16 + float(w["phase"]), 1.0)
-		var adv: bool = bool(w.get("advancing", true))
-		var jet: Node3D = w["jet"] as Node3D
-		if is_instance_valid(jet):
-			var j_u: float = u_w if adv else (1.0 - u_w)
-			var pair_j: Array[Vector3] = _sample_wrapped_segments(w["segs"] as Array, w["seg_lens"] as Array, float(w["total_len"]), j_u, adv)
-			if pair_j.size() == 2:
-				_place_facing_forward(jet, pair_j[0], pair_j[1])
-		var tk: Node3D = w["tank"] as Node3D
-		if is_instance_valid(tk):
-			var ga: Vector3 = w["ground_a"] as Vector3
-			var gf: Vector3 = w.get("ground_front", (w["ground_a"] as Vector3).lerp(w["ground_b"] as Vector3, 0.5)) as Vector3
-			var gb: Vector3 = w["ground_b"] as Vector3
-			if adv:
-				var tp0: Vector3 = ga.lerp(gf, u_w)
-				_place_facing_forward(tk, tp0, gb)
-			else:
-				var tp_ret: Vector3 = gb.lerp(gf, u_w)
-				_place_facing_forward(tk, tp_ret, ga)
-		var clash_n: Node3D = w.get("clash", null) as Node3D
-		if clash_n != null and is_instance_valid(clash_n):
-			var pulse_s: float = 0.85 + 0.32 * (0.5 + 0.5 * sin(_anim_time * 4.2 + float(w["phase"]) * 6.0))
-			clash_n.scale = Vector3(pulse_s, 1.0, pulse_s)
+	# 3. Frentes de batalha
+	_war_root.call("advance", delta * _speed_scale)
 
-	# 4. Garrison Patrol Tanks (smooth circular patrol strictly facing direction of travel!)
+	# 4. Garrison Tanks at Military Hangars (Parked & Scanning -> Organic Patrol Lane -> Pause -> Return to Hangar!)
 	for tm_v: Variant in _troop_markers:
 		var tm: Dictionary = tm_v as Dictionary
 		var act: Node3D = tm["actor"] as Node3D
-		if is_instance_valid(act):
-			var c: Vector3 = tm["center"] as Vector3
-			var ang: float = _anim_time * 0.55 + float(tm["phase"])
-			var p_now: Vector3 = Vector3(c.x + cos(ang) * 0.16, c.y, c.z + sin(ang) * 0.12)
-			var p_nxt: Vector3 = Vector3(c.x + cos(ang + 0.14) * 0.16, c.y, c.z + sin(ang + 0.14) * 0.12)
-			_place_facing_forward(act, p_now, p_nxt)
+		if not is_instance_valid(act):
+			continue
+		var p_home: Vector3 = tm.get("p_home", tm["center"]) as Vector3
+		var can_pat: bool = bool(tm.get("can_patrol", true))
+		var is_parked: bool = not can_pat
+		if can_pat:
+			var p_ctrl: Vector3 = tm.get("p_ctrl", p_home + Vector3(0.08, 0.0, 0.04)) as Vector3
+			var p_post: Vector3 = tm.get("p_post", p_home + Vector3(0.16, 0.0, 0.0)) as Vector3
+			var cyc: float = fmod(_anim_time * 0.12 + float(tm["phase"]), 1.0)
+			var t_curve: float = 0.0
+			var moving_out: bool = true
+			if cyc < 0.38:
+				t_curve = 0.0
+				is_parked = true
+			elif cyc < 0.58:
+				var u_out: float = (cyc - 0.38) / 0.20
+				t_curve = u_out * u_out * (3.0 - 2.0 * u_out)
+				moving_out = true
+			elif cyc < 0.80:
+				t_curve = 1.0
+				is_parked = true
+			else:
+				var u_in: float = (cyc - 0.80) / 0.20
+				t_curve = 1.0 - (u_in * u_in * (3.0 - 2.0 * u_in))
+				moving_out = false
+			var inv_t: float = 1.0 - t_curve
+			var pos_now: Vector3 = p_home * (inv_t * inv_t) + p_ctrl * (2.0 * inv_t * t_curve) + p_post * (t_curve * t_curve)
+			var tan_v: Vector3 = 2.0 * (1.0 - t_curve) * (p_ctrl - p_home) + 2.0 * t_curve * (p_post - p_ctrl)
+			if not moving_out and not is_parked:
+				tan_v = -tan_v
+			if tan_v.length_squared() < 0.00001:
+				tan_v = tm.get("heading", Vector3.FORWARD) as Vector3
+			_place_facing_forward(act, pos_now, pos_now + tan_v.normalized() * 0.10)
+		else:
+			var h_dir: Vector3 = tm.get("heading", Vector3.FORWARD) as Vector3
+			_place_facing_forward(act, p_home, p_home + h_dir * 0.10)
+
+		var tur: Node3D = tm.get("turret", null) as Node3D
+		if tur != null and is_instance_valid(tur):
+			var scan_amp: float = 0.58 if is_parked else 0.16
+			tur.rotation.y = sin(_anim_time * 1.15 + float(tm["phase"]) * 3.0) * scan_amp
+
+	# 5. Dynamic Sovereign Air Force Fighter Patrols (Takeoff -> Perimeter Patrol -> Landing at Base!)
+	for ap_v: Variant in _air_patrol_agents:
+		var ap: Dictionary = ap_v as Dictionary
+		var f_act: Node3D = ap["actor"] as Node3D
+		var pts: Array[Vector3] = ap["pts"] as Array[Vector3]
+		if not is_instance_valid(f_act) or pts.size() < 2:
+			continue
+		var t_len: float = float(ap["total_len"])
+		var raw_cyc: float = fmod(_anim_time * float(ap["speed"]) + float(ap["phase"]), 2.0)
+		var out_dir: bool = (raw_cyc <= 1.0)
+		var phase_u: float = raw_cyc if out_dir else (2.0 - raw_cyc)
+		var flight_u: float = clampf((phase_u - 0.12) / 0.76, 0.0, 1.0)
+		var alt_factor: float = sin(flight_u * PI)
+		var d_now: float = flight_u * t_len
+		var eps_a: float = minf(0.10, maxf(0.01, t_len * 0.04))
+		var p_now: Vector3 = _sample_polyline_by_dist(pts, d_now)
+		p_now.y = 0.088 + 0.18 * clampf(alt_factor * 2.2, 0.0, 1.0)
+		var p_nxt: Vector3 = _sample_polyline_by_dist(pts, minf(t_len, d_now + eps_a)) if out_dir else _sample_polyline_by_dist(pts, maxf(0.0, d_now - eps_a))
+		p_nxt.y = p_now.y
+		_place_facing_forward(f_act, p_now, p_nxt)
+
+	# 6. Dynamic Coastal Navy Warship Patrols (Shipyard Dock -> Navigable Coast -> Return & Dock!)
+	for np_v: Variant in _naval_patrol_agents:
+		var np: Dictionary = np_v as Dictionary
+		var s_act: Node3D = np["actor"] as Node3D
+		var n_pts: Array[Vector3] = np["pts"] as Array[Vector3]
+		if not is_instance_valid(s_act) or n_pts.size() < 2:
+			continue
+		var n_len: float = float(np["total_len"])
+		var raw_nc: float = fmod(_anim_time * float(np["speed"]) + float(np["phase"]), 2.0)
+		var n_out: bool = (raw_nc <= 1.0)
+		var n_u: float = raw_nc if n_out else (2.0 - raw_nc)
+		var sail_u: float = clampf((n_u - 0.16) / 0.68, 0.0, 1.0)
+		var dn_now: float = sail_u * n_len
+		var eps_n: float = minf(0.09, maxf(0.01, n_len * 0.04))
+		var pn_now: Vector3 = _sample_polyline_by_dist(n_pts, dn_now)
+		var pn_nxt: Vector3 = _sample_polyline_by_dist(n_pts, minf(n_len, dn_now + eps_n)) if n_out else _sample_polyline_by_dist(n_pts, maxf(0.0, dn_now - eps_n))
+		_place_facing_forward(s_act, pn_now, pn_nxt)
 
 
 func get_route_counts() -> Dictionary:
 	return {
 		"trade_and_civil": _trade_agents.size(),
 		"diplomatic": _diplomatic_agents.size(),
-		"war": _war_agents.size(),
+		"war": int(_war_root.call("get_war_count")) if _war_root != null else 0,
 		"troops": _troop_markers.size()
 	}
 
@@ -862,11 +1074,12 @@ static func _sample_wrapped_segments(segs: Array, seg_lens: Array, total_len: fl
 
 
 static func _place_facing_forward(actor: Node3D, pos: Vector3, next_pos: Vector3) -> void:
-	var flat_target: Vector3 = Vector3(next_pos.x, pos.y, next_pos.z)
-	if pos.distance_to(flat_target) > 0.0008:
-		actor.look_at_from_position(pos, flat_target, Vector3.UP)
-	else:
-		actor.position = pos
+	actor.position = pos
+	var dx: float = next_pos.x - pos.x
+	var dz: float = next_pos.z - pos.z
+	if dx * dx + dz * dz > 0.000001:
+		# Local -Z points strictly toward next_pos while PRESERVING actor.scale 100% (works in or out of tree!)
+		actor.rotation = Vector3(0.0, atan2(-dx, -dz), 0.0)
 
 
 static func _make_flat_sprite(tex_path: String, px_size: float, tint: Color, priority: int) -> Sprite3D:
@@ -886,70 +1099,131 @@ static func _make_flat_sprite(tex_path: String, px_size: float, tint: Color, pri
 	return sp
 
 
-static func _create_ship_actor(tint: Color) -> Node3D:
-	var root: Node3D = Node3D.new()
-	var wake: Sprite3D = _make_flat_sprite(TEX_WAKE, 0.00105, Color(0.86, 0.96, 1.0, 0.65), 4)
-	wake.position = Vector3(0.0, -0.004, 0.10) # Strictly behind stern (+Z local)
-	root.add_child(wake)
-	var hull: Sprite3D = _make_flat_sprite(TEX_SHIP, 0.00130, tint, 6)
-	root.add_child(hull)
-	return root
+static func _ensure_hitgrid_geo_cache() -> void:
+	if not _country_geo_cache.is_empty():
+		return
+	if _hitgrid_bytes.is_empty() and FileAccess.file_exists(FREE_HITGRID_PATH):
+		_hitgrid_bytes = FileAccess.get_file_as_bytes(FREE_HITGRID_PATH)
+	if _hitgrid_bytes.size() != HITGRID_W * HITGRID_H:
+		return
+	var interior_by_idx: Dictionary = {}
+	var counts: Dictionary = {}
+	for gy: int in range(1, HITGRID_H - 1):
+		var row: int = gy * HITGRID_W
+		for gx: int in range(1, HITGRID_W - 1):
+			var idx: int = int(_hitgrid_bytes[row + gx])
+			if idx < 1 or idx > 40:
+				continue
+			counts[idx] = int(counts.get(idx, 0)) + 1
+			# Strictly interior pixel (all 4 cardinal neighbors belong to same country!)
+			if int(_hitgrid_bytes[row + gx - 1]) == idx and int(_hitgrid_bytes[row + gx + 1]) == idx and int(_hitgrid_bytes[row - HITGRID_W + gx]) == idx and int(_hitgrid_bytes[row + HITGRID_W + gx]) == idx:
+				if not interior_by_idx.has(idx):
+					interior_by_idx[idx] = []
+				(interior_by_idx[idx] as Array).append(Vector2i(gx, gy))
+	for idx_v: Variant in counts.keys():
+		var idx: int = int(idx_v)
+		var px_cnt: int = int(counts[idx])
+		var span_px: float = sqrt(float(maxi(1, px_cnt))) * 4.0
+		# Proportional scale: Turkey (~55px span) -> ~0.48x (fits comfortably inside Anatolia!), Russia -> 0.84x with 5 hangars!
+		var b_scale: float = clampf(span_px / 112.0, 0.34, 0.86)
+		var h_cnt: int = 1
+		if px_cnt >= 3200:
+			h_cnt = 5 # Russia
+		elif px_cnt >= 1650:
+			h_cnt = 4 # USA, China, Canada
+		elif px_cnt >= 950:
+			h_cnt = 3 # Brazil, Australia, India
+		elif px_cnt >= 420:
+			h_cnt = 2 # Argentina, Kazakhstan, Saudi Arabia, Mexico, Indonesia
+		var pts: Array = interior_by_idx.get(idx, []) as Array
+		pts.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x if a.x != b.x else a.y < b.y)
+		_country_geo_cache[idx] = {
+			"pixel_count": px_cnt,
+			"span_px": span_px,
+			"base_scale": b_scale,
+			"hangar_count": h_cnt,
+			"interior_pts": pts
+		}
 
 
-static func _create_plane_actor(tex_path: String, px_size: float, tint: Color, prio: int) -> Node3D:
-	var root: Node3D = Node3D.new()
-	var sh: Sprite3D = _make_flat_sprite(tex_path, px_size * 0.92, Color(0.02, 0.04, 0.08, 0.36), 2)
-	sh.position = Vector3(0.05, -0.10, 0.06)
-	root.add_child(sh)
-	var body: Sprite3D = _make_flat_sprite(tex_path, px_size, tint, prio)
-	root.add_child(body)
-	return root
+static func _get_country_geo_metrics(map_idx: int, _fallback_px: Vector2) -> Dictionary:
+	_ensure_hitgrid_geo_cache()
+	if _country_geo_cache.has(map_idx):
+		return _country_geo_cache[map_idx] as Dictionary
+	return {"pixel_count": 120, "span_px": 44.0, "base_scale": 0.44, "hangar_count": 1, "interior_pts": []}
+
+
+static func _pick_spread_interior_sites(map_idx: int, desired_count: int, fallback_px: Vector2) -> Array:
+	_ensure_hitgrid_geo_cache()
+	if not _country_geo_cache.has(map_idx):
+		return [fallback_px]
+	var pts: Array = (_country_geo_cache[map_idx] as Dictionary).get("interior_pts", []) as Array
+	if pts.is_empty():
+		return [fallback_px]
+	var k: int = clampi(desired_count, 1, mini(5, pts.size()))
+	var out: Array = []
+	var n: int = pts.size()
+	for i: int in range(k):
+		var seg_start: int = int(floorf(float(i) * float(n) / float(k)))
+		var seg_end: int = maxi(seg_start + 1, int(floorf(float(i + 1) * float(n) / float(k))))
+		var sum_x: float = 0.0
+		var sum_y: float = 0.0
+		var seg_cnt: int = 0
+		for j: int in range(seg_start, mini(seg_end, n)):
+			var p: Vector2i = pts[j] as Vector2i
+			sum_x += float(p.x)
+			sum_y += float(p.y)
+			seg_cnt += 1
+		var cx: float = sum_x / float(maxi(1, seg_cnt))
+		var cy: float = sum_y / float(maxi(1, seg_cnt))
+		var best_p: Vector2i = pts[clampi(int((seg_start + seg_end) / 2), 0, n - 1)] as Vector2i
+		var best_d2: float = 1e12
+		var stride: int = maxi(1, int(seg_cnt / 48))
+		for j2: int in range(seg_start, mini(seg_end, n), stride):
+			var q: Vector2i = pts[j2] as Vector2i
+			var d2: float = (float(q.x) - cx) * (float(q.x) - cx) + (float(q.y) - cy) * (float(q.y) - cy)
+			if d2 < best_d2:
+				best_d2 = d2
+				best_p = q
+		out.append(Vector2((float(best_p.x) + 0.5) * (LOGICAL_W / float(HITGRID_W)), (float(best_p.y) + 0.5) * (LOGICAL_H / float(HITGRID_H))))
+	return out
+
+
+static func _is_3d_point_inside_country(pt3: Vector3, map_idx: int) -> bool:
+	if map_idx < 1 or _hitgrid_bytes.size() != HITGRID_W * HITGRID_H:
+		return false
+	var gx: int = clampi(int(roundf((pt3.x / WORLD_W) * float(HITGRID_W - 1))), 0, HITGRID_W - 1)
+	var gy: int = clampi(int(roundf((pt3.z / (LOGICAL_H * PX_TO_3D)) * float(HITGRID_H - 1))), 0, HITGRID_H - 1)
+	return int(_hitgrid_bytes[gy * HITGRID_W + gx]) == map_idx
+
+
+static func _create_ship_actor(tint: Color, kind: String = "warship") -> Node3D:
+	var bundle: Dictionary = TacticalMiniatureMeshes3DScript.create_ship_actor(tint, _detail_high_static, 1.0, FREE_MODE_ERA, kind)
+	return bundle["root"] as Node3D
+
+
+static func _create_plane_actor(_tex_path: String, _px_size: float, tint: Color, _prio: int) -> Node3D:
+	if _tex_path == TEX_AIR_WAR:
+		return TacticalMiniatureMeshes3DScript.create_military_fighter_actor(tint, FREE_MODE_ERA, _detail_high_static, TacticalMiniatureMeshes3DScript.SCALE_FIGHTER, true)
+	var is_diplomatic: bool = (_prio >= 12)
+	return TacticalMiniatureMeshes3DScript.create_commercial_airliner_actor(tint, is_diplomatic, _detail_high_static, TacticalMiniatureMeshes3DScript.SCALE_AIRLINER, true)
 
 
 static func _create_tank_actor(armor_color: Color) -> Node3D:
-	var root: Node3D = Node3D.new()
-	var sh: Sprite3D = _make_flat_sprite(TEX_TANK, 0.00148, Color(0.02, 0.04, 0.07, 0.45), 3)
-	sh.position = Vector3(0.018, -0.004, 0.020)
-	root.add_child(sh)
-	var sp: Sprite3D = _make_flat_sprite(TEX_TANK, 0.00148, armor_color, 7)
-	root.add_child(sp)
-	return root
-
-
-static func _create_frontline_clash_marker(col: Color) -> Node3D:
-	var root: Node3D = Node3D.new()
-	var cyl: CylinderMesh = CylinderMesh.new()
-	cyl.top_radius = 0.11
-	cyl.bottom_radius = 0.11
-	cyl.height = 0.008
-	cyl.radial_segments = 16
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(col.r, col.g, col.b, 0.72)
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.mesh = cyl
-	mi.material_override = mat
-	root.add_child(mi)
-	return root
+	return TacticalMiniatureMeshes3DScript.create_tank_actor(armor_color, _detail_high_static, 1.0, FREE_MODE_ERA)
 
 
 func _compute_signature(state: RefCounted) -> String:
-	var parts: Array[String] = [state.player_country_id, str(state.treaties.size()), str(state.active_wars.size())]
+	var pn: Dictionary = state.nations.get(state.player_country_id, {}) as Dictionary
+	var parts: Array[String] = [
+		state.player_country_id, str(state.treaties.size()), str(state.active_wars.size()),
+		# O número de bases depende da indústria, das divisões e do território do jogador
+		"B%d:%d:%d" % [int(float(pn.get("industry", 0.0)) / 8.0), int(pn.get("divisions", 0)), state.get_owned_territories(state.player_country_id).size()]
+	]
 	for tr_v: Variant in state.treaties:
 		var tr: Dictionary = tr_v as Dictionary
 		if str(tr.get("status", "")) == "active":
 			parts.append("%s-%s" % [str(tr.get("party_a", "")), str(tr.get("party_b", ""))])
-	for w_v: Variant in state.active_wars:
-		var w: Dictionary = w_v as Dictionary
-		if str(w.get("status", "")) == "active":
-			parts.append("W:%s->%s:%.0f:%.0f:%d" % [
-				str(w.get("attacker_id", "")),
-				str(w.get("target_territory_id", "")),
-				float(w.get("progress", 0.0)),
-				float(w.get("last_delta", 0.0)),
-				int(w.get("attacker_divisions", 0))
-			])
 	return "|".join(PackedStringArray(parts))
 
 
@@ -981,8 +1255,12 @@ func _make_route_ribbons(segs: Array, col: Color, half_w: float) -> Node3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(col.r, col.g, col.b, 0.56)
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.31)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# A malha é só a linha do meio; a largura vem do material e acompanha o zoom
+	mat.grow = true
+	mat.grow_amount = half_w * _unit_zoom
+	_zoom_lines.append([mat, half_w])
 
 	for seg_v: Variant in segs:
 		var pts: Array[Vector3] = seg_v as Array[Vector3]
@@ -994,11 +1272,13 @@ func _make_route_ribbons(segs: Array, col: Color, half_w: float) -> Node3D:
 		for i: int in range(pts.size()):
 			var p: Vector3 = pts[i]
 			var tan_v: Vector3 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)])
-			var side: Vector3 = Vector3(-tan_v.z, 0.0, tan_v.x).normalized() * half_w
+			var side: Vector3 = Vector3(-tan_v.z, 0.0, tan_v.x).normalized()
 			if side.length_squared() < 0.000001:
-				side = Vector3(half_w, 0.0, 0.0)
-			st.add_vertex(p - side)
-			st.add_vertex(p + side)
+				side = Vector3.RIGHT
+			st.set_normal(-side)
+			st.add_vertex(p)
+			st.set_normal(side)
+			st.add_vertex(p)
 		mi.mesh = st.commit()
 		mi.material_override = mat
 		root.add_child(mi)

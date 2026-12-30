@@ -47,7 +47,9 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 		"emojis": [],
 		"all_text": []
 	}
-	_audit_control_tree(about_modal, audit)
+	for about_page: String in ["", "privacy", "licenses", "credits"]:
+		about_modal.call("open_page", about_page)
+		_audit_control_tree(about_modal, audit)
 
 	t.assert_eq((audit["small_fonts"] as Array).size(), 0, "AboutLicensesModal não pode ter font_size < 22px (%s)" % [str(audit["small_fonts"])])
 	t.assert_eq((audit["visible_scrollbars"] as Array).size(), 0, "AboutLicensesModal não pode exibir scrollbars nativas (%s)" % [str(audit["visible_scrollbars"])])
@@ -56,7 +58,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	var joined_text: String = "\n".join(PackedStringArray(audit["all_text"] as Array))
 	for required_token: String in [
 		"PROJETO HOLLOWAY",
-		"v1.1.1",
+		"1.2.0",
 		"Alexandre Hackbardt Bolsoni",
 		"Godot Engine",
 		"MIT",
@@ -228,9 +230,9 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 
 	# Back no Mapa do Modo História -> confirmação de volta ao Menu + confirmar volta ao TitleScreen
 	var r_map_back: String = str(main.call("handle_lifecycle_notification", Node.NOTIFICATION_WM_GO_BACK_REQUEST))
-	t.assert_eq(r_map_back, "confirm_menu", "Back na aba Mapa deve abrir confirmação de retorno ao Menu Principal")
-	t.assert_true(confirm_modal.visible, "ConfirmNavModal deve abrir na aba Mapa")
-	main.call("_on_confirm_nav_accepted")
+	t.assert_eq(r_map_back, "pause_menu", "Back no mapa abre o menu do jogo")
+	t.assert_true((main.get("_pause_menu") as Control).visible, "Menu do jogo deve abrir")
+	(main.get("_pause_menu") as Control).emit_signal("save_and_exit_requested")
 	await tree.process_frame
 	t.assert_true((main.get("_title_screen") as Control).visible, "Confirmar retorno ao Menu deve abrir TitleScreen")
 
@@ -268,10 +270,10 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 		t.assert_false(adv_overlay.visible, "AdvisorOverlay da aba map do Modo Livre deve estar fechado")
 
 	var r_fm_map: String = str(main.call("handle_lifecycle_notification", Node.NOTIFICATION_WM_GO_BACK_REQUEST))
-	t.assert_eq(r_fm_map, "confirm_menu", "Back na aba map do Modo Livre deve pedir confirmação de volta ao Menu")
-	main.call("_on_confirm_nav_accepted")
+	t.assert_eq(r_fm_map, "pause_menu", "Back na aba map do Modo Livre deve abrir o menu da partida, como no Modo História")
+	(fm_shell.find_child("PauseSaveExitButton", true, false) as Button).pressed.emit()
 	await tree.process_frame
-	t.assert_true((main.get("_title_screen") as Control).visible, "Aceitar saída do Modo Livre deve voltar ao Menu Inicial")
+	t.assert_true((main.get("_title_screen") as Control).visible, "Salvar e sair do Modo Livre deve voltar ao Menu Inicial")
 
 	tree.root.remove_child(main)
 	main.queue_free()

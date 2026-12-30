@@ -5,6 +5,7 @@ extends RefCounted
 ##   Crônica de Campanhas, 9 Dossiês Desclassificados (Derrota Produtiva estilo Hades),
 ##   Escada de Maestria (Quarta Estrela Oculta 1–10) e recordes de Desafios Semanais.
 
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
 const FreeModeEndingsScript = preload("res://core/free_mode/free_mode_endings.gd")
 
@@ -94,6 +95,15 @@ const ALL_ENDINGS_CATALOG: Array = [
 		"title": "Falência Soberana",
 		"mystery_title": "Desfecho IX · Colapso do Tesouro",
 		"counterfactual_hint": "Registro histórico desbloqueado se o Caixa permanecer abaixo de -$ 150M por turnos consecutivos (rende Dossiê Fiscal)."
+	},
+	{
+		"id": "defeat_nuclear_war",
+		"index": 10,
+		"is_victory": false,
+		"badge_icon": "warning",
+		"title": "O Último Dia",
+		"mystery_title": "Desfecho X · Silêncio no Rádio",
+		"counterfactual_hint": "E se, da Guerra Fria em diante, você insistisse em invadir com a Tensão Global e a corrida armamentista no máximo?"
 	}
 ]
 
@@ -536,7 +546,7 @@ static func apply_legacy_directive(state: RefCounted, dossier_id: String) -> Dic
 	if eff.has("research_points"):
 		state.nation["research_points"] = float(state.nation.get("research_points", 0.0)) + float(eff["research_points"])
 	if eff.has("divisions"):
-		state.nation["divisions"] = int(state.nation.get("divisions", 4)) + int(eff["divisions"])
+		MilitaryOobSystemScript.change_land_divisions(state.nation, int(eff["divisions"]))
 	if eff.has("global_tension"):
 		state.global_tension = clampf(roundf((state.global_tension + float(eff["global_tension"])) * 10.0) / 10.0, 0.0, 100.0)
 

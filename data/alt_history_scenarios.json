@@ -4,7 +4,7 @@
     "title": "Washington Linha-Dura",
     "newspaper_name": "GAZETA DO TELÉGRAFO INTERNACIONAL",
     "dateline": "WASHINGTON & BERLIM · JANEIRO DE 1938",
-    "headline": "TELEGRAMA URGENTE · REVIRAVOLTA EM WASHINGTON (JANEIRO DE 1938)",
+    "headline": "Reviravolta em Washington",
     "body": "Uma eleição turbulenta nos Estados Unidos levou ao poder uma coalizão autoritária e revisionista que rompeu os acordos com Londres e assinou um pacto industrial-militar direto com Berlim. O Atlântico tornou-se zona de influência do Eixo, aproximando o Reino Unido da União Soviética.",
     "incompatible_with": ["alt_berlin_democratic_coup", "alt_atlantic_fracture"],
     "bloc_changes": {
@@ -23,7 +23,7 @@
     "title": "Pacto Berlim–Moscou Permanente",
     "newspaper_name": "DIÁRIO DIPLOMÁTICO CONTINENTAL",
     "dateline": "BERLIM & MOSCOU · JANEIRO DE 1938",
-    "headline": "MANCHETE MUNDIAL · ALIANÇA MILITAR EUROASIÁTICA FIRMADA",
+    "headline": "Aliança militar euroasiática firmada",
     "body": "Alemanha e União Soviética converteram as negociações de não-agressão em uma aliança militar e industrial permanente do Reno ao Pacífico. Diante do colosso terrestre euroasiático, Estados Unidos, Reino Unido e Japão entram em alerta máximo naval e aéreo.",
     "incompatible_with": ["alt_berlin_democratic_coup"],
     "bloc_changes": {
@@ -42,7 +42,7 @@
     "title": "Golpe Democrático em Berlim",
     "newspaper_name": "CORREIO PARLAMENTAR EUROPEU",
     "dateline": "BERLIM & LONDRES · JANEIRO DE 1938",
-    "headline": "EDIÇÃO EXTRA · OFICIAIS MODERADOS DEPÕEM A CÚPULA RADICAL EM BERLIM",
+    "headline": "Oficiais moderados derrubam a cúpula radical em Berlim",
     "body": "Generais moderados e lideranças civis depuseram a cúpula radical alemã e restabeleceram relações parlamentares com Londres e Washington. Enquanto a Europa Ocidental se estabiliza nos Aliados, Moscou e Tóquio aceleram programas expansionistas próprios.",
     "incompatible_with": ["alt_washington_hardline", "alt_berlin_moscow_pact"],
     "bloc_changes": {
@@ -61,7 +61,7 @@
     "title": "Liga Soberana do Sul",
     "newspaper_name": "TRIBUNA DO ATLÂNTICO SUL",
     "dateline": "RIO DE JANEIRO, GENEBRA & TEERÃ · JANEIRO DE 1938",
-    "headline": "CÚPULA DO RIO DE JANEIRO · NASCE A LIGA SOBERANA DO SUL",
+    "headline": "Nasce no Rio de Janeiro a Liga Soberana do Sul",
     "body": "Brasil, Irã e Suíça assinaram no Rio de Janeiro o tratado fundador de um quarto bloco econômico-militar independente, integrando reservas de petróleo, minério de ferro e capital bancário para resistir aos ultimatos das superpotências tradicionais.",
     "incompatible_with": [],
     "bloc_changes": {
@@ -82,7 +82,7 @@
     "title": "Império do Pacífico Isolado",
     "newspaper_name": "BOLETIM MARÍTIMO DO ORIENTE",
     "dateline": "TÓQUIO & SINGAPURA · JANEIRO DE 1938",
-    "headline": "DESPACHO DO ORIENTE · TÓQUIO ROMPE COM O EIXO EUROPEU",
+    "headline": "Tóquio rompe com o Eixo europeu",
     "body": "O Alto Comando japonês rejeitou a coordenação com Berlim para conduzir uma esfera autônoma de hegemonia asiática, passando a disputar rotas de petróleo e minério simultaneamente contra Estados Unidos, Reino Unido e União Soviética.",
     "incompatible_with": [],
     "bloc_changes": {
@@ -101,7 +101,7 @@
     "title": "Fratura Atlântica",
     "newspaper_name": "GAZETA FINANCEIRA DE LONDRES",
     "dateline": "LONDRES & NOVA YORK · JANEIRO DE 1938",
-    "headline": "CRISE EM LONDRES · FRATURA NA ALIANÇA ANGLO-AMERICANA",
+    "headline": "Londres e Washington rompem a aliança",
     "body": "Um choque cambial severo entre Londres e Washington esfriou a cooperação anglo-americana. Em busca de matérias-primas urgentes, o Reino Unido abriu ofertas de ouro e transferência de patentes industriais para países neutros como Brasil, Suíça e Bolívia.",
     "incompatible_with": ["alt_washington_hardline"],
     "bloc_changes": {},

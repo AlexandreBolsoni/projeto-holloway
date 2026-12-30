@@ -51,7 +51,7 @@
     "repeatable_in_endgame": false,
     "icon": "market",
     "description": "Eixos ferroviários de bitola larga e terminais alfandegários modernos conectando províncias e vizinhos.",
-    "effects_summary": "+$ 12M/T receita comercial · -20% Custo de Império (Overextension).",
+    "effects_summary": "+$ 12M por turno receita comercial · -20% Custo de Império (Overextension).",
     "instant_rewards": {
       "industry": 6.0,
       "approval": 5.0
@@ -153,7 +153,7 @@
     "repeatable_in_endgame": false,
     "icon": "cyber",
     "description": "Salas limpas de litografia avançada garantindo soberania em microprocessadores civis e militares.",
-    "effects_summary": "+15 Pesquisa · +10 Indústria · +$ 16M/T · -1 Complexidade na Oficina.",
+    "effects_summary": "+15 Pesquisa · +10 Indústria · +$ 16M por turno · -1 Complexidade na Oficina.",
     "instant_rewards": {
       "research": 15.0,
       "industry": 10.0
@@ -235,7 +235,7 @@
     "repeatable_in_endgame": true,
     "icon": "trophy",
     "description": "Estações orbitais de energia solar espacial e manufatura em microgravidade — repetível na Nova Ordem (2035+).",
-    "effects_summary": "+$ 22M/T · +10% Aprovação · +120 pts de Prestígio Histórico (expansível no modo infinito).",
+    "effects_summary": "+$ 22M por turno · +10% Aprovação · +120 pts de Prestígio Histórico (expansível no modo infinito).",
     "instant_rewards": {
       "approval": 10.0,
       "research_points": 50.0

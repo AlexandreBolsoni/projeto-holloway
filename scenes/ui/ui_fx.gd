@@ -4,10 +4,23 @@ extends RefCounted
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 
 static var animations_enabled: bool = true
+## Som usado pelos botões criados sem um gerenciador próprio.
+static var default_audio: RefCounted = null
+## Pedaços do nome do botão que indicam voltar ou fechar.
+const BACK_WORDS: Array[String] = ["Back", "Close", "Cancel", "Recenter"]
 
 
 static func set_animations_enabled(enabled: bool) -> void:
 	animations_enabled = enabled
+
+
+static func sound_for(btn: Button, sfx_key: String) -> String:
+	if sfx_key != "click":
+		return sfx_key
+	for word: String in BACK_WORDS:
+		if str(btn.name).contains(word):
+			return "back"
+	return "click"
 
 
 static func bind_button(btn: Button, audio_mgr: RefCounted = null, sfx_key: String = "click", allow_scroll_pass: bool = true) -> void:
@@ -28,11 +41,13 @@ static func bind_button(btn: Button, audio_mgr: RefCounted = null, sfx_key: Stri
 		var tw: Tween = btn.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(btn, "scale", Vector2(0.98, 0.97), 0.06)
 	)
-	btn.button_up.connect(func() -> void:
-		var mgr: Variant = btn.get_meta("_uifx_audio", null)
-		var key: String = str(btn.get_meta("_uifx_sfx", "click"))
+	# Só no toque completo: arrastar a lista por cima do botão não faz som.
+	btn.pressed.connect(func() -> void:
+		var mgr: Variant = btn.get_meta("_uifx_audio") if btn.has_meta("_uifx_audio") else default_audio
 		if mgr != null:
-			(mgr as RefCounted).call("play_sfx", key)
+			(mgr as RefCounted).call("play_sfx", sound_for(btn, str(btn.get_meta("_uifx_sfx", "click"))))
+	)
+	btn.button_up.connect(func() -> void:
 		if DisplayServer.get_name() == "headless" or not animations_enabled:
 			btn.scale = Vector2.ONE
 			return

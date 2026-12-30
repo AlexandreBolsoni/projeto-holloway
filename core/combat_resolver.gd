@@ -1,9 +1,18 @@
 class_name CombatResolver
 extends RefCounted
 
+const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
+
 const DiplomacySystemScript = preload("res://core/diplomacy_system.gd")
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
+const IntelligenceSystemScript = preload("res://core/intelligence_system.gd")
 const MegaprojectSystemScript = preload("res://core/megaproject_system.gd")
+
+## Fração da tropa enviada que sai de combate por trimestre, numa luta equilibrada.
+const FRONT_LOSS_RATE: float = 0.06
+const EQUIPPED_ARMOR_BONUS: float = 0.35
+const FULL_WING_SUPPORT: float = 8.0
 
 
 static func resolve_fronts(
@@ -50,7 +59,7 @@ static func resolve_fronts(
 		if deprecation_factor < 1.0:
 			deprecation_notes.append("Obsolescência: '%s' (Era %d) operando a %.0f%% na Era %d." % [bp_name, era_designed, deprecation_factor * 100.0, state.era])
 
-		var doctrine_mult: float = (1.0 + armored_bonus) if vtype == "tank" else (1.08 if vtype == "aircraft" else 1.05)
+		var doctrine_mult: float = (1.0 + armored_bonus) if vtype == "tank" else (1.08 if vtype == "aircraft" else (1.07 if vtype == "helicopter" else 1.05))
 		total_arsenal_power += float(units) * (score / 3.2) * doctrine_mult * reliability_factor * deprecation_factor
 
 	var mp_bonuses: Dictionary = MegaprojectSystemScript.compute_permanent_bonuses(state, null)
@@ -61,6 +70,10 @@ static func resolve_fronts(
 	var coal_active: bool = bool(coal_dict.get("active", false))
 	var coal_members: Array = coal_dict.get("members", []) as Array
 
+	var oob: Dictionary = _compute_formation_effects(state)
+	var land_quality: float = float(oob["land_quality"])
+	var support_per_front: float = float(oob["air_naval_support"]) / float(active_count)
+	var intel_factor: float = IntelligenceSystemScript.firepower_factor(IntelligenceSystemScript.get_level(state))
 	var arsenal_power_per_front: float = total_arsenal_power / float(active_count)
 	var allied_def_info: Dictionary = DiplomacySystemScript.compute_allied_defense_support(state)
 	var allied_def_bonus_total: float = float(allied_def_info.get("defense_power_bonus", 0.0))
@@ -77,13 +90,13 @@ static func resolve_fronts(
 		var allied_front_power: float = (allied_def_bonus_total / float(active_count)) if is_defensive_front else 0.0
 
 		var assigned_divs: int = int(front.get("player_divisions_assigned", 0))
-		var infantry_power: float = float(assigned_divs) * 14.0
+		var infantry_power: float = float(assigned_divs) * 14.0 * land_quality
 		var offensive_active: bool = bool(front.get("offensive_launched", false))
 		var offensive_mult: float = 1.15 if (offensive_active and bool(front.get("offensive_fueled", true))) else (1.05 if offensive_active else 1.0)
 		var def_dome_mult: float = (1.0 + float(mp_bonuses.get("defensive_front_bonus", 0.0))) if is_defensive_front else 1.0
 		var sat_mult: float = 1.0 + float(mp_bonuses.get("air_naval_combat_bonus", 0.0))
-		var raw_player_power: float = (infantry_power + arsenal_power_per_front * sat_mult + allied_front_power) * offensive_mult * def_dome_mult
-		var effective_player_power: float = raw_player_power * defense_mult * supply_factor * cyber_factor
+		var raw_player_power: float = (infantry_power + (arsenal_power_per_front + support_per_front) * sat_mult + allied_front_power) * offensive_mult * def_dome_mult
+		var effective_player_power: float = raw_player_power * defense_mult * supply_factor * cyber_factor * intel_factor
 		var enemy_strength: float = roundf(float(front.get("enemy_strength", 65.0)) * mastery_enemy_mult * 10.0) / 10.0
 		var opp_id_f: String = str(front.get("opponent_country_id", ""))
 		var counterattack_triggered: bool = false
@@ -102,6 +115,12 @@ static func resolve_fronts(
 		front["progress"] = roundf(new_progress * 10.0) / 10.0
 		if not weekly_mode:
 			front["offensive_launched"] = false
+
+		var total_divs: int = maxi(1, int(state.nation.get("divisions", 1)))
+		var losses: int = MilitaryOobSystemScript.apply_war_losses(
+			state.nation, "", FRONT_LOSS_RATE * step_scale * 2.0 * enemy_strength / power_sum,
+			float(assigned_divs) / float(total_divs)
+		)
 
 		var tank_advantage_pct: int = 0
 		if infantry_power > 0.0 and arsenal_power_per_front > 0.0:
@@ -150,7 +169,7 @@ static func resolve_fronts(
 		state.fronts[i] = front
 
 		var summary_parts: Array[String] = []
-		summary_parts.append("%s: avanço %+.1f (progresso %.1f%%)." % [str(front.get("name", "Frente")), delta_progress, new_progress])
+		summary_parts.append("%s: avanço %s (progresso %s%%)." % [str(front.get("name", "Frente")), CurrencyFormatterScript.dec(delta_progress, true), CurrencyFormatterScript.dec(new_progress)])
 		if arsenal_power_per_front > 0.0:
 			summary_parts.append("Arsenal próprio (%s) gerou +%d%% de superioridade de combate." % [", ".join(PackedStringArray(active_unit_names)), tank_advantage_pct])
 		if allied_front_power > 0.0:
@@ -176,6 +195,7 @@ static func resolve_fronts(
 			"enemy_strength": enemy_strength,
 			"tank_power_bonus": roundf(arsenal_power_per_front * defense_mult * supply_factor * 10.0) / 10.0,
 			"tank_advantage_pct": tank_advantage_pct,
+			"losses": losses,
 			"delta_progress": roundf(delta_progress * 10.0) / 10.0,
 			"progress": float(front["progress"]),
 			"status": str(front["status"]),
@@ -186,3 +206,30 @@ static func resolve_fronts(
 		})
 
 	return reports
+
+
+## Qualidade das divisões (tropa completa, blindados equipados) e apoio das alas e esquadras equipadas.
+## País recém-criado, com tropa completa e sem veículos, vale exatamente 1,0 e 0,0.
+static func _compute_formation_effects(state: RefCounted) -> Dictionary:
+	var out: Dictionary = {"land_quality": 1.0, "air_naval_support": 0.0}
+	if not state.nation.has("force_structure"):
+		return out
+	var bp_by_id: Dictionary = {}
+	for bp_v: Variant in state.blueprints:
+		bp_by_id[str((bp_v as Dictionary).get("id", ""))] = bp_v
+	var forms: Dictionary = (state.nation["force_structure"] as Dictionary).get("formations", {}) as Dictionary
+	var land_sum: float = 0.0
+	var land_n: int = 0
+	for br: String in MilitaryOobSystemScript.BRANCHES:
+		for f_v: Variant in (forms.get(br, []) as Array):
+			var p: Dictionary = MilitaryOobSystemScript.compute_formation_combat_power(f_v as Dictionary, bp_by_id, state.era)
+			var staff: float = float(p["f_staff"])
+			var equip: float = float(p["r_equip"])
+			if br == "infantry" or br == "armored":
+				land_n += 1
+				land_sum += staff * (1.0 + (EQUIPPED_ARMOR_BONUS * equip if br == "armored" else 0.0))
+			else:
+				out["air_naval_support"] = float(out["air_naval_support"]) + staff * equip * float(p["m_tech"]) * FULL_WING_SUPPORT
+	if land_n > 0:
+		out["land_quality"] = land_sum / float(land_n)
+	return out

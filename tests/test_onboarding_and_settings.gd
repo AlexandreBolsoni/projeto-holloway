@@ -164,6 +164,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_true(advisor_overlay.visible, "AdvisorOverlay deve subir na 1ª visita ao Mapa")
 	advisor_overlay.call("advance_or_close", true)
 	t.assert_eq(str(advisor_overlay.call("get_current_line_id")), "adv_map_02", "Fala de mobilização no Mapa deve usar ID adv_map_02")
+	speech_lbl = advisor_overlay.find_child("AdvisorSpeechLabel", true, false) as Label
 	t.assert_contains(speech_lbl.text, "$ 20M", "Conselheiro no Mapa deve explicar o custo em milhões de Recrutar +1 Divisão ($ 20M)")
 	advisor_overlay.call("advance_or_close", true)
 	t.assert_false(advisor_overlay.visible, "AdvisorOverlay no Mapa deve fechar ao concluir")
@@ -171,8 +172,8 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	var shown_again: bool = bool(advisor_overlay.call("try_show_for_screen", "map", main_settings))
 	t.assert_false(shown_again, "Conselheiro não deve subir automaticamente na 2ª visita ao Mapa")
 
-	var map_tab: Control = main.find_child("MapTab", true, false) as Control
-	_assert_unified_advisor_help_works(t, map_tab, "MapHelpButton", advisor_overlay, "MapTab")
+	main.call("_open_pause_menu")
+	_assert_unified_advisor_help_works(t, main.get("_pause_menu") as Control, "PauseAdvisorButton", advisor_overlay, "Menu do jogo")
 
 	# Test unified '?' button on CabinetTab, CountryTab, and WorkshopTab + Advisor auto-show
 	var tabs_to_check: Array = [

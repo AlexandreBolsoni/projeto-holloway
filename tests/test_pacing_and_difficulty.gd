@@ -303,17 +303,16 @@ static func _test_v08_ui_integration(t: RefCounted, tree: SceneTree, catalog: Re
 	tree.root.add_child(hud)
 	hud.refresh(st, catalog)
 	await tree.process_frame
-	var turn_txt: String = (hud.get("_turn_lbl") as Label).text
-	t.assert_contains(turn_txt, "/∞", "v0.8: TopHud formata turno como T01/∞ no Endgame Infinito")
+	t.assert_eq((hud.find_child("YearLabel", true, false) as Label).text, str(st.year), "v0.8: topo do mapa mostra o ano, sem contagem de turnos")
 	t.assert_eq(_count_fonts_below_22(hud), 0, "v0.8: TopHud mantém todas as fontes >= 22px")
 	hud.queue_free()
 
 	var nav: PanelContainer = BottomNavScript.new()
 	tree.root.add_child(nav)
 	nav.call("set_turn_button_state", true, 0, 1, false, 1, false)
-	t.assert_contains((nav.get("_next_turn_btn") as Button).text, "PAZ I", "v0.8: BottomNav exibe 'INICIAR PAZ I' ao concluir Fase 1")
+	t.assert_contains((nav.get("_next_turn_btn") as Button).text, "Começar a paz", "v0.8: BottomNav exibe 'INICIAR PAZ I' ao concluir Fase 1")
 	nav.call("set_turn_button_state", false, 0, 1, false, 2, true)
-	t.assert_contains((nav.get("_next_turn_btn") as Button).text, "URNAS", "v0.8: BottomNav exibe 'ABRIR URNAS' quando há eleição periódica pendente")
+	t.assert_contains((nav.get("_next_turn_btn") as Button).text, "urnas", "v0.8: BottomNav exibe 'ABRIR URNAS' quando há eleição periódica pendente")
 	nav.queue_free()
 
 	var ctab: Control = CountryTabScript.new()
@@ -322,6 +321,7 @@ static func _test_v08_ui_integration(t: RefCounted, tree: SceneTree, catalog: Re
 	ctab.size = Vector2(1080.0, 1920.0)
 	ctab.refresh(st, catalog)
 	await tree.process_frame
+	ctab.open_page("megaprojects")
 	t.assert_true(ctab.find_child("MegaprojectsCard", true, false) != null, "v0.8: CountryTab renderiza cartão de Megaprojetos Nacionais")
 	t.assert_true(ctab.find_child("ActiveMegaprojectPanel", true, false) != null, "v0.8: CountryTab exibe barra de obra ativa")
 	t.assert_true(ctab.find_child("CountryExportEmpireBtn", true, false) != null, "v0.8: CountryTab exibe botão de exportar império na Fase 6")
@@ -337,7 +337,7 @@ static func _test_v08_ui_integration(t: RefCounted, tree: SceneTree, catalog: Re
 	t.assert_eq(_count_fonts_below_22(cscreen), 0, "v0.8: CandidacyScreen em modo Pleito Periódico mantém fontes >= 22px")
 	cscreen.queue_free()
 
-	var emodal: ColorRect = EndingEpilogueModalScript.new()
+	var emodal: Control = EndingEpilogueModalScript.new()
 	tree.root.add_child(emodal)
 	emodal.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	emodal.size = Vector2(1080.0, 1920.0)

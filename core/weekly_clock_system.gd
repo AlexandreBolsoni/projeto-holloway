@@ -6,6 +6,7 @@ extends RefCounted
 ##   OU clicar em "AVANÇAR TURNO" a qualquer instante para saltar direto ao fim do trimestre.
 
 const SeededRngScript = preload("res://core/seeded_rng.gd")
+const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const TurnEngineScript = preload("res://core/turn_engine.gd")
 const BlocAIScript = preload("res://core/bloc_ai.gd")
 const CabinetSystemScript = preload("res://core/cabinet_system.gd")
@@ -214,9 +215,9 @@ static func advance_one_week(
 					elif st_w == "lost":
 						events.append("FRENTE ROMPIDA: %s perdida na Semana %02d/12!" % [str(wr.get("front_name", "Frente")), wk])
 					elif absf(float(wr.get("delta_progress", 0.0))) >= 0.5:
-						events.append("FRENTE %s: %+.1f%% (Progresso %.0f%%)" % [
+						events.append("FRENTE %s: %s%% (Progresso %.0f%%)" % [
 							str(wr.get("front_name", "Frente")),
-							float(wr.get("delta_progress", 0.0)),
+							CurrencyFormatterScript.dec(float(wr.get("delta_progress", 0.0)), true),
 							float(wr.get("progress", 0.0))
 						])
 
@@ -273,6 +274,9 @@ static func advance_one_week(
 		var bloc_rep: Dictionary = rep.get("bloc_ai", {}) as Dictionary
 		for aw_ev: Variant in (bloc_rep.get("ai_war_events", []) as Array):
 			events.append(str(aw_ev))
+		for nw_v: Variant in (rep.get("defeat_warnings", []) as Array):
+			if str(nw_v).contains("NUCLEAR"):
+				events.append(str(nw_v))
 		for of_v: Variant in (bloc_rep.get("opened_fronts", []) as Array):
 			var of_d: Dictionary = of_v as Dictionary
 			events.append("Nova frente aberta no fechamento do trimestre: %s!" % str(of_d.get("name", "Frente")))

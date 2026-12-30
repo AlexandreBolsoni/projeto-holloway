@@ -162,13 +162,15 @@ static func run(t: RefCounted) -> void:
 	cab_ui.call("_ready")
 	st_bra.apply_phase_setup(3)
 	cab_ui.call("refresh", st_bra, catalog)
+	cab_ui.set("page", "defense")
+	cab_ui.call("refresh", st_bra, catalog)
 	var def_bio_node: Label = cab_ui.find_child("MinisterBio_defense", true, false) as Label
 	t.assert_true(def_bio_node != null and not def_bio_node.text.is_empty(), "CabinetTab deve exibir a biografia geracional diretamente no cartão do ministro")
 	t.assert_eq(_count_fonts_below_22(cab_ui), 0, "CabinetTab com biografias geracionais deve manter 100% das fontes >= 22px")
 	cab_ui.free()
 
 	# 5. CrisisModal UI Typography >= 22px on Flashpoint, Clarification & Inbound Dilemma modes
-	var cm: ColorRect = CrisisModalScript.new()
+	var cm: Control = CrisisModalScript.new()
 	cm.call("_ready")
 	cm.call("show_flashpoint", fp_convoy, 1)
 	t.assert_eq(_count_fonts_below_22(cm), 0, "CrisisModal em modo Flashpoint deve manter 100% das fontes >= 22px")

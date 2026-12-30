@@ -239,7 +239,7 @@ static func resolve_twist_choice(state: RefCounted, choice_id: String) -> Dictio
 	if not tag_txt.is_empty() and not state.story_tags.has(tag_txt):
 		state.story_tags.append(tag_txt)
 
-	var msg: String = "Reviravolta (%s): %s" % [str(tw.get("title", "")), str(chosen.get("label", ""))]
+	var msg: String = "%s: %s" % [str(tw.get("title", "")), str(chosen.get("label", "")).get_slice(" (", 0)]
 	state.push_event(msg)
 	state.pending_free_event = null
 	state.sync_views()

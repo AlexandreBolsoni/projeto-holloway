@@ -307,13 +307,13 @@ static func run(t: RefCounted) -> void:
 	t.assert_eq(_count_fonts_below_22(ct), 0, "CountryTab com Mercado Global e Territórios Ocupados deve manter todas as fontes >= 22px")
 	ct.free()
 
-	var cm: ColorRect = CrisisModalScript.new()
+	var cm: Control = CrisisModalScript.new()
 	cm.call("_ready")
 	cm.call("show_random_event", catalog.get_random_event("dilem_patent_swap"), 1)
 	t.assert_eq(_count_fonts_below_22(cm), 0, "CrisisModal em modo Evento/Dilema deve manter todas as fontes >= 22px")
 	cm.free()
 
-	var em: ColorRect = EndingEpilogueModalScript.new()
+	var em: Control = EndingEpilogueModalScript.new()
 	em.call("_ready")
 	em.call("show_ending", e1.ending_record as Dictionary, 3)
 	t.assert_eq(_count_fonts_below_22(em), 0, "EndingEpilogueModal (9 Finais) deve manter todas as fontes >= 22px")

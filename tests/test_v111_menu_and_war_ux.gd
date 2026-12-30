@@ -1,11 +1,13 @@
 class_name TestV111MenuAndWarUx
 extends RefCounted
-## Suíte 22 — v1.1.1: Menu Militar Tático (Teatro de Guerra 100% Terrestre, Sem Logo/Datas,
-## Linha Dupla Semanal/Legado, Continuar Modo Livre Direto), Autosaves por Ocasião,
-## Realocação de Divisões em Frentes Ativas, Indicador Avanço/Recuo, Paz Negociada e Favorabilidade.
+## Suíte 22: menus de entrada, abertura, carregamento e partidas salvas; salvamentos por ocasião,
+## realocação de divisões em frentes ativas, indicador de avanço, paz negociada e favorabilidade.
 
 const MainScene = preload("res://scenes/main.tscn")
 const TitleScreenScript = preload("res://scenes/ui/title_screen.gd")
+const OpeningSequenceScript = preload("res://scenes/ui/opening_sequence.gd")
+const LoadingScreenScript = preload("res://scenes/ui/loading_screen.gd")
+const SavesScreenScript = preload("res://scenes/ui/saves_screen.gd")
 const FreeModeShellScript = preload("res://scenes/ui/free_mode_shell.gd")
 const CatalogLoaderScript = preload("res://core/catalog_loader.gd")
 const GameStateScript = preload("res://core/game_state.gd")
@@ -21,7 +23,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	_cleanup_temp_save(TEST_OCCASION_SAVE_PATH)
 
 	# =========================================================================
-	# 1. MENU MILITAR v1.1.1: SEM LOGO/DATAS, 2 BOTÕES NO SUBMENU & GUERRA 100% EM TERRA FIRME
+	# 1. MENUS DE ENTRADA, ABERTURA, CARREGAMENTO E PARTIDAS SALVAS
 	# =========================================================================
 	var host: Control = Control.new()
 	host.size = Vector2(1080.0, 1920.0)
@@ -32,90 +34,150 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	host.add_child(ts)
 	await tree.process_frame
 
-	t.assert_eq(TitleScreenScript.APP_VERSION_LABEL, "v1.1.1", "Versão oficial deve ser v1.1.1")
+	t.assert_eq(TitleScreenScript.APP_VERSION_LABEL, "v1.2.0", "Versão oficial deve ser v1.2.0")
 	t.assert_eq(TitleScreenScript.DEVELOPER_CREDITS, "Desenvolvido por Alexandre Hackbardt Bolsoni", "Crédito oficial do desenvolvedor deve ser Alexandre Hackbardt Bolsoni")
 
-	var all_txt: String = _collect_texts(ts)
-	t.assert_true(all_txt.find("ALTO COMANDO DE ESTADO") != -1, "Cabeçalho militar deve exibir ALTO COMANDO DE ESTADO")
-	t.assert_true(all_txt.find("PROJETO HOLLOWAY") != -1, "Cabeçalho militar deve exibir PROJETO HOLLOWAY em destaque")
-	t.assert_true(all_txt.find("1938–2040") == -1 and all_txt.find("1938-2040") == -1, "Cabeçalho da TitleScreen não deve mais conter '1938–2040+'")
-	t.assert_eq(_count_icon_textures(ts), 0, "TitleScreen v1.1.1 não deve exibir a imagem da estrela/logo quadrada")
-
-	var vert_col: VBoxContainer = ts.find_child("VerticalCrystalMenuColumn", true, false) as VBoxContainer
-	var career_div: Control = ts.find_child("CareerModeDiv", true, false) as Control
-	var free_div: Control = ts.find_child("FreeModeDiv", true, false) as Control
-	var career_new_btn: Button = ts.find_child("NewCareerButton", true, false) as Button
-	var career_cont_btn: Button = ts.find_child("ContinueCareerButton", true, false) as Button
-	var fm_row: BoxContainer = ts.find_child("FreeModeCommandRow", true, false) as BoxContainer
-	var fm_new_btn: Button = ts.find_child("FreeModeButton", true, false) as Button
-	var fm_cont_btn: Button = ts.find_child("ContinueFreeModeButton", true, false) as Button
+	# Três menus: principal, Modo História e Modo Livre, cada um em sua página.
+	var story_tap: Button = ts.find_child("OpenStoryMenuButton", true, false) as Button
+	var free_tap: Button = ts.find_child("OpenFreeMenuButton", true, false) as Button
 	var settings_btn: Button = ts.find_child("OpenSettingsButton", true, false) as Button
-	t.assert_true(vert_col != null and career_div != null and free_div != null, "TitleScreen deve empilhar os modos em coluna vertical Crystal Glass (VerticalCrystalMenuColumn -> FreeModeDiv acima de CareerModeDiv)")
-	t.assert_true(free_div.get_global_rect().end.y <= career_div.get_global_rect().position.y + 1.0, "FreeModeDiv deve ficar empilhado acima de CareerModeDiv, não lado a lado (free.end.y=%.1f <= career.pos.y=%.1f)" % [free_div.get_global_rect().end.y, career_div.get_global_rect().position.y])
-	t.assert_true(fm_new_btn.get_global_rect().end.y <= fm_cont_btn.get_global_rect().position.y + 1.0, "Novo Modo Livre deve ficar empilhado acima de Continuar Modo Livre")
-	t.assert_true(career_new_btn != null and career_new_btn.get_global_rect().end.y <= career_cont_btn.get_global_rect().position.y + 1.0, "Nova Carreira deve ficar empilhado acima de Continuar Modo Carreira")
-	var free_glass_body: Control = ts.find_child("FreeModeDiv_GlassBody", true, false) as Control
-	var career_glass_body: Control = ts.find_child("CareerModeDiv_GlassBody", true, false) as Control
-	t.assert_true(free_glass_body != null and free_glass_body.material is ShaderMaterial and career_glass_body != null and career_glass_body.material is ShaderMaterial, "Cartões do menu inicial devem usar ShaderMaterial Liquid/Crystal Glass")
-	t.assert_true(fm_row != null and fm_new_btn != null and fm_cont_btn != null, "Bloco de Modo Livre deve exibir Novo Modo Livre e Continuar Modo Livre")
-	t.assert_true(settings_btn != null and settings_btn.size.x < 700.0, "Botão de Configurações deve ser compacto e centralizado, sem barra horizontal esticada (largura=%.1f)" % (settings_btn.size.x if settings_btn != null else -1.0))
+	t.assert_true(story_tap != null and free_tap != null and settings_btn != null, "Menu principal deve oferecer Modo História, Modo Livre e Configurações")
+	t.assert_true(story_tap.get_global_rect().end.y <= free_tap.get_global_rect().position.y + 1.0, "As áreas de toque dos dois modos não podem se sobrepor")
+	t.assert_true(free_tap.get_global_rect().end.y <= settings_btn.get_global_rect().position.y + 1.0, "A área do Modo Livre não pode cobrir Configurações")
+	t.assert_eq(str(ts.get("page")), "main", "O jogo deve abrir no menu principal")
+	story_tap.pressed.emit()
+	t.assert_eq(str(ts.get("page")), "story", "Tocar em Modo História deve abrir o menu dele")
+	t.assert_true(bool(ts.call("handle_back")) and str(ts.get("page")) == "main", "Voltar no menu do modo deve retornar ao principal")
+	t.assert_false(bool(ts.call("handle_back")), "No menu principal, Voltar segue para a confirmação de saída")
+	free_tap.pressed.emit()
+	t.assert_eq(str(ts.get("page")), "free", "Tocar em Modo Livre deve abrir o menu dele")
 
-	var ret_row: HBoxContainer = ts.find_child("RetentionModesRow", true, false) as HBoxContainer
-	t.assert_true(ret_row != null and ret_row.get_child_count() == 2, "Submenu inferior deve ser dividido estritamente em 2 botões (Desafio Semanal e Sala de Legado)")
+	var career_cont_btn: Button = ts.find_child("ContinueCareerButton", true, false) as Button
+	var fm_cont_btn: Button = ts.find_child("ContinueFreeModeButton", true, false) as Button
+	var fired: Array[String] = []
+	ts.connect("new_career_requested", func() -> void: fired.append("new_story"))
+	ts.connect("continue_career_requested", func() -> void: fired.append("continue_story"))
+	ts.connect("free_mode_requested", func() -> void: fired.append("new_free"))
+	ts.connect("continue_free_mode_requested", func() -> void: fired.append("continue_free"))
 
-	# Estado sem save do Modo Livre -> botão desabilitado; texto permanece claro ("CONTINUAR MODO LIVRE")
+	# Sem partida salva, o botão grande começa uma nova; com partida, continua.
+	ts.call("refresh_save_state", {"exists": false}, null, {"exists": false})
+	career_cont_btn.pressed.emit()
+	fm_cont_btn.pressed.emit()
+	t.assert_eq(career_cont_btn.text + "/" + fm_cont_btn.text, "Começar/Começar", "Sem partida salva, os dois modos oferecem Começar")
 	ts.call(
 		"refresh_save_state",
-		{"exists": true, "country_id": "bra", "country_name": "Brasil", "era": 2, "turn": 14, "date_label": "1964 T2", "cliffhanger_hook": "Tensão orbital crescente."},
+		{"exists": true, "country_id": "bra", "country_name": "Brasil", "era": 2, "turn": 14, "date_label": "1964 T2"},
 		null,
-		{"exists": false}
+		{"exists": true, "country_id": "jpn", "country_name": "Japão", "turn": 6, "date_label": "2027 T2", "territories_owned": 1}
 	)
+	career_cont_btn.pressed.emit()
+	fm_cont_btn.pressed.emit()
+	t.assert_eq(career_cont_btn.text + "/" + fm_cont_btn.text, "Continuar/Continuar", "Com partida salva, os dois modos oferecem Continuar")
+	t.assert_eq(",".join(PackedStringArray(fired)), "new_story,new_free,continue_story,continue_free", "O botão grande deve começar ou continuar conforme a partida salva")
+	t.assert_eq((ts.find_child("CareerCountryLabel", true, false) as Label).text, "Brasil", "O menu do Modo História mostra o país da partida")
+	t.assert_eq((ts.find_child("CareerMetaLabel", true, false) as Label).text, "Guerra Fria, 2º trimestre de 1964", "O menu do Modo História mostra a era e a data")
+	t.assert_eq((ts.find_child("FreeCountryLabel", true, false) as Label).text, "Japão", "O menu do Modo Livre mostra o país da partida")
+
+	# O fundo acompanha o país, e cada um dos nove tem a sua cena.
+	for story_cid: String in ["bra", "deu", "ussr", "usa", "gbr", "che", "bol", "irn", "jpn"]:
+		ts.call("refresh_save_state", {"exists": true, "country_id": story_cid, "country_name": "União Soviética", "era": 1, "date_label": "1938 T1"}, null, {"exists": false})
+		t.assert_eq(str(ts.call("_story_scene_path")), "res://assets/menu/map/historia_%s.webp" % story_cid, "O fundo do Modo História deve ser o país da partida (%s)" % story_cid)
+
+	# Tudo cabe em telas curtas e compridas, e só a página aberta ocupa memória.
+	for test_h: float in [1920.0, 2160.0, 2400.0]:
+		ts.size = Vector2(1080.0, test_h)
+		await tree.process_frame
+		await tree.process_frame
+		for page_id: String in ["main", "story", "free"]:
+			ts.call("show_page", page_id)
+			await tree.process_frame
+			await tree.process_frame
+			for b_v: Node in ts.find_children("*", "Button", true, false):
+				var bt: Button = b_v as Button
+				if bt.is_visible_in_tree():
+					var r: Rect2 = bt.get_global_rect()
+					t.assert_true(r.position.x >= -1.0 and r.position.y >= -1.0 and r.end.x <= 1081.0 and r.end.y <= test_h + 1.0, "%s deve caber em 1080x%d (%s)" % [bt.name, int(test_h), str(r)])
+					t.assert_true(minf(r.size.x, r.size.y) >= 120.0, "%s deve ter área de toque de pelo menos 120 px (%s)" % [bt.name, str(r.size)])
+		ts.call("show_page", "story")
+		await tree.process_frame
+		var long_name: Label = ts.find_child("CareerCountryLabel", true, false) as Label
+		var used: float = long_name.get_theme_font("font").get_string_size(long_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, long_name.get_theme_font_size("font_size")).x
+		t.assert_true(used <= long_name.size.x + 1.0, "União Soviética deve caber em uma linha (%.0f de %.0f)" % [used, long_name.size.x])
+	ts.call("show_page", "story")
+	t.assert_true(str((ts.get("_main_story_bg") as TextureRect).get("image_path")).is_empty(), "Ao sair do menu principal, as cenas dele devem sair da memória")
+	t.assert_eq(_count_small_fonts(ts, 22), 0, "Menus de entrada devem manter todas as fontes >= 22 px")
+
+	# Abertura: passa pelas nove cenas, termina na cena final e avisa quando acaba.
+	var opening: Control = OpeningSequenceScript.new()
+	host.add_child(opening)
+	opening.set_process(false)
 	await tree.process_frame
-	t.assert_true(fm_cont_btn.disabled, "ContinueFreeModeButton deve ficar desabilitado quando não há save do Modo Livre")
-	t.assert_eq(career_cont_btn.text, "CONTINUAR MODO CARREIRA", "Botão de continuação de carreira deve manter o texto fixo 'CONTINUAR MODO CARREIRA'")
-	t.assert_eq(fm_cont_btn.text, "CONTINUAR MODO LIVRE", "Botão de continuação do modo livre deve manter o texto fixo 'CONTINUAR MODO LIVRE'")
+	var ended: Array[int] = []
+	opening.connect("finished", func() -> void: ended.append(1))
+	for _i: int in range(200):
+		opening.call("advance", 0.05)
+		if _i % 10 == 0:
+			await tree.process_frame
+	t.assert_false(bool(opening.call("is_in_final")), "Aos 10 segundos a abertura ainda mostra os veículos")
+	for _j: int in range(80):
+		opening.call("advance", 0.05)
+		if _j % 10 == 0:
+			await tree.process_frame
+	t.assert_true(bool(opening.call("is_in_final")) and ended.is_empty(), "A abertura deve parar na cena final e esperar o toque")
+	opening.call("finish")
+	opening.call("finish")
+	t.assert_eq(ended.size(), 1, "A abertura deve terminar uma vez só")
 
-	ts.call(
-		"refresh_save_state",
-		{"exists": true, "country_id": "bra", "country_name": "Brasil", "era": 2, "turn": 14, "date_label": "1964 T2", "cliffhanger_hook": "Tensão orbital crescente."},
-		null,
-		{"exists": true, "country_id": "jpn", "country_name": "Japão", "turn": 6, "date_label": "2027 T2"}
-	)
+	# Primeira coisa na tela: enquanto o jogo é lido, o toque leva à cena final e espera ali.
+	var first: Control = OpeningSequenceScript.new()
+	first.set("game_ready", false)
+	host.add_child(first)
+	first.set_process(false)
+	var entered: Array = []
+	first.connect("finished", func() -> void: entered.append(1))
+	var tap: InputEventMouseButton = InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	first.call("_gui_input", tap)
+	first.call("_gui_input", tap)
+	var enter_lbl: Control = first.find_child("FinalEnter", true, false) as Control
+	t.assert_true(bool(first.call("is_in_final")) and entered.is_empty() and not enter_lbl.visible, "Com o jogo ainda sendo lido, o toque só pula para a cena final")
+	first.set("game_ready", true)
+	t.assert_true(enter_lbl.visible, "Com o jogo pronto, a cena final convida a entrar")
+	first.call("_gui_input", tap)
+	t.assert_eq(entered.size(), 1, "Com o jogo pronto, o toque entra")
+	first.free()
+
+	# Carregamento: a barra nunca volta.
+	var loading: Control = LoadingScreenScript.new()
+	host.add_child(loading)
 	await tree.process_frame
-	t.assert_false(fm_cont_btn.disabled, "ContinueFreeModeButton deve habilitar quando houver save do Modo Livre")
-	t.assert_eq(career_cont_btn.text, "CONTINUAR MODO CARREIRA", "Botão de carreira habilitado deve continuar exibindo 'CONTINUAR MODO CARREIRA'")
-	t.assert_eq(fm_cont_btn.text, "CONTINUAR MODO LIVRE", "Botão de modo livre habilitado deve continuar exibindo 'CONTINUAR MODO LIVRE'")
+	loading.call("open_full", "Brasil, 1938", "Preparando o mapa")
+	loading.call("set_progress", 0.8)
+	loading.call("set_progress", 0.3)
+	t.assert_eq(float(loading.get("_target")), 0.8, "A barra de carregamento não pode andar para trás")
+	loading.call("open_small", "Mudando a imagem", "Leva alguns segundos", 2)
+	t.assert_true(loading.visible and (loading.find_child("SmallLoading", true, false) as Control).visible, "O aviso pequeno deve abrir por cima da tela")
+	loading.call("close")
+	t.assert_false(loading.visible, "O carregamento deve fechar")
 
-	var career_country_lbl: Label = ts.find_child("CareerSavedInfoBar_CountryLabel", true, false) as Label
-	var career_meta_lbl: Label = ts.find_child("CareerSavedInfoBar_MetaLabel", true, false) as Label
-	var free_country_lbl: Label = ts.find_child("FreeModeSavedInfoBar_CountryLabel", true, false) as Label
-	var free_meta_lbl: Label = ts.find_child("FreeModeSavedInfoBar_MetaLabel", true, false) as Label
-	t.assert_true(career_country_lbl != null and career_country_lbl.text.find("Brasil") != -1, "Faixa da div Modo Carreira deve informar o país salvo (Brasil)")
-	t.assert_true(career_country_lbl != null and career_country_lbl.size.x >= 320.0 and career_country_lbl.get_line_count() <= 2, "Rótulo de país no dossiê Modo Carreira não deve quebrar letra por letra (largura=%.1f, linhas=%d)" % [career_country_lbl.size.x, career_country_lbl.get_line_count()])
-	t.assert_true(career_meta_lbl != null and career_meta_lbl.text.find("ERA II") != -1 and career_meta_lbl.text.find("1964 T2") != -1, "Faixa da div Modo Carreira deve informar a Era e a data salva")
-	t.assert_true(free_country_lbl != null and free_country_lbl.text.find("Japão") != -1, "Faixa da div Modo Livre deve informar o país escolhido (Japão)")
-	t.assert_true(free_country_lbl != null and free_country_lbl.size.x >= 320.0 and free_country_lbl.get_line_count() <= 2, "Rótulo de país no dossiê Modo Livre não deve quebrar letra por letra (largura=%.1f, linhas=%d)" % [free_country_lbl.size.x, free_country_lbl.get_line_count()])
-	t.assert_true(free_meta_lbl != null and free_meta_lbl.text.find("ERA III") != -1 and free_meta_lbl.text.find("2027 T2") != -1, "Faixa da div Modo Livre deve informar a Era III e a data salva")
-
-	var footer: Control = ts.find_child("TitleCreditsFooter", true, false) as Control
-	t.assert_true(footer != null and footer.get_global_rect().end.y <= 1920.0, "Rodapé da TitleScreen v1.1.1 deve caber dentro de 1080x1920 mesmo com ambos os saves ativos (end.y=%.1f)" % (footer.get_global_rect().end.y if footer != null else -1.0))
-	t.assert_eq(_count_small_fonts(ts, 22), 0, "TitleScreen v1.1.1 deve manter 100% das fontes >= 22 px")
-
-	# Validação matemática rigorosa: 200 passos do Teatro de Guerra -> ZERO mísseis ou explosões na água!
-	var total_checked_strikes: int = 0
-	var ocean_violations: int = 0
-	for _step_i: int in range(200):
-		ts.call("step_war_theater", 0.18)
-		var active_arr: Array = ts.call("get_active_war_strikes") as Array
-		for st_v: Variant in active_arr:
-			var sd: Dictionary = st_v as Dictionary
-			var from_uv: Vector2 = sd.get("from_uv", Vector2.ZERO) as Vector2
-			var to_uv: Vector2 = sd.get("to_uv", Vector2.ZERO) as Vector2
-			total_checked_strikes += 1
-			if not TitleScreenScript.is_uv_strictly_land(from_uv) or not TitleScreenScript.is_uv_strictly_land(to_uv):
-				ocean_violations += 1
-	t.assert_true(total_checked_strikes >= 400, "Simulação do Teatro de Guerra deve amostrar centenas de lançamentos e impactos (amostrados=%d)" % total_checked_strikes)
-	t.assert_eq(ocean_violations, 0, "100%% das origens e explosões na TitleScreen devem ocorrer estritamente em terra firme (violações oceânicas=%d)" % ocean_violations)
+	# Partidas salvas: apagar pede confirmação e só apaga o modo escolhido.
+	var saves: Control = SavesScreenScript.new()
+	host.add_child(saves)
+	await tree.process_frame
+	var erased: Array[String] = []
+	saves.connect("delete_story_requested", func() -> void: erased.append("story"))
+	saves.connect("delete_free_requested", func() -> void: erased.append("free"))
+	saves.call("open_screen", {"exists": true, "country_name": "Brasil", "date_label": "1962 T3", "turn": 98}, {"exists": true, "country_name": "Japão", "date_label": "2026 T4", "turn": 12})
+	(saves.find_child("DeleteFreeSaveButton", true, false) as Button).pressed.emit()
+	t.assert_true(erased.is_empty() and (saves.find_child("DeleteSaveConfirm", true, false) as Control).visible, "Apagar deve pedir confirmação antes")
+	(saves.find_child("KeepSaveButton", true, false) as Button).pressed.emit()
+	t.assert_true(erased.is_empty(), "Manter a partida não pode apagar nada")
+	(saves.find_child("DeleteFreeSaveButton", true, false) as Button).pressed.emit()
+	(saves.find_child("DeleteSaveForeverButton", true, false) as Button).pressed.emit()
+	t.assert_eq(",".join(PackedStringArray(erased)), "free", "Confirmar deve apagar só a partida escolhida")
+	t.assert_eq(_count_small_fonts(saves, 22), 0, "Partidas salvas deve manter todas as fontes >= 22 px")
 
 	tree.root.remove_child(host)
 	host.queue_free()
@@ -230,15 +292,18 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	fm_shell.call("refresh_all")
 	await tree.process_frame
 
-	var week_lbl: Label = fm_shell._week_lbl
-	t.assert_true(week_lbl != null and week_lbl.text.find("TENSÃO") != -1, "TopHUD do Modo Livre deve exibir o nível de Tensão Global (texto='%s')" % (week_lbl.text if week_lbl != null else ""))
+	fm_shell.selected_territory_id = "bra"
+	fm_shell.call("refresh_all")
+	t.assert_true(_collect_texts(fm_shell._sheet).find("Brasil contra Bolívia") != -1, "Em guerra, a gaveta do seu país deve abrir com a frente em curso")
+	fm_shell.selected_territory_id = "bol"
+	fm_shell.call("refresh_all")
 
 	var bilat_t_lbl: Label = fm_shell.find_child("FreeBilateralTensionLabel", true, false) as Label
 	var bilat_f_lbl: Label = fm_shell.find_child("FreeBilateralFavorabilityLabel", true, false) as Label
 	t.assert_true(bilat_t_lbl != null and bilat_f_lbl != null, "Gaveta de território estrangeiro deve exibir medidores de Tensão Bilateral e Favorabilidade")
 
 	var trend_adv: Label = fm_shell.find_child("FreeWarTrendLabel_" + wid, true, false) as Label
-	t.assert_true(trend_adv != null and trend_adv.text.find("AVANÇANDO") != -1, "Frente com delta favorável ao jogador deve exibir '▲ AVANÇANDO' (atual='%s')" % (trend_adv.text if trend_adv != null else ""))
+	t.assert_true(trend_adv != null and trend_adv.text == "Avançando", "Frente com delta favorável ao jogador deve exibir 'Avançando' (atual='%s')" % (trend_adv.text if trend_adv != null else ""))
 
 	# Simula contratempo na frente (delta favorável ao defensor -> jogador recuando)
 	for wi: int in range(war_st.active_wars.size()):
@@ -250,7 +315,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	fm_shell.call("refresh_all")
 	await tree.process_frame
 	var trend_ret: Label = fm_shell.find_child("FreeWarTrendLabel_" + wid, true, false) as Label
-	t.assert_true(trend_ret != null and trend_ret.text.find("RECUANDO") != -1, "Frente com delta adverso ao jogador deve exibir '▼ RECUANDO' (atual='%s')" % (trend_ret.text if trend_ret != null else ""))
+	t.assert_true(trend_ret != null and trend_ret.text == "Recuando", "Frente com delta adverso ao jogador deve exibir 'Recuando' (atual='%s')" % (trend_ret.text if trend_ret != null else ""))
 
 	for req_btn_prefix: String in [
 		"FreeWarDivMinusBtn_",
@@ -271,7 +336,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	fm_shell.call("_open_intrigue_modal")
 	await tree.process_frame
 	t.assert_true(fm_shell.find_child("FreeIntrigueFavorabilityLabel", true, false) != null, "Modal de Bastidores deve exibir Favorabilidade entre A e B")
-	fm_shell._intrigue_modal.visible = false
+	fm_shell._intrigue_modal.call("close")
 
 	# Encerramento diplomático da guerra via Paz Negociada ($25M)
 	var peace_res: Dictionary = TerritoryControlSystemScript.propose_peace_or_ceasefire(war_st, "bra", wid, true)
@@ -303,7 +368,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	await tree.process_frame
 	var sm_ctrl: Control = story_main.get_node("SettingsLayer/SettingsModal") as Control
 	var save_exit_on_title: Button = sm_ctrl.find_child("SaveAndExitToMenuButton", true, false) as Button
-	t.assert_true(save_exit_on_title != null and not save_exit_on_title.visible, "Fora de campanha ativa, SaveAndExitToMenuButton deve permanecer oculto em Configurações")
+	t.assert_true(save_exit_on_title == null or not save_exit_on_title.visible, "Fora de campanha ativa, SaveAndExitToMenuButton deve permanecer oculto em Configurações")
 	sm_ctrl.call("close_modal")
 	await tree.process_frame
 
@@ -323,22 +388,20 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	if top_menu_btn != null:
 		top_menu_btn.pressed.emit()
 		await tree.process_frame
-		var conf_modal: Control = story_main.get("_confirm_nav_modal") as Control
-		t.assert_true(conf_modal != null and conf_modal.visible, "Clicar em MENU no TopHud do Modo História deve abrir confirmação de salvar e voltar")
-		var conf_cancel: Button = story_main.get("_confirm_nav_cancel_btn") as Button
-		if conf_cancel != null:
-			conf_cancel.pressed.emit()
-			await tree.process_frame
+		var pm: Control = story_main.get("_pause_menu") as Control
+		t.assert_true(pm != null and pm.visible, "Botão do menu abre o menu do jogo")
+		pm.call("close_menu", true)
+		await tree.process_frame
 
 	# 4B. Abrir Configurações durante o Modo História -> exibe "SALVAR E SAIR PARA O MENU" + "SALVAR CAMPANHA E SAIR PARA O MENU"
 	story_main.call("_open_settings_modal")
 	await tree.process_frame
 	var save_exit_btn: Button = sm_ctrl.find_child("SaveAndExitToMenuButton", true, false) as Button
-	var save_list_btn: Button = sm_ctrl.find_child("SaveCampaignInListButton", true, false) as Button
+	var save_list_btn: Button = sm_ctrl.find_child("DeleteSaveButton", true, false) as Button
 	var close_set_btn: Button = sm_ctrl.find_child("CloseSettingsButton", true, false) as Button
 	t.assert_true(save_exit_btn != null and save_exit_btn.visible, "Durante o Modo História, Configurações deve exibir o botão fixo 'SALVAR E SAIR PARA O MENU'")
-	t.assert_true(save_list_btn != null and save_list_btn.visible, "Durante o Modo História, a seção Dados Locais deve exibir 'SALVAR CAMPANHA E SAIR PARA O MENU' acima de Excluir")
-	t.assert_true(close_set_btn != null and close_set_btn.text == "CONCLUIR E VOLTAR AO JOGO", "Durante partida ativa, o botão inferior deve dizer 'CONCLUIR E VOLTAR AO JOGO' sem ambiguidade")
+	t.assert_true(save_list_btn != null and save_list_btn.visible, "Ajustes oferece apagar a partida")
+	t.assert_true(close_set_btn != null and close_set_btn.text == "Voltar ao jogo", "Durante a partida, o botão diz Voltar ao jogo")
 
 	save_exit_btn.pressed.emit()
 	await tree.process_frame
@@ -433,18 +496,20 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	ux_adv.call("_close_overlay")
 	await tree.process_frame
 
-	var fm_top_help: Button = ux_fm_shell.find_child("FreeModeTopHelpButton", true, false) as Button
-	t.assert_true(fm_top_help != null, "Botão '?' no topo do Modo Livre deve existir")
-	fm_top_help.pressed.emit()
+	# O Conselheiro agora se chama pelo menu da partida.
+	ux_fm_shell.call("open_pause_menu")
+	var fm_advisor_btn: Button = ux_fm_shell.find_child("PauseAdvisorButton", true, false) as Button
+	t.assert_true(fm_advisor_btn != null, "O menu do Modo Livre deve oferecer o Conselheiro")
+	fm_advisor_btn.pressed.emit()
 	await tree.process_frame
-	t.assert_true(ux_adv.visible, "Clicar em '?' no Modo Livre deve abrir o Conselheiro de Estado-Maior sob demanda")
+	t.assert_true(ux_adv.visible, "Pedir o Conselheiro no Modo Livre deve abrir o Conselheiro de Estado-Maior sob demanda")
 	ux_adv.call("_close_overlay")
 	await tree.process_frame
 
 	# Botão MENU no Modo Livre -> Abre Menu Interno de Pausa (NÃO sai direto para a TitleScreen!)
 	ux_fm_shell.set("_clock_paused", false)
-	var fm_menu_btn: Button = ux_fm_shell.find_child("FreeModeMenuButton", true, false) as Button
-	t.assert_true(fm_menu_btn != null, "FreeModeMenuButton ('MENU') deve existir no TopHUD do Modo Livre")
+	var fm_menu_btn: Button = ux_fm_shell.find_child("TopMenuButton", true, false) as Button
+	t.assert_true(fm_menu_btn != null, "As três linhas do menu devem existir no topo do Modo Livre")
 	fm_menu_btn.pressed.emit()
 	await tree.process_frame
 
@@ -454,9 +519,9 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_true(ux_fm_shell.visible and not ux_ts.visible, "Clicar em MENU no Modo Livre NÃO deve encerrar a partida nem enviar direto à TitleScreen")
 	t.assert_true(bool(ux_fm_shell.call("is_clock_paused")), "Abrir o Menu da Partida no Modo Livre deve pausar automaticamente o relógio")
 
-	var p_cont_btn: Button = pause_modal.find_child("FreePauseContinueBtn", true, false) as Button
-	var p_set_btn: Button = pause_modal.find_child("FreePauseSettingsBtn", true, false) as Button
-	var p_exit_btn: Button = pause_modal.find_child("FreePauseSaveExitBtn", true, false) as Button
+	var p_cont_btn: Button = pause_modal.find_child("PauseContinueButton", true, false) as Button
+	var p_set_btn: Button = pause_modal.find_child("PauseSettingsButton", true, false) as Button
+	var p_exit_btn: Button = pause_modal.find_child("PauseSaveExitButton", true, false) as Button
 	t.assert_true(p_cont_btn != null and p_set_btn != null and p_exit_btn != null, "Menu de Pausa do Modo Livre deve oferecer Continuar, Configurações e Salvar e Sair")
 
 	p_cont_btn.pressed.emit()
@@ -465,6 +530,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 
 	fm_menu_btn.pressed.emit()
 	await tree.process_frame
+	p_set_btn = pause_modal.find_child("PauseSettingsButton", true, false) as Button
 	p_set_btn.pressed.emit()
 	await tree.process_frame
 	var ux_sm: Control = ux_main.get_node("SettingsLayer/SettingsModal") as Control
@@ -488,7 +554,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_true(del_overlay != null and del_overlay.visible and del_box != null, "Clicar em Excluir Campanha Salva deve abrir pop-up sobreposto ConfirmDeletePopupOverlay imediatamente")
 	t.assert_false(_is_inside_scroll_container(del_box), "ConfirmDeleteBox NÃO pode ficar dentro de ScrollContainer (zero necessidade de rolagem)")
 	var box_rect: Rect2 = del_box.get_global_rect()
-	t.assert_true(box_rect.position.y >= 120.0 and box_rect.end.y <= 1800.0 and absf(box_rect.get_center().y - 960.0) <= 260.0, "Pop-up de exclusão deve aparecer centralizado na tela visível 1080x1920 (center.y=%.1f)" % box_rect.get_center().y)
+	t.assert_true(box_rect.position.y >= 120.0 and box_rect.end.y <= 1921.0, "Confirmação de exclusão deve aparecer inteira na tela 1080x1920 (center.y=%.1f)" % box_rect.get_center().y)
 
 	var cancel_del_btn: Button = del_box.find_child("CancelDeleteSaveButton", true, false) as Button
 	t.assert_true(cancel_del_btn != null, "Pop-up centralizado deve expor botão CANCELAR")
@@ -499,7 +565,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 
 	del_save_btn.pressed.emit()
 	await tree.process_frame
-	var confirm_del_btn2: Button = del_box.find_child("ConfirmDeleteSaveButton", true, false) as Button
+	var confirm_del_btn2: Button = ux_sm.find_child("ConfirmDeleteSaveButton", true, false) as Button
 	confirm_del_btn2.pressed.emit()
 	await tree.process_frame
 	t.assert_false(del_overlay.visible, "Confirmar exclusão deve fechar o pop-up centralizado")
@@ -524,26 +590,23 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 		ux_adv2.call("_close_overlay")
 		await tree.process_frame
 
-	# Testa ausência do botão 'EXPANDIR PAINEL', alça progressiva e expansão gradual da gaveta
-	var old_exp_btn: Node = ux_fm.find_child("FreeModeExpandDrawerBtn", true, false)
-	var grabber: Control = ux_fm.find_child("FreeModeSheetGrabber", true, false) as Control
+	# A gaveta é a mesma do Modo História: fechada mostra o resumo, aberta mostra as opções.
+	ux_fm.call("_select_tab", "map")
+	await tree.process_frame
 	var drawer_p: PanelContainer = ux_fm.find_child("FreeModeTerritoryDrawer", true, false) as PanelContainer
-	t.assert_true(old_exp_btn == null, "Botão 'EXPANDIR PAINEL' deve ter sido removido do Modo Livre")
-	t.assert_true(grabber != null and drawer_p != null, "Alça progressiva FreeModeSheetGrabber e gaveta devem existir")
-	ux_fm.call("set_sheet_expand_ratio", 0.0, true)
-	var h_collapsed: float = drawer_p.custom_minimum_size.y
-	ux_fm.call("set_sheet_expand_ratio", 0.5, true)
-	var h_mid: float = drawer_p.custom_minimum_size.y
-	ux_fm.call("set_sheet_expand_ratio", 1.0, true)
-	var h_full: float = drawer_p.custom_minimum_size.y
-	t.assert_true(h_collapsed < h_mid and h_mid < h_full, "Gaveta do Modo Livre deve expandir progressivamente (%.0f < %.0f < %.0f)" % [h_collapsed, h_mid, h_full])
-	ux_fm.call("set_sheet_expand_ratio", 0.0, true)
+	t.assert_true(drawer_p != null and ux_fm.find_child("SheetDragHandleZone", true, false) != null, "Gaveta e alça de arrastar devem existir")
+	drawer_p.call("set_sheet_expanded", false)
+	var h_closed: float = drawer_p.custom_minimum_size.y
+	drawer_p.call("set_sheet_expanded", true)
+	var h_open: float = drawer_p.custom_minimum_size.y
+	t.assert_true(h_open > h_closed + 120.0, "A gaveta do Modo Livre deve crescer ao abrir (%.0f para %.0f)" % [h_closed, h_open])
+	drawer_p.call("set_sheet_expanded", false)
 
 	# Testa banner destacado de invasão (atacando e sendo invadido)
 	ux_fm.call("_select_tab", "map")
 	await tree.process_frame
-	var war_banner: Control = ux_fm.find_child("FreeModeActiveWarBanner", true, false) as Control
-	t.assert_true(war_banner != null and not war_banner.visible, "Banner de invasão deve ficar oculto em tempo de paz")
+	var war_strip: Button = ux_fm.find_child("WarningStripButton", true, false) as Button
+	t.assert_true(war_strip != null and not war_strip.visible, "Aviso de invasão deve ficar oculto em tempo de paz")
 	var live_st2: RefCounted = ux_fm.get("state") as RefCounted
 	if live_st2 != null:
 		live_st2.active_wars.append({
@@ -558,8 +621,11 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 		})
 		ux_fm.call("refresh_all")
 		await tree.process_frame
-		var alert_title: Label = ux_fm.find_child("FreeWarAlertTitle", true, false) as Label
-		t.assert_true(war_banner.visible and alert_title != null and alert_title.text.find("SENDO INVADIDO") != -1, "Quando atacado, banner vermelho deve exibir claramente 'SENDO INVADIDO'")
+		t.assert_true(_collect_texts(drawer_p).find("Você está sendo invadido") != -1, "Quando atacado, a gaveta deve dizer 'Você está sendo invadido'")
+		ux_fm.set("selected_territory_id", "jpn")
+		ux_fm.call("refresh_all")
+		t.assert_true(war_strip.visible and war_strip.text.find("está invadindo você") != -1, "Olhando para outro país, o aviso de invasão aparece no topo")
+		ux_fm.set("selected_territory_id", live_st2.player_country_id)
 		live_st2.active_wars.clear()
 		ux_fm.call("refresh_all")
 		await tree.process_frame
@@ -569,22 +635,21 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	await tree.process_frame
 	var fm_fiscal: Control = ux_fm.find_child("FiscalForecastCard", true, false) as Control
 	var fm_pillars: Control = ux_fm.find_child("PillarsForecastCard", true, false) as Control
-	var fm_budget_card: Control = ux_fm.find_child("FreeBudgetAllocationCard", true, false) as Control
-	var fm_def_plus: Button = ux_fm.find_child("FreeBudgetPlus_defense", true, false) as Button
-	t.assert_true(fm_fiscal != null and fm_pillars != null and fm_budget_card != null and fm_def_plus != null, "Aba País do Modo Livre deve exibir FiscalForecastCard, PillarsForecastCard e controles orçamentários por setor")
-	if live_st2 != null and fm_def_plus != null:
+	var fm_budget: Control = ux_fm.find_child("BudgetBar", true, false) as Control
+	t.assert_true(fm_fiscal != null and fm_pillars != null and fm_budget != null, "Aba País do Modo Livre deve exibir caixa, pilares e a barra de orçamento")
+	if live_st2 != null and fm_budget != null:
 		var def_before: int = int(live_st2.budget.get("defense", 25))
-		fm_def_plus.pressed.emit()
+		fm_budget.emit_signal("changed", {"defense": def_before + 5, "industry": 20, "health": 25, "science": 100 - 45 - def_before - 5})
 		await tree.process_frame
-		var def_after: int = int(live_st2.budget.get("defense", 25))
 		var b_sum: int = int(live_st2.budget.get("defense", 0)) + int(live_st2.budget.get("industry", 0)) + int(live_st2.budget.get("health", 0)) + int(live_st2.budget.get("science", 0))
-		t.assert_true(def_after == def_before + 5 and b_sum == 100, "Botão +5%% Defesa na aba País deve atualizar o orçamento mantendo soma=100%% (antes=%d, depois=%d, soma=%d)" % [def_before, def_after, b_sum])
+		t.assert_true(int(live_st2.budget.get("defense", 25)) == def_before + 5 and b_sum == 100, "Arrastar a barra deve mudar o orçamento mantendo a soma em 100%% (soma=%d)" % b_sum)
 	ux_fm.call("_select_tab", "map")
 	await tree.process_frame
 
 	# Agora testa SALVAR E SAIR PARA O MENU INICIAL a partir do Menu de Pausa do Modo Livre
 	fm_menu_btn.pressed.emit()
 	await tree.process_frame
+	p_exit_btn = pause_modal.find_child("PauseSaveExitButton", true, false) as Button
 	p_exit_btn.pressed.emit()
 	await tree.process_frame
 	await tree.process_frame

@@ -10,6 +10,7 @@ extends RefCounted
 
 const FreeModeStateScript = preload("res://core/free_mode/free_mode_state.gd")
 const TreatySystemScript = preload("res://core/free_mode/treaty_system.gd")
+const MilitaryAccessSystemScript = preload("res://core/military_access_system.gd")
 const TerritoryControlSystemScript = preload("res://core/free_mode/territory_control_system.gd")
 const IntrigueSystemScript = preload("res://core/free_mode/intrigue_system.gd")
 const FreeModeAIBrainScript = preload("res://core/free_mode/free_mode_ai_brain.gd")
@@ -20,6 +21,7 @@ const FreeModeEndingEngineScript = preload("res://core/free_mode/free_mode_endin
 const ImperialOverstretchSystemScript = preload("res://core/free_mode/imperial_overstretch_system.gd")
 const FreeModeTwistsSystemScript = preload("res://core/free_mode/free_mode_twists_system.gd")
 const FreeModeEndingsScript = preload("res://core/free_mode/free_mode_endings.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 const SeededRngScript = preload("res://core/seeded_rng.gd")
 
 
@@ -46,14 +48,17 @@ static func advance_turn(
 	for ap_m: String in FreeModeNationalOpsScript.process_auto_production_safe(state):
 		auto_notes.append(ap_m)
 
-	# 2. Binding Treaties delivery & expiration
+	# 2. Binding Treaties delivery & expiration + Military Access corridor countdown/revocation grace
 	var treaty_notes: Array[String] = TreatySystemScript.process_turn_benefits(state)
+	for ma_note: String in MilitaryAccessSystemScript.process_turn_access_updates(state):
+		treaty_notes.append(ma_note)
 	for pn_txt: String in prod_notes:
 		treaty_notes.append(pn_txt)
 	for an_txt: String in auto_notes:
 		treaty_notes.append(an_txt)
 
 	# 3. Autonomous Utility AI for all non-player nations
+	TreatySystemScript.expire_old_proposals(state)
 	var ai_summary: Dictionary = FreeModeAIBrainScript.process_all_ai_turn(state, rng)
 
 	# 4. Resolve active territorial wars & ownership transfers
@@ -177,30 +182,17 @@ static func _process_all_nations_economy(state: RefCounted) -> Dictionary:
 		var hlt: float = float(n.get("health", 60.0))
 		var app: float = float(n.get("approval", 60.0))
 		var divs: int = int(n.get("divisions", 5))
-		var ro: Dictionary = n.get("resource_output", {}) as Dictionary
 		var stk: Dictionary = (n.get("stockpile", {}) as Dictionary).duplicate(true)
 
-		# Sum resource outputs from all owned territories (conquered ones contribute 65%)
-		var ore_g: float = 0.0
-		var oil_g: float = 0.0
-		var food_g: float = 0.0
+		var change: Dictionary = FreeModeNationalOpsScript.compute_resource_change(state, cid)
 		var occupied_cnt: int = 0
 		for tid: String in owned:
-			var t_orig_n: Dictionary = state.nations.get(tid, {}) as Dictionary
-			var t_ro: Dictionary = t_orig_n.get("resource_output", ro) as Dictionary
-			var mult: float = 1.0 if tid == cid else 0.65
 			if tid != cid:
 				occupied_cnt += 1
-			ore_g += float(t_ro.get("ore", 8.0)) * mult
-			oil_g += float(t_ro.get("oil", 6.0)) * mult
-			food_g += float(t_ro.get("food", 10.0)) * mult
 
-		if cid == state.player_country_id and state.oil_industry_level > 0:
-			oil_g += FreeModeNationalOpsScript.OIL_UPGRADE_BONUS[clampi(state.oil_industry_level, 0, 3)]
-
-		stk["ore"] = maxf(0.0, roundf((float(stk.get("ore", 0.0)) + ore_g - float(divs) * 0.4 - ind * 0.08) * 10.0) / 10.0)
-		stk["oil"] = maxf(0.0, roundf((float(stk.get("oil", 0.0)) + oil_g - float(divs) * 0.55) * 10.0) / 10.0)
-		stk["food"] = maxf(0.0, roundf((float(stk.get("food", 0.0)) + food_g - float(divs) * 0.65) * 10.0) / 10.0)
+		stk["ore"] = maxf(0.0, roundf((float(stk.get("ore", 0.0)) + float(change["ore"])) * 10.0) / 10.0)
+		stk["oil"] = maxf(0.0, roundf((float(stk.get("oil", 0.0)) + float(change["oil"])) * 10.0) / 10.0)
+		stk["food"] = maxf(0.0, roundf((float(stk.get("food", 0.0)) + float(change["food"])) * 10.0) / 10.0)
 		n["stockpile"] = stk
 
 		var gross_rev: float = (18.0 + ind * 0.95 + float(occupied_cnt) * 8.0) * (0.72 + app * 0.004)
@@ -229,6 +221,25 @@ static func _process_all_nations_economy(state: RefCounted) -> Dictionary:
 				"research_points_gain": rp_gain,
 				"territories_owned": owned.size()
 			}
+		# v1.7.2 F1: Efetivos, recuperação de feridos, fila de treino e paridade IA pay-as-you-step
+		if n.has("force_structure"):
+			var has_war_n: bool = false
+			var has_def_war_n: bool = false
+			for aw_v: Variant in state.active_wars:
+				var aw: Dictionary = aw_v as Dictionary
+				if str(aw.get("status", "")) == "active":
+					if str(aw.get("attacker_id", "")) == cid or str(aw.get("defender_id", "")) == cid:
+						has_war_n = true
+					if str(aw.get("defender_id", "")) == cid:
+						has_def_war_n = true
+			var has_sup: bool = float(stk.get("food", 0.0)) > 0.0
+			MilitaryOobSystemScript.process_personnel_turn(n, cid, hlt, float(n.get("sanitation", 60.0)), has_sup, not has_war_n)
+			MilitaryOobSystemScript.sync_land_assignments_from_free_mode(n, cid, state.territories, state.active_wars)
+			MilitaryOobSystemScript.assign_air_naval_support(n, cid, state.active_wars, state.nations)
+			if cid == state.player_country_id:
+				MilitaryOobSystemScript.rebalance_equipment_allocations(n, state.blueprints, 3, state.territories, state.active_wars, state.bilateral_tension, cid)
+			else:
+				MilitaryOobSystemScript.process_ai_equipment_turn(n, has_def_war_n)
 		state.nations[cid] = n
 
 	return player_summary

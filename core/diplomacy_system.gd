@@ -7,6 +7,7 @@ const BlocAIScript = preload("res://core/bloc_ai.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
 const StoryletEngineScript = preload("res://core/storylet_engine.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 const RandomEventSystemScript = preload("res://core/random_event_system.gd")
 
 const MISSION_TREASURY_COST: float = 12.0
@@ -243,7 +244,7 @@ static func _resolve_summit_outcome(
 		state.global_tension = clampf(state.global_tension + tension_delta, 0.0, 100.0)
 		state.pending_diplomatic_cooling += 2.0
 		state.nation["treasury"] = roundf((float(state.nation.get("treasury", 0.0)) + tr_delta) * 10.0) / 10.0
-		msg = "Tratado Bilateral Assinado com %s após %d rodadas! (+14 Relação, +%s dividendos comerciais, -2.5 Tensão Global)." % [t_name, tot_rounds, CurrencyFormatterScript.fmt(tr_delta)]
+		msg = "Tratado Bilateral Assinado com %s após %d rodadas! (+14 Relação, +%s dividendos comerciais, -2,5 Tensão Global)." % [t_name, tot_rounds, CurrencyFormatterScript.fmt(tr_delta)]
 	else:
 		outcome_type = "counterproposal"
 		rel_delta = 8.0
@@ -569,7 +570,7 @@ static func send_allied_reinforcements(
 	if total_divs < 2 or free_divs < 1:
 		return {"ok": false, "message": "Requer ao menos 1 divisão livre na reserva (mantendo no mínimo 1 divisão territorial)."}
 
-	state.nation["divisions"] = total_divs - 1
+	MilitaryOobSystemScript.change_land_divisions(state.nation, -1)
 	ai["military_power"] = roundf((float(ai.get("military_power", 80.0)) + 22.0) * 10.0) / 10.0
 	ai["under_attack"] = false
 	var new_rel: float = clampf(rel + 14.0, -100.0, 100.0)
@@ -751,7 +752,7 @@ static func set_occupation_doctrine(
 		if str(poc.get("country_id", "")) == country_id:
 			state.pending_occupation_choice = null
 
-	var doc_title: String = "Administração Cooperativa (30% recursos + $ 5M/T · sem rebelião)" if doctrine == "cooperative" else "Extração Militar Forçada (70% recursos + $ 12M/T · exige 1 Divisão livre de guarnição)"
+	var doc_title: String = "Administração Cooperativa (30% recursos + $ 5M por turno · sem rebelião)" if doctrine == "cooperative" else "Extração Militar Forçada (70% recursos + $ 12M por turno · exige 1 Divisão livre de guarnição)"
 	return {
 		"ok": true,
 		"country_id": country_id,

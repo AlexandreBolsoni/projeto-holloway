@@ -46,12 +46,13 @@ static func run(t: RefCounted) -> void:
 			t.assert_true(int(m.get("loyalty", 0)) >= 1 and int(m.get("loyalty", 0)) <= 100, "Lealdade entre 1 e 100")
 			t.assert_false(str(m.get("doctrine", "")).is_empty(), "Doutrina definida")
 
-	# 144 modular vehicle parts across 3 Eras (48 Tanks, 48 Aircraft, 48 Ships — 4 per slot per Era)
+	# 204 modular vehicle parts across 3 Eras (48 Tanks, 48 Aircraft, 60 Helicopters, 48 Ships — 4 per slot per Era, 8 for helicopter fuselages)
 	t.assert_eq(catalog.tank_parts.size(), 16, "Catálogo deve conter exatamente 16 peças base de tanques (Era 1)")
 	t.assert_eq(catalog.advanced_tank_parts.size(), 32, "Catálogo deve conter exatamente 32 peças avançadas de tanques (Eras 2-3)")
 	t.assert_eq(catalog.aircraft_parts.size(), 48, "Catálogo deve conter exatamente 48 peças de aviões (Eras 1-3)")
 	t.assert_eq(catalog.ship_parts.size(), 48, "Catálogo deve conter exatamente 48 peças de navios (Eras 1-3)")
-	t.assert_eq(catalog.all_parts.size(), 144, "Catálogo deve conter exatamente 144 peças modulares no total")
+	t.assert_eq(catalog.helicopter_parts.size(), 60, "Catálogo deve conter exatamente 60 peças de helicópteros (Eras 1-3)")
+	t.assert_eq(catalog.all_parts.size(), 204, "Catálogo deve conter exatamente 204 peças modulares no total")
 	for slot: String in ["chassis", "engine", "armor", "armament"]:
 		var parts: Array = catalog.get_parts_by_slot(slot, "tank")
 		t.assert_eq(parts.size(), 4, "Slot base de tanque '%s' deve ter 4 peças na Era 1" % slot)
@@ -59,6 +60,9 @@ static func run(t: RefCounted) -> void:
 		t.assert_eq(all_e3_tank.size(), 12, "Slot de tanque '%s' deve ter 12 peças acumuladas até a Era 3" % slot)
 	for slot_a: String in ["airframe", "engine", "avionics", "payload"]:
 		t.assert_eq(catalog.get_parts_by_slot_for_era(slot_a, "aircraft", 3).size(), 12, "Slot de avião '%s' deve ter 12 peças até a Era 3" % slot_a)
+	t.assert_eq(catalog.get_parts_by_slot_for_era("fuselage", "helicopter", 3).size(), 24, "Oficina de helicópteros deve ter 24 fuselagens até a Era 3")
+	for slot_h: String in ["rotor", "engine", "mission"]:
+		t.assert_eq(catalog.get_parts_by_slot_for_era(slot_h, "helicopter", 3).size(), 12, "Slot de helicóptero '%s' deve ter 12 peças até a Era 3" % slot_h)
 	for slot_s: String in ["hull", "propulsion", "armor", "weapons"]:
 		t.assert_eq(catalog.get_parts_by_slot_for_era(slot_s, "ship", 3).size(), 12, "Slot de navio '%s' deve ter 12 peças até a Era 3" % slot_s)
 

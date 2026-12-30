@@ -1,10 +1,13 @@
 class_name EndingSystem
 extends RefCounted
-## Avaliador dos 9 Finais Múltiplos (6 Finais de Vitória + 3 Finais de Derrota com Aviso Prévio)
+
+const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
+## Avaliador dos 10 Finais Múltiplos (6 Finais de Vitória + 4 Finais de Derrota com Aviso Prévio)
 ## e construtor do Dossiê Epílogo Histórico (1938–2029).
 
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
 const DiplomacySystemScript = preload("res://core/diplomacy_system.gd")
+const NuclearEscalationSystemScript = preload("res://core/nuclear_escalation_system.gd")
 const MegaprojectSystemScript = preload("res://core/megaproject_system.gd")
 
 
@@ -56,6 +59,16 @@ static func update_turn_streaks_and_check_defeat(
 		])
 	elif treasury < -95.0:
 		warnings.append("PRÉ-ALERTA FISCAL: Caixa em -$ %.0fM — se cair abaixo de -$ 150M, iniciará contagem de Falência Soberana." % absf(treasury))
+
+	# A guerra nuclear acaba com todos os países, então vale em qualquer dificuldade
+	var nuclear: Dictionary = NuclearEscalationSystemScript.process_turn(state)
+	if not str(nuclear["warning"]).is_empty():
+		warnings.push_front(str(nuclear["warning"]))
+	if bool(nuclear["detonated"]):
+		state.game_over = true
+		var nuc_rec: Dictionary = build_ending_record(state, catalog, NuclearEscalationSystemScript.ENDING_ID)
+		state.ending_record = nuc_rec
+		return {"defeated": true, "ending_id": NuclearEscalationSystemScript.ENDING_ID, "ending": nuc_rec, "warnings": warnings}
 
 	if not defeat_enabled:
 		# Easy Mode (Recruta): Assisted Reconstruction Package instead of abrupt Game Over!
@@ -216,8 +229,8 @@ static func build_ending_record(
 				str(h.get("pole_beta_name", "Beta"))
 			])
 		elif int(h.get("to_era", 0)) == 3:
-			timeline_highlights.append("2025 · Era Orbital: Salto Tecnológico %.1f (%d módulos de vanguarda)." % [
-				float(h.get("tech_leap_score", 0.0)),
+			timeline_highlights.append("2025 · Era Orbital: Salto Tecnológico %s (%d módulos de vanguarda)." % [
+				CurrencyFormatterScript.dec(float(h.get("tech_leap_score", 0.0))),
 				(h.get("auto_unlocked_modules", []) as Array).size()
 			])
 
@@ -268,7 +281,7 @@ static func _ending_metadata(ending_id: String, country_name: String) -> Diction
 			return {
 				"is_victory": true,
 				"badge_icon": "trophy",
-				"badge": "VITÓRIA SUPREMA · FINAL 1/9",
+				"badge": "VITÓRIA SUPREMA · FINAL 1/10",
 				"title": "Hegemonia Global Absoluta",
 				"narrative": "%s reescreveu o século XXI como superpotência incontestável em terra, mar, ar e órbita, ditando o equilíbrio estratégico planetário." % country_name
 			}
@@ -276,7 +289,7 @@ static func _ending_metadata(ending_id: String, country_name: String) -> Diction
 			return {
 				"is_victory": true,
 				"badge_icon": "dove",
-				"badge": "VITÓRIA DIPLOMÁTICA · FINAL 2/9",
+				"badge": "VITÓRIA DIPLOMÁTICA · FINAL 2/10",
 				"title": "Arquiteto da Nova Ordem",
 				"narrative": "A história celebra a liderança diplomática de %s: tratados sólidos, defesa mútua e prosperidade democrática moldaram o novo século." % country_name
 			}
@@ -284,7 +297,7 @@ static func _ending_metadata(ending_id: String, country_name: String) -> Diction
 			return {
 				"is_victory": true,
 				"badge_icon": "satellite",
-				"badge": "VITÓRIA CIENTÍFICA · FINAL 3/9",
+				"badge": "VITÓRIA CIENTÍFICA · FINAL 3/10",
 				"title": "Vanguarda Tecnológica",
 				"narrative": "A Oficina Nacional e os centros científicos de %s definiram o padrão mundial de enxames autônomos, radares furtivos e ciberdefesa orbital." % country_name
 			}
@@ -292,7 +305,7 @@ static func _ending_metadata(ending_id: String, country_name: String) -> Diction
 			return {
 				"is_victory": true,
 				"badge_icon": "shield",
-				"badge": "VITÓRIA SOBERANA · FINAL 4/9",
+				"badge": "VITÓRIA SOBERANA · FINAL 4/10",
 				"title": "Potência da Paz Armada",
 				"narrative": "Enquanto impérios sangraram em guerras de agressão, %s ergueu-se como refúgio próspero, saudável e militarmente inviolável." % country_name
 			}
@@ -300,7 +313,7 @@ static func _ending_metadata(ending_id: String, country_name: String) -> Diction
 			return {
 				"is_victory": true,
 				"badge_icon": "sword",
-				"badge": "VITÓRIA AUTORITÁRIA · FINAL 5/9",
+				"badge": "VITÓRIA AUTORITÁRIA · FINAL 5/10",
 				"title": "Império de Ferro",
 				"narrative": "%s impôs sua vontade pela força das divisões e pelos tributos de ocupação — temido em todos os continentes sob tensão permanente." % country_name
 			}
@@ -308,7 +321,7 @@ static func _ending_metadata(ending_id: String, country_name: String) -> Diction
 			return {
 				"is_victory": false,
 				"badge_icon": "flag_white",
-				"badge": "DERROTA MILITAR · FINAL 7/9",
+				"badge": "DERROTA MILITAR · FINAL 7/10",
 				"title": "Capitulação Territorial",
 				"narrative": "Com duas frentes defensivas rompidas na mesma Era, o Alto Comando de %s foi forçado a assinar o armistício de rendição." % country_name
 			}
@@ -316,15 +329,23 @@ static func _ending_metadata(ending_id: String, country_name: String) -> Diction
 			return {
 				"is_victory": false,
 				"badge_icon": "warning",
-				"badge": "DERROTA POLÍTICA · FINAL 8/9",
+				"badge": "DERROTA POLÍTICA · FINAL 8/10",
 				"title": "Golpe de Estado",
 				"narrative": "Sem respaldo nas ruas nem lealdade no Gabinete, uma junta emergencial destituiu o comando institucional de %s." % country_name
+			}
+		"defeat_nuclear_war":
+			return {
+				"is_victory": false,
+				"badge_icon": "warning",
+				"badge": "GUERRA TOTAL · FINAL 10/10",
+				"title": "O Último Dia",
+				"narrative": "Uma potência lançou, e todas responderam. Em poucas horas não havia mais fronteiras para defender, nem %s, nem ninguém para contar a história." % country_name
 			}
 		"defeat_bankruptcy":
 			return {
 				"is_victory": false,
 				"badge_icon": "trend_down",
-				"badge": "DERROTA FISCAL · FINAL 9/9",
+				"badge": "DERROTA FISCAL · FINAL 9/10",
 				"title": "Falência Soberana",
 				"narrative": "O colapso prolongado do Tesouro paralisou siderúrgicas, cadeias de suprimento e forças armadas de %s, encerrando o governo." % country_name
 			}
@@ -332,7 +353,7 @@ static func _ending_metadata(ending_id: String, country_name: String) -> Diction
 			return {
 				"is_victory": true,
 				"badge_icon": "medal",
-				"badge": "VITÓRIA HISTÓRICA · FINAL 6/9",
+				"badge": "VITÓRIA HISTÓRICA · FINAL 6/10",
 				"title": "Sobrevivente da História",
 				"narrative": "Entre crises mundiais, corridas armamentistas e reviravoltas inesperadas, %s atravessou de pé nove décadas de história." % country_name
 			}

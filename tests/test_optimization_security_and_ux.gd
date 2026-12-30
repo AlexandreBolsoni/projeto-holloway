@@ -165,6 +165,26 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 
 	# 5. Live Scene Verification: Compact 128KB ID Grid, Baked Blue Edges, Free Vertical Pan, 1:1 3D Anchoring,
 	#    Liquid Glass BackBufferCopy + Borderless Cards, 3-SubViewport Gating, Separated Pause/Speed & Complete Glossary!
+	# Atrás da animação de abertura nada em 3D pode ser desenhado (no Android isso parava a abertura).
+	var behind: Control = MainScene.instantiate() as Control
+	behind.set_meta("behind_boot", true)
+	tree.root.add_child(behind)
+	var drew_hidden: bool = false
+	for _i: int in range(60):
+		if bool(behind.get("is_shell_ready")):
+			break
+		var hidden_ws: Control = behind.get_node_or_null("GameShell/Stage/WorkshopTab") as Control
+		if hidden_ws != null and bool(hidden_ws.call("is_hangar_active")):
+			drew_hidden = true
+		var hidden_map: Node = behind.get("_world_map") as Node
+		if hidden_map != null and bool(hidden_map.get("_rendering_active")):
+			drew_hidden = true
+		await tree.process_frame
+	t.assert_true(bool(behind.get("is_shell_ready")), "As telas devem terminar de montar atrás da abertura")
+	t.assert_false(drew_hidden, "Oficina e mapa não podem desenhar enquanto a abertura está na tela")
+	behind.queue_free()
+	await tree.process_frame
+
 	var main: Control = MainScene.instantiate() as Control
 	tree.root.add_child(main)
 	await tree.process_frame
@@ -191,11 +211,16 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_eq(str(world_map.call("pick_country_at_pixel", Vector2(727.0, 635.0))), "bra", "Grade compacta 128 KB deve identificar o Brasil com precisão")
 	t.assert_eq(str(world_map.call("pick_country_at_pixel", Vector2(1805.0, 326.0))), "jpn", "Grade compacta 128 KB deve identificar o Japão com precisão")
 
-	# TitleScreen Credits & Clean Footer check (v0.7.0 + Alexandre Hackbardt Bolsoni, zero generic technical tagline)
+	# Versão e créditos ficam na tela Sobre; o menu fica limpo
 	var title_screen: Control = main.get_node("TitleScreen") as Control
 	var title_txt: String = _collect_all_label_text(title_screen)
-	t.assert_contains(title_txt, "v1.1.1", "Menu Inicial deve exibir a versão v1.1.1")
-	t.assert_contains(title_txt, "Alexandre Hackbardt Bolsoni", "Menu Inicial deve creditar o desenvolvedor Alexandre Hackbardt Bolsoni")
+	main.call("_open_about_licenses_modal")
+	var about_txt: String = _collect_all_label_text(main.get("_about_licenses_modal") as Control)
+	(main.get("_about_licenses_modal") as Control).call("open_page", "credits")
+	about_txt += _collect_all_label_text(main.get("_about_licenses_modal") as Control)
+	(main.get("_about_licenses_modal") as Control).call("close_modal")
+	t.assert_contains(about_txt, "1.2.0", "A tela Sobre deve exibir a versão v1.2.0")
+	t.assert_contains(about_txt, "Alexandre Hackbardt Bolsoni", "A tela Sobre deve creditar Alexandre Hackbardt Bolsoni")
 	t.assert_true(title_txt.find("100% OFFLINE") == -1 and title_txt.find("SIMULAÇÃO DETERMINÍSTICA") == -1, "Menu Inicial não deve mais exibir textos técnicos genéricos")
 
 	# Verify baked Blue channel edges in world_id_map.png
@@ -222,51 +247,33 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_eq(map_vp.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "Na aba Mapa, SubViewport do Mapa deve estar UPDATE_ALWAYS")
 	t.assert_false(bool(workshop_tab.call("is_hangar_active")), "Na aba Mapa, Hangar 3D deve permanecer desativado (0.0 ms)")
 
-	# Liquid Glass BackBufferCopy + Borderless Materials
-	var bb: Node = main.get_node_or_null("GameShell/LiquidGlassBackBuffer")
-	t.assert_true(bb is BackBufferCopy, "GameShell deve possuir BackBufferCopy compartilhado para o Liquid Glass")
-	var top_hud: PanelContainer = main.get_node("GameShell/TopHud") as PanelContainer
+	# Vidro líquido saiu do layout novo: nenhuma cópia de tela por quadro
+	t.assert_true(main.get_node_or_null("GameShell/LiquidGlassBackBuffer") == null, "Mapa não usa mais BackBufferCopy")
 	var bottom_nav: PanelContainer = main.get_node("GameShell/BottomNav") as PanelContainer
 	var map_tab: PanelContainer = main.find_child("MapTab", true, false) as PanelContainer
-	t.assert_true(top_hud.material is ShaderMaterial, "TopHud deve aplicar ShaderMaterial Liquid Glass")
-	t.assert_true(bottom_nav.material is ShaderMaterial, "BottomNav deve aplicar ShaderMaterial Liquid Glass")
-	t.assert_true(map_tab.material is ShaderMaterial, "MapTab deve aplicar ShaderMaterial Liquid Glass")
-	var map_sb: StyleBoxFlat = map_tab.get_theme_stylebox("panel") as StyleBoxFlat
-	t.assert_eq(map_sb.border_width_left + map_sb.border_width_top + map_sb.border_width_right + map_sb.border_width_bottom, 0, "Cartões Liquid Glass devem ter 0px de borda rígida")
 
-	# Separated Pause (Phosphor Play/Pause SVG icon) and Speed ([1x/5x/10x]) buttons + aligned TopHud metrics!
-	var pause_btn: Button = top_hud.find_child("PauseToggleButton", true, false) as Button
-	var speed_btn: Button = top_hud.find_child("TimeSpeedButton", true, false) as Button
-	t.assert_true(pause_btn != null and speed_btn != null, "TopHud deve separar PauseToggleButton e TimeSpeedButton")
-	t.assert_true(pause_btn.icon != null and pause_btn.text.is_empty(), "Botão de Pausa deve usar ícone vetorial Phosphor SVG (sem emoji em texto)")
-	speed_btn.pressed.emit() # 1x -> 5x while still paused!
-	t.assert_eq(speed_btn.text, "5x", "Botão de Velocidade deve mudar 1x -> 5x independentemente da Pausa")
-	t.assert_true(bool(top_hud.call("is_clock_paused")), "Pausa deve permanecer pausada ao trocar velocidade")
-	pause_btn.pressed.emit() # Play!
-	t.assert_false(bool(top_hud.call("is_clock_paused")), "Tocar em Play deve ativar o relógio preservando 5x")
-	t.assert_eq(speed_btn.text, "5x", "Velocidade 5x deve ser mantida após retomar da pausa")
-	pause_btn.pressed.emit() # Pause back
-
-	# Verify exact horizontal/vertical alignment of TopHud metric icon + caption row
-	for seg_name: String in ["HudSeg_TENSAO", "HudSeg_CAIXA", "HudSeg_APROV", "HudSeg_ESTADO"]:
-		var seg_node: Control = top_hud.find_child(seg_name, true, false) as Control
-		t.assert_true(seg_node != null, "TopHud deve conter segmento alinhado %s" % seg_name)
-		if seg_node != null:
-			var ic_r: Control = seg_node.find_child("MetricIcon", true, false) as Control
-			var cap_l: Control = seg_node.find_child("CaptionLabel", true, false) as Control
-			t.assert_true(ic_r != null and cap_l != null, "%s deve possuir MetricIcon e CaptionLabel alinhados" % seg_name)
-			if ic_r != null and cap_l != null:
-				var ic_cy: float = ic_r.get_global_rect().get_center().y
-				var cap_cy: float = cap_l.get_global_rect().get_center().y
-				t.assert_true(absf(ic_cy - cap_cy) <= 3.0, "%s: ícone e legenda devem ficar centralizados no mesmo eixo vertical (diff=%.1f px)" % [seg_name, absf(ic_cy - cap_cy)])
+	# Botão do tempo no meio da barra e bolha de velocidade, que some com o tempo parado
+	var pause_btn: Button = bottom_nav.find_child("PauseToggleButton", true, false) as Button
+	var speed_btn: Button = bottom_nav.find_child("TimeSpeedButton", true, false) as Button
+	t.assert_true(pause_btn != null and speed_btn != null, "Barra de baixo tem o botão do tempo e a bolha de velocidade")
+	t.assert_true(pause_btn.icon != null and pause_btn.text.is_empty(), "Botão do tempo usa só o desenho")
+	if not bool(bottom_nav.call("is_clock_paused")):
+		pause_btn.pressed.emit()
+	t.assert_true(bool(bottom_nav.call("is_clock_paused")) and not speed_btn.visible, "Tempo parado esconde a bolha")
+	pause_btn.pressed.emit()
+	t.assert_true(not bool(bottom_nav.call("is_clock_paused")) and speed_btn.visible, "Tempo correndo mostra a bolha")
+	speed_btn.pressed.emit()
+	t.assert_eq(speed_btn.text, "5x", "Tocar na bolha muda de 1x para 5x")
+	pause_btn.pressed.emit()
+	pause_btn.pressed.emit()
+	t.assert_eq(speed_btn.text, "5x", "A velocidade é mantida depois da pausa")
+	pause_btn.pressed.emit()
 
 	# Zero-Copy Liquid Glass disables BackBufferCopy completely in Ultra-Leve / Eco modes!
 	main.call("_apply_performance_specs", PerformanceManagerScript.get_tier_specs("ultra_light"))
 	t.assert_true(HollowayThemeScript.is_liquid_glass_zero_copy(), "Ultra-Leve deve trocar materiais para Liquid Glass Zero-Copy")
-	t.assert_eq((bb as BackBufferCopy).copy_mode, BackBufferCopy.COPY_MODE_DISABLED, "Ultra-Leve deve desativar BackBufferCopy completamente (0 tile-flush)")
 	main.call("_apply_performance_specs", PerformanceManagerScript.get_tier_specs("balanced"))
 	t.assert_false(HollowayThemeScript.is_liquid_glass_zero_copy(), "Equilibrado deve restaurar Liquid Glass refrativo")
-	t.assert_eq((bb as BackBufferCopy).copy_mode, BackBufferCopy.COPY_MODE_VIEWPORT, "Equilibrado no Mapa deve reativar BackBufferCopy")
 
 	# Free Vertical Pan & 1:1 3D Camera Anchoring
 	var cam2d: Camera2D = world_map.get("_camera_2d") as Camera2D
@@ -297,6 +304,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_eq(map_vp.render_target_update_mode, SubViewport.UPDATE_DISABLED, "Na aba País, SubViewport do Mapa deve congelar em UPDATE_DISABLED")
 	t.assert_false(bool(workshop_tab.call("is_hangar_active")), "Na aba País, Hangar 3D deve ficar desativado")
 	var country_tab: Control = main.get_node("GameShell/Stage/CountryTab") as Control
+	country_tab.call("open_page", "resources")
 	t.assert_true(country_tab.find_child("OilIndustryCard", true, false) != null, "CountryTab deve exibir o cartão Indústria Petrolífera Nacional")
 
 	# Switch to WorkshopTab -> Map stays frozen, Hangar 3D wakes up!
@@ -312,15 +320,19 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	var help_sheet: Control = main.get_node("HelpLayer/GlobalHelpBottomSheet") as Control
 	t.assert_true(help_sheet.visible, "Glossário completo deve abrir no GlobalHelpBottomSheet")
 	var glossary_txt: String = _collect_all_label_text(help_sheet)
-	for kw: String in ["$ mil", "$ M", "$ B", "MIN", "PET", "ALI", "P&D", "CORRIDA", "CIBER", "Espionagem", "Indústria Petrolífera", "ENVIAR OFENSIVA"]:
-		t.assert_contains(glossary_txt, kw, "Glossário completo deve explicar claramente '%s'" % kw)
+	for kw: String in ["minério", "petróleo", "alimentos", "pesquisa", "dinheiro", "espionagem", "divisões", "ministro", "crise"]:
+		t.assert_contains(glossary_txt.to_lower(), kw, "Como jogar deve explicar '%s'" % kw)
 	help_sheet.call("close_sheet")
 
 	# SettingsModal 6 Performance Presets check (including Ultra-Leve 2 GB RAM)
 	var settings_modal: Control = main.get_node("SettingsLayer/SettingsModal") as Control
 	settings_modal.call("open_modal", main.get("settings"), null, TEST_SEC_SETTINGS, TEST_SEC_SAVE)
-	for preset_id: String in ["auto", "ultra_light", "eco", "balanced", "high", "ultra"]:
-		t.assert_true(settings_modal.find_child("PerfPreset_" + preset_id, true, false) != null, "SettingsModal deve exibir botão de performance '%s'" % preset_id)
+	for preset_id: String in ["auto", "eco", "balanced", "high"]:
+		t.assert_true(settings_modal.find_child("PerfPreset_" + preset_id, true, false) != null, "Ajustes deve ter a qualidade '%s'" % preset_id)
+	settings_modal.call("_set_quality", "eco")
+	t.assert_true(settings_modal.find_child("PerfPreset_ultra_light", true, false) != null, "Qualidade leve oferece o modo de pouca memória")
+	settings_modal.call("_set_quality", "high")
+	t.assert_true(settings_modal.find_child("PerfPreset_ultra", true, false) != null, "Qualidade alta oferece o máximo")
 	settings_modal.call("close_modal")
 
 	for cp: String in [TEST_SEC_SETTINGS, "user://settings.json"]:

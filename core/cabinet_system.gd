@@ -230,19 +230,19 @@ static func analyze_global_context(state: RefCounted, _catalog: RefCounted = nul
 		pressure_label = "MODERADA"
 
 	var summary_parts: Array[String] = []
-	summary_parts.append("Tensão Global %.0f/100 (Pressão Externa: %s)" % [tension, pressure_label])
+	summary_parts.append("Tensão mundial em %.0f, com pressão %s" % [tension, pressure_label.to_lower()])
 	if player_fronts > 0:
-		summary_parts.append("%d frente(s) de guerra ativa(s)" % player_fronts)
+		summary_parts.append("%d %s" % [player_fronts, "guerra aberta" if player_fronts == 1 else "guerras abertas"])
 	elif world_wars > 0:
-		summary_parts.append("%d guerra(s) em curso entre potências" % world_wars)
+		summary_parts.append("%d %s entre outros países" % [world_wars, "guerra" if world_wars == 1 else "guerras"])
 	if hostile_cnt > 0:
-		summary_parts.append("%d potência(s) hostis" % hostile_cnt)
+		summary_parts.append("%d %s" % [hostile_cnt, "país hostil" if hostile_cnt == 1 else "países hostis"])
 	if health_avg < 52.0:
-		summary_parts.append("infraestrutura sanitária vulnerável")
+		summary_parts.append("saúde e saneamento fracos")
 	if treasury < 60.0:
-		summary_parts.append("tesouro apertado")
+		summary_parts.append("caixa apertado")
 	if state.era >= 2:
-		summary_parts.append("corrida científica da Era %d" % state.era)
+		summary_parts.append("corrida por pesquisa")
 
 	return {
 		"primary_tag": primary_tag,
@@ -252,7 +252,7 @@ static func analyze_global_context(state: RefCounted, _catalog: RefCounted = nul
 		"world_wars": world_wars,
 		"player_fronts": player_fronts,
 		"global_tension": tension,
-		"summary_pt": " · ".join(PackedStringArray(summary_parts)) + "."
+		"summary_pt": ", ".join(PackedStringArray(summary_parts)) + "."
 	}
 
 

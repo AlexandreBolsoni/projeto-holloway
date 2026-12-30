@@ -12,6 +12,28 @@ const OIL_UPGRADE_COSTS: Array[float] = [45.0, 75.0, 115.0]
 const OIL_UPGRADE_BONUS: Array[float] = [0.0, 3.0, 6.0, 10.0]
 
 
+## Quanto cada recurso muda em um turno: o que os territórios produzem menos o que tropas e fábricas gastam.
+## Território ocupado rende 65%.
+static func compute_resource_change(state: RefCounted, country_id: String) -> Dictionary:
+	var n: Dictionary = state.nations.get(country_id, {}) as Dictionary
+	var ro: Dictionary = n.get("resource_output", {}) as Dictionary
+	var divs: float = float(n.get("divisions", 5))
+	var gain: Dictionary = {"ore": 0.0, "oil": 0.0, "food": 0.0}
+	for tid: String in state.get_owned_territories(country_id):
+		var t_ro: Dictionary = (state.nations.get(tid, {}) as Dictionary).get("resource_output", ro) as Dictionary
+		var mult: float = 1.0 if tid == country_id else 0.65
+		gain["ore"] += float(t_ro.get("ore", 8.0)) * mult
+		gain["oil"] += float(t_ro.get("oil", 6.0)) * mult
+		gain["food"] += float(t_ro.get("food", 10.0)) * mult
+	if country_id == state.player_country_id and state.oil_industry_level > 0:
+		gain["oil"] += OIL_UPGRADE_BONUS[clampi(state.oil_industry_level, 0, 3)]
+	return {
+		"ore": gain["ore"] - divs * 0.4 - float(n.get("industry", 50.0)) * 0.08,
+		"oil": gain["oil"] - divs * 0.55,
+		"food": gain["food"] - divs * 0.65
+	}
+
+
 static func preview_player_economy(state: RefCounted) -> Dictionary:
 	if state == null or not state.nations.has(state.player_country_id):
 		return {"gross_revenue": 0.0, "upkeep": 0.0, "overextension": 0.0, "net_treasury": 0.0, "research_points_gain": 0.0}
@@ -304,6 +326,14 @@ static func evaluate_design(
 			str(slot_parts.get("engine", "")),
 			str(slot_parts.get("avionics", "")),
 			str(slot_parts.get("payload", "")),
+			ind, res, catalog, comp_red
+		)
+	elif vehicle_type == "helicopter":
+		raw = WeaponDesignerScript.evaluate_helicopter_design(
+			str(slot_parts.get("fuselage", "")),
+			str(slot_parts.get("rotor", "")),
+			str(slot_parts.get("engine", "")),
+			str(slot_parts.get("mission", "")),
 			ind, res, catalog, comp_red
 		)
 	elif vehicle_type == "ship":

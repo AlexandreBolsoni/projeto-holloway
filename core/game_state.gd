@@ -1,10 +1,12 @@
 class_name GameState
 extends RefCounted
 
+const HelicopterProgramScript = preload("res://core/helicopter_program.gd")
 const CatalogLoaderScript = preload("res://core/catalog_loader.gd")
 const SeededRngScript = preload("res://core/seeded_rng.gd")
 const DifficultyConfigScript = preload("res://core/difficulty_config.gd")
 const AlternateHistoryDirectorScript = preload("res://core/alternate_history_director.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 
 const MINISTRIES: Array[String] = ["defense", "economy", "health", "science"]
 
@@ -121,6 +123,8 @@ var bloc_alignment_support: Dictionary = {
 var cold_war_poles: Dictionary = {}
 var arms_race_index: float = 0.0
 var espionage_level: float = 20.0
+var nuclear_clock: float = 0.0
+var nuclear_countdown: int = 0
 var cyber_defense_level: float = 25.0
 var era_history: Array = []
 var campaign_promises: Array = []
@@ -132,6 +136,8 @@ var active_diplomatic_mission: Variant = null
 var last_diplomatic_outcome: Variant = null
 var secret_pacts: Dictionary = {}
 var conquered_tributes: Dictionary = {}
+var military_access_authorizations: Array = []
+var next_access_seq: int = 1
 var pending_random_event: Variant = null
 var seen_random_event_ids: Array = []
 var random_event_cooldown_weeks: int = 4
@@ -310,6 +316,8 @@ static func create_new(
 	gs.cold_war_poles = {}
 	gs.arms_race_index = 0.0
 	gs.espionage_level = 20.0
+	gs.nuclear_clock = 0.0
+	gs.nuclear_countdown = 0
 	gs.cyber_defense_level = 25.0
 	gs.era_history = []
 
@@ -328,12 +336,14 @@ static func create_new(
 		"research_points": 20.0,
 		"population_index": float(stats.get("population_index", 50.0)),
 		"divisions": int(stats.get("divisions", 4)),
+		"is_coastal": bool(country.get("is_coastal", true)),
 		"stockpile": {
 			"ore": roundf(float(output.get("ore", 10.0)) * 2.6),
 			"oil": roundf(float(output.get("oil", 6.0)) * 2.6),
 			"food": roundf(float(output.get("food", 10.0)) * 2.8)
 		}
 	}
+	MilitaryOobSystemScript.ensure_nation_oob(gs.nation, country_id, "story_mode", bool(country.get("is_coastal", true)), {}, [], false, 1)
 
 	gs.budget = {
 		"defense": 25,
@@ -638,6 +648,8 @@ func to_dict() -> Dictionary:
 		"cold_war_poles": cold_war_poles.duplicate(true),
 		"arms_race_index": arms_race_index,
 		"espionage_level": espionage_level,
+		"nuclear_clock": nuclear_clock,
+		"nuclear_countdown": nuclear_countdown,
 		"cyber_defense_level": cyber_defense_level,
 		"era_history": era_history.duplicate(true),
 		"campaign_promises": campaign_promises.duplicate(true),
@@ -708,7 +720,9 @@ func to_dict() -> Dictionary:
 		"next_blueprint_seq": next_blueprint_seq,
 		"next_order_seq": next_order_seq,
 		"next_front_seq": next_front_seq,
-		"next_ai_war_seq": next_ai_war_seq
+		"next_ai_war_seq": next_ai_war_seq,
+		"military_access_authorizations": military_access_authorizations.duplicate(true),
+		"next_access_seq": next_access_seq
 	}
 
 
@@ -775,6 +789,8 @@ static func from_dict(data: Dictionary) -> RefCounted:
 		"level": clampi(int(raw_bas.get("level", 0)), 0, 2)
 	}
 	gs.cold_war_poles = (data.get("cold_war_poles", {}) as Dictionary).duplicate(true)
+	gs.nuclear_clock = _safe_float(data.get("nuclear_clock", 0.0), 0.0, 0.0, 100.0)
+	gs.nuclear_countdown = clampi(int(data.get("nuclear_countdown", 0)), 0, 3)
 	gs.arms_race_index = _safe_float(data.get("arms_race_index", 0.0), 0.0, 0.0, 100.0)
 	gs.espionage_level = _safe_float(data.get("espionage_level", 20.0), 20.0, 0.0, 100.0)
 	gs.cyber_defense_level = _safe_float(data.get("cyber_defense_level", 25.0), 25.0, 0.0, 100.0)
@@ -789,6 +805,8 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	gs.last_diplomatic_outcome = (ldo_var as Dictionary).duplicate(true) if typeof(ldo_var) == TYPE_DICTIONARY else null
 	gs.secret_pacts = (data.get("secret_pacts", {}) as Dictionary).duplicate(true)
 	gs.conquered_tributes = (data.get("conquered_tributes", {}) as Dictionary).duplicate(true)
+	gs.military_access_authorizations = _dup_array(data.get("military_access_authorizations", []))
+	gs.next_access_seq = maxi(1, int(data.get("next_access_seq", 1)))
 
 	var pre_var: Variant = data.get("pending_random_event", null)
 	gs.pending_random_event = (pre_var as Dictionary).duplicate(true) if typeof(pre_var) == TYPE_DICTIONARY else null
@@ -876,6 +894,8 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	stock_d["oil"] = _safe_float(stock_d.get("oil", 0.0), 0.0, 0.0, 99999.0)
 	stock_d["food"] = _safe_float(stock_d.get("food", 0.0), 0.0, 0.0, 99999.0)
 	gs.nation["stockpile"] = stock_d
+	var is_c_loaded: bool = bool(gs.nation.get("is_coastal", gs.player_country_id != "che" and gs.player_country_id != "bol"))
+	MilitaryOobSystemScript.ensure_nation_oob(gs.nation, gs.player_country_id, "story_mode", is_c_loaded, {}, [], true, gs.era)
 
 	# Sanitize budget so 4 sectors are always valid ints summing to exactly 100%
 	var raw_bud: Dictionary = (data.get("budget", {}) as Dictionary).duplicate(true)
@@ -915,6 +935,7 @@ static func from_dict(data: Dictionary) -> RefCounted:
 	if typeof(raw_unlocked) == TYPE_ARRAY:
 		for item: Variant in (raw_unlocked as Array):
 			gs.unlocked_part_ids.append(str(item))
+	HelicopterProgramScript.grant_starter_parts(gs.unlocked_part_ids)
 
 	gs.blueprints = _dup_array(data.get("blueprints", []))
 	for i: int in range(gs.blueprints.size()):

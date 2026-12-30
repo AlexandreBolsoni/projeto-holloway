@@ -26,7 +26,7 @@
       "Alta competência operacional (78) e boa lealdade"
     ],
     "cons": [
-      "Salário elevado ($ 8M/turno)",
+      "Salário elevado ($ 8M por turno)",
       "Engajamento popular apenas mediano (58)"
     ],
     "ideal_contexts": [
@@ -100,7 +100,7 @@
     ],
     "cons": [
       "Lealdade frágil (54) e baixo apoio popular (44)",
-      "Salário muito alto ($ 10M/turno) pressiona o Tesouro"
+      "Salário muito alto ($ 10M por turno) pressiona o Tesouro"
     ],
     "ideal_contexts": [
       "active_war"
@@ -130,7 +130,7 @@
     ],
     "education": "Instituto de Estratégia Nacional · Dissuasão Assimétrica e Defesa Civil",
     "pros": [
-      "Mais barata da pasta ($ 5.5M/T) com ótimo engajamento (76) e lealdade (82)",
+      "Mais barata da pasta ($ 5,5M por turno) com ótimo engajamento (76) e lealdade (82)",
       "Alivia tensão política interna e protege o caixa"
     ],
     "cons": [
@@ -171,7 +171,7 @@
       "Sustenta fábricas da Oficina e produção de veículos em massa"
     ],
     "cons": [
-      "Salário elevado ($ 8M/turno)",
+      "Salário elevado ($ 8M por turno)",
       "Engajamento popular moderado (54)"
     ],
     "ideal_contexts": [
@@ -241,7 +241,7 @@
     "education": "Ciências Sociais e Administração Pública · Articulação Sindical",
     "pros": [
       "Altíssimo engajamento popular (82) eleva aprovação todo turno",
-      "Salário econômico ($ 6.5M/T) e lealdade sólida (74)"
+      "Salário econômico ($ 6,5M por turno) e lealdade sólida (74)"
     ],
     "cons": [
       "Competência industrial moderada (68) e bônus modesto (+7%)",
@@ -281,7 +281,7 @@
       "Alavanca superávit rápido em economias exportadoras"
     ],
     "cons": [
-      "Maior salário do gabinete ($ 10.5M/T) e lealdade baixa (56)",
+      "Maior salário do gabinete ($ 10,5M por turno) e lealdade baixa (56)",
       "Apoio popular fraco (48) exige orçamento constante na Indústria"
     ],
     "ideal_contexts": [
@@ -317,7 +317,7 @@
       "Alto engajamento popular (74) e boa lealdade (76)"
     ],
     "cons": [
-      "Salário intermediário-alto ($ 7M/turno)",
+      "Salário intermediário-alto ($ 7M por turno)",
       "Menor especialização específica em hospitais de frente de batalha"
     ],
     "ideal_contexts": [
@@ -350,7 +350,7 @@
     "education": "Medicina Militar · Cirurgia de Campanha e Defesa Civil",
     "pros": [
       "Lealdade exemplar (84) e ótimo desempenho sob esforço de guerra",
-      "Custo equilibrado ($ 6.5M/T) e sólida competência (76)"
+      "Custo equilibrado ($ 6,5M por turno) e sólida competência (76)"
     ],
     "cons": [
       "Engajamento popular mediano (62)",
@@ -387,7 +387,7 @@
     "education": "Saúde Coletiva · Políticas Sociais e Rede Comunitária",
     "pros": [
       "Maior engajamento popular de todo o gabinete (86)!",
-      "Salário baixíssimo ($ 5.5M/T) com lealdade elevada (80)"
+      "Salário baixíssimo ($ 5,5M por turno) com lealdade elevada (80)"
     ],
     "cons": [
       "Competência técnica menor (68) para crises sanitárias severas",
@@ -428,7 +428,7 @@
     ],
     "cons": [
       "Baixo engajamento popular (45) e lealdade sensível (62)",
-      "Salário caro ($ 9M/turno)"
+      "Salário caro ($ 9M por turno)"
     ],
     "ideal_contexts": [
       "health_emergency"
@@ -462,7 +462,7 @@
       "Acelera o desbloqueio de armamentos de combate na Oficina"
     ],
     "cons": [
-      "Salário alto ($ 8M/turno)",
+      "Salário alto ($ 8M por turno)",
       "Engajamento popular discreto (54)"
     ],
     "ideal_contexts": [
@@ -499,7 +499,7 @@
       "Altíssima competência científica (85) e +14% P&D"
     ],
     "cons": [
-      "Salário alto ($ 9.5M/turno) pesa no Tesouro inicial",
+      "Salário alto ($ 9,5M por turno) pesa no Tesouro inicial",
       "Engajamento popular moderado (60)"
     ],
     "ideal_contexts": [
@@ -533,7 +533,7 @@
     "education": "Matemática Aplicada · Criptografia, Radares e Sinais",
     "pros": [
       "Lealdade mais alta de todo o catálogo (88) — zero risco de motim",
-      "Custo equilibrado ($ 7M/T) e forte estabilidade na Guerra Fria"
+      "Custo equilibrado ($ 7M por turno) e forte estabilidade na Guerra Fria"
     ],
     "cons": [
       "Engajamento popular baixo (52)",
@@ -568,7 +568,7 @@
     ],
     "education": "Gestão Científica Universitária · Pesquisa Civil-Militar Dual",
     "pros": [
-      "Mais econômica da Ciência ($ 6M/T) com ótimo engajamento (76) e lealdade (78)",
+      "Mais econômica da Ciência ($ 6M por turno) com ótimo engajamento (76) e lealdade (78)",
       "Mantém pesquisa crescendo sem sufocar o orçamento"
     ],
     "cons": [

@@ -195,7 +195,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	var host: Control = Control.new()
 	host.size = Vector2(1080, 1920)
 	tree.root.add_child(host)
-	var modal: ColorRect = LegacyHallModalScript.new()
+	var modal: Control = LegacyHallModalScript.new()
 	host.add_child(modal)
 	await tree.process_frame
 	modal.call("open_modal", reloaded_prof, null)

@@ -288,22 +288,18 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	w_ui.size = Vector2(1080.0, 1600.0)
 	ws.era = 3
 	w_ui.refresh(ws, catalog, null)
+	w_ui.open_page(str((w_ui.find_children("SlotRow_*", "", true, false)[0] as Node).name).trim_prefix("SlotRow_"))
 	await tree.process_frame
-	var pg_lbl: Node = w_ui.find_child("SlotPageLabel", true, false)
-	t.assert_true(pg_lbl != null and (pg_lbl as Label).text.contains("Pág 1/3"),
-		"v0.7: WorkshopTab pagina 12 peças da Era 3 de 4 em 4 ('Pág 1/3')")
+	t.assert_true(w_ui.find_children("PartRow_*", "", true, false).size() >= 12, "v0.7: a página de peças lista todas as opções da Era 3")
+	w_ui.open_page("production")
+	await tree.process_frame
 	var gpanel: Node = w_ui.find_child("GlobalProductionPanel", true, false)
 	t.assert_true(gpanel != null, "v0.7: WorkshopTab renderiza Painel Global de Produção consolidado")
-	w_ui.set_active_slot_page(1)
-	await tree.process_frame
-	var pg_lbl2: Node = w_ui.find_child("SlotPageLabel", true, false)
-	t.assert_true(pg_lbl2 != null and (pg_lbl2 as Label).text.contains("Pág 2/3"),
-		"v0.7: Paginação da Oficina avança corretamente para 'Pág 2/3'")
 	w_ui.queue_free()
 	await tree.process_frame
 
 	# 10. Phase 5 UI: ForceInspectorDrawer across all 4 categories + >= 22px fonts
-	var f_drawer: ColorRect = ForceInspectorDrawerScript.new()
+	var f_drawer: Control = ForceInspectorDrawerScript.new()
 	tree.root.add_child(f_drawer)
 	f_drawer.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	f_drawer.size = Vector2(1080.0, 1920.0)
@@ -365,7 +361,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_true(not str(dip_outcome.get("outcome_id", "")).is_empty(), "v0.7: Resultado diplomático possui outcome_id único")
 	t.assert_true(float(dip_outcome.get("relation_delta", 0.0)) > 0.0, "v0.7: Resultado diplomático expõe delta estruturado de relação")
 
-	var cmodal: ColorRect = CrisisModalScript.new()
+	var cmodal: Control = CrisisModalScript.new()
 	tree.root.add_child(cmodal)
 	cmodal.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	cmodal.size = Vector2(1080.0, 1920.0)
@@ -564,10 +560,10 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 			var expected_z: float = (cam2d.position.y - 512.0) * 0.01
 			t.assert_true(absf(cam3d.position.x - expected_x) < 0.01 and absf(cam3d.position.z - expected_z) < 0.01,
 				"v0.7 Mapa: Camera3D sincroniza no MESMO frame com Camera2D (zero lag de 1 frame)")
-		var arcs_root: Node3D = mini3d.get("arcs_root") as Node3D
-		if arcs_root != null and arcs_root.get_child_count() > 0:
-			var first_arc: MeshInstance3D = arcs_root.get_child(0) as MeshInstance3D
-			t.assert_true(first_arc != null and first_arc.mesh is ArrayMesh,
-				"v0.7 Mapa: linhas/arcos de rota usam fita sólida (ArrayMesh PRIMITIVE_TRIANGLES) sem flicker de linha 1px")
+		var fronts: Dictionary = mini3d.get("battlefront").call("get_front_positions") as Dictionary
+		t.assert_false(fronts.is_empty(), "v0.7 Mapa: frente ativa da campanha aparece no mapa 3D")
+		for front_id_v: Variant in fronts.keys():
+			var front_view: Dictionary = mini3d.get("battlefront").call("get_debug_view", str(front_id_v)) as Dictionary
+			t.assert_true(front_view["supply_mesh"] is PlaneMesh, "v0.7 Mapa: linha de suprimento usa fita sólida, sem flicker de linha 1px")
 	sync_map.queue_free()
 	await tree.process_frame

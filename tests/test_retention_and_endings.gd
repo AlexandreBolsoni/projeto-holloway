@@ -73,7 +73,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	# =========================================================================
 	# 2. LEGACY PROFILE MANAGER: 9 FINAIS, SILHUETAS "E SE?", MUSEU & DERROTA PRODUTIVA
 	# =========================================================================
-	t.assert_eq(LegacyProfileManagerScript.ALL_ENDINGS_CATALOG.size(), 9, "Catálogo permanente deve registrar exatamente 9 finais (6 vitórias + 3 derrotas)")
+	t.assert_eq(LegacyProfileManagerScript.ALL_ENDINGS_CATALOG.size(), 10, "Catálogo permanente deve registrar exatamente 10 finais (6 vitórias + 4 derrotas)")
 	t.assert_eq(LegacyProfileManagerScript.DECLASSIFIED_DOSSIERS.size(), 9, "Catálogo de Dossiês Desclassificados deve possuir 9 dossiês")
 
 	var fresh_prof: Dictionary = LegacyProfileManagerScript.load_profile(TEST_LEGACY_PATH)
@@ -136,7 +136,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 		var rec_all: Dictionary = EndingSystemScript.build_ending_record(vic_state, catalog, eid)
 		LegacyProfileManagerScript.record_campaign_completion(vic_state, catalog, rec_all, TEST_LEGACY_PATH)
 	var prof_full: Dictionary = LegacyProfileManagerScript.load_profile(TEST_LEGACY_PATH)
-	t.assert_eq((prof_full.get("unlocked_endings", {}) as Dictionary).size(), 9, "Todos os 9 finais devem persistir simultaneamente em profile_legacy.json")
+	t.assert_eq((prof_full.get("unlocked_endings", {}) as Dictionary).size(), 10, "Todos os 10 finais devem persistir simultaneamente em profile_legacy.json")
 
 	# =========================================================================
 	# 3. MASTERY LADDER 1-10 REAL SIMULATION EFFECTS + HIDDEN UI IN NATION SELECT
@@ -226,22 +226,23 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	host.add_child(ns)
 	await tree.process_frame
 	ns.call("populate", catalog, false, null, {"highest_mastery_unlocked": 0, "declassified_dossiers": []})
-	var m_box: Control = ns.find_child("MasterySelectorBox", true, false) as Control
-	t.assert_true(m_box != null and not m_box.visible, "Quarta Estrela (Maestria) DEVE ficar invisível antes da 1ª vitória")
+	ns.call("open_page", "setup")
+	t.assert_true(ns.find_child("MasterySelectorBox", true, false) == null, "Quarta Estrela (Maestria) DEVE ficar invisível antes da 1ª vitória")
 	ns.call("populate", catalog, false, null, prof_full)
-	t.assert_true(m_box != null and m_box.visible, "Quarta Estrela (Maestria) DEVE aparecer após desbloquear 1ª vitória")
+	ns.call("open_page", "setup")
+	t.assert_true(ns.find_child("MasterySelectorBox", true, false) != null, "Quarta Estrela (Maestria) DEVE aparecer após desbloquear 1ª vitória")
 
 	# 5B. RecapModal, LegacyHallModal, WeeklyChallengeModal & EndingEpilogueModal font audit (>= 22 px)
-	var recap_m: ColorRect = RecapModalScript.new()
+	var recap_m: Control = RecapModalScript.new()
 	recap_m.size = Vector2(1080.0, 1920.0)
 	host.add_child(recap_m)
-	var legacy_m: ColorRect = LegacyHallModalScript.new()
+	var legacy_m: Control = LegacyHallModalScript.new()
 	legacy_m.size = Vector2(1080.0, 1920.0)
 	host.add_child(legacy_m)
-	var weekly_m: ColorRect = WeeklyChallengeModalScript.new()
+	var weekly_m: Control = WeeklyChallengeModalScript.new()
 	weekly_m.size = Vector2(1080.0, 1920.0)
 	host.add_child(weekly_m)
-	var epil_m: ColorRect = EndingEpilogueModalScript.new()
+	var epil_m: Control = EndingEpilogueModalScript.new()
 	epil_m.size = Vector2(1080.0, 1920.0)
 	host.add_child(epil_m)
 	var title_v: Control = TitleScreenScript.new()
@@ -263,9 +264,6 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_eq(_count_small_fonts(title_v, 22), 0, "TitleScreen v1.0 não pode ter fontes abaixo de 22 px")
 	t.assert_eq(_count_small_fonts(ns, 22), 0, "NationSelect v1.0 não pode ter fontes abaixo de 22 px")
 
-	# TitleScreen 9:16 vertical fit check (footer must stay within 1920 px viewport!)
-	var footer: Control = title_v.find_child("TitleCreditsFooter", true, false) as Control
-	t.assert_true(footer != null and footer.get_global_rect().end.y <= 1922.0, "Rodapé da TitleScreen v1.0 deve caber perfeitamente em 9:16 (1080x1920), end.y=%.1f" % (footer.get_global_rect().end.y if footer != null else -1.0))
 
 	# =========================================================================
 	# 5C. v1.0.1 DEVICE REGRESSION CHECKS (SCROLL, HOVER, MAPTAB 50% & 2GB RAM)
@@ -336,7 +334,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	var proj_txt: String = FileAccess.get_file_as_string("res://project.godot")
 	t.assert_contains(proj_txt, "boot_splash/show_image=false", "project.godot deve ocultar a splash padrão da logo Godot")
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
-	t.assert_contains(exp_txt, "version/name=\"1.1.1\"", "export_presets.cfg deve estar configurado para versão 1.1.1")
+	t.assert_contains(exp_txt, "version/name=\"1.2.0\"", "export_presets.cfg deve estar configurado para versão 1.2.0")
 	t.assert_contains(exp_txt, "permissions/internet=false", "APK deve manter permissions/internet=false (100% offline)")
 
 	_cleanup_test_files()

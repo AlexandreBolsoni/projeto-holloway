@@ -1,11 +1,16 @@
 class_name WeaponDesigner
 extends RefCounted
 
+const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
+
+const HelicopterProgramScript = preload("res://core/helicopter_program.gd")
 const GameStateScript = preload("res://core/game_state.gd")
 
 const BASE_PRODUCTION_TURNS: int = 2
 const DOUBLED_PRODUCTION_TURNS: int = 4
 const MIN_AIRCRAFT_RANGE_KM: int = 300
+const MIN_HELICOPTER_RANGE_KM: int = 220
+const HELICOPTER_POWER_PER_TON: float = 0.8
 
 
 static func evaluate_tank_design(
@@ -205,6 +210,120 @@ static func evaluate_aircraft_design(
 	}
 
 
+static func evaluate_helicopter_design(
+	fuselage_id: String,
+	rotor_id: String,
+	engine_id: String,
+	mission_id: String,
+	industry_level: float,
+	research_level: float,
+	catalog: RefCounted,
+	complexity_reduction: int = 0
+) -> Dictionary:
+	var fuselage: Dictionary = catalog.get_part(fuselage_id)
+	var rotor: Dictionary = catalog.get_part(rotor_id)
+	var engine: Dictionary = catalog.get_part(engine_id)
+	var mission: Dictionary = catalog.get_part(mission_id)
+
+	if fuselage.is_empty() or rotor.is_empty() or engine.is_empty() or mission.is_empty():
+		return _missing_part_error("Fuselagem, Rotor, Motor e Missão")
+
+	var parts: Array = [fuselage, rotor, engine, mission]
+	var total_weight: int = _sum_int(parts, "weight")
+	var lift_capacity: int = int(rotor.get("lift_capacity", 0))
+	var engine_power: int = int(engine.get("thrust", 0))
+	var rotor_demand: int = int(rotor.get("power_demand", 0))
+	var required_power: int = ceili(float(total_weight) * HELICOPTER_POWER_PER_TON) + rotor_demand
+	var effective_range_km: int = maxi(0, _sum_int(parts, "range_km"))
+	var parts_cost: int = _sum_int(parts, "industrial_cost")
+	var total_complexity: int = maxi(0, _sum_int(parts, "complexity") - complexity_reduction)
+
+	var blocking_codes: Array[String] = []
+	var warning_codes: Array[String] = []
+	var opinions: Array[String] = []
+
+	# Regra 1: o rotor precisa sustentar o peso total em voo pairado
+	if total_weight > lift_capacity:
+		blocking_codes.append("WEIGHT_EXCEEDS_LIFT")
+		opinions.append(
+			"BLOQUEIO DE SUSTENTAÇÃO (Peso vs. Rotor): O helicóptero pesa %d t e o rotor sustenta só %d t em voo pairado. Sugestão: monte %s ou reduza a carga para %s."
+			% [
+				total_weight, lift_capacity,
+				_suggest_part_min("helicopter", "rotor", "lift_capacity", total_weight, catalog, "um rotor de maior sustentação"),
+				_suggest_part_lighter("helicopter", "mission", int(mission.get("weight", 0)), catalog, "um conjunto de missão mais leve")
+			]
+		)
+
+	# Regra 2: o motor precisa mover o peso e ainda vencer o arrasto do rotor
+	if engine_power < required_power:
+		blocking_codes.append("INSUFFICIENT_ROTOR_POWER")
+		opinions.append(
+			"BLOQUEIO DE POTÊNCIA (Motor vs. Rotor): O motor entrega %d e são necessários %d (%d do peso + %d para girar o rotor). Sugestão: instale %s ou um rotor que exija menos potência."
+			% [
+				engine_power, required_power, required_power - rotor_demand, rotor_demand,
+				_suggest_part_min("helicopter", "engine", "thrust", required_power, catalog, "um motor mais potente")
+			]
+		)
+
+	# Regra 3: alcance mínimo de operação
+	if effective_range_km < MIN_HELICOPTER_RANGE_KM:
+		blocking_codes.append("INSUFFICIENT_RANGE")
+		var missing_km: int = MIN_HELICOPTER_RANGE_KM - effective_range_km
+		opinions.append(
+			"BLOQUEIO DE ALCANCE (Combustível vs. Missão): Alcance efetivo de %d km (mínimo %d km). Sugestão: adote a fuselagem %s ou um conjunto de missão mais leve."
+			% [
+				effective_range_km, MIN_HELICOPTER_RANGE_KM,
+				_suggest_part_min("helicopter", "fuselage", "range_km", int(fuselage.get("range_km", 0)) + missing_km, catalog, "com tanques maiores")
+			]
+		)
+
+	var ind_res: Dictionary = _evaluate_industry_and_research(parts_cost, total_complexity, industry_level, research_level, warning_codes, opinions)
+	var production_turns: int = int(ind_res["production_turns"])
+	var failure_risk: int = int(ind_res["failure_risk"])
+
+	var can_build: bool = blocking_codes.is_empty()
+	if can_build and warning_codes.is_empty():
+		opinions.append(
+			"PARECER DE ASAS ROTATIVAS APROVADO: Rotor com folga (%d t / %d t), potência %d/%d e alcance de %d km. Produção em %d turnos e 0%% de risco de pane."
+			% [total_weight, lift_capacity, engine_power, required_power, effective_range_km, production_turns]
+		)
+
+	var firepower: int = _sum_int(parts, "firepower")
+	var defense: int = _sum_int(parts, "defense")
+	var stealth: int = _sum_int(parts, "stealth")
+	var cyber_bonus: int = _sum_int(parts, "cyber_bonus")
+	var mobility: int = maxi(10, int(floori(float(effective_range_km) / 24.0)) + maxi(0, engine_power - required_power))
+	var combat_score: float = roundf((0.46 * float(firepower) + 0.28 * float(defense) + 0.26 * (float(mobility) + float(stealth) * 0.9 + float(cyber_bonus) * 0.6)) * 10.0) / 10.0
+
+	return {
+		"vehicle_type": "helicopter",
+		"can_build": can_build,
+		"blocking_codes": blocking_codes,
+		"warning_codes": warning_codes,
+		"opinions": opinions,
+		"stats": {
+			"total_weight": total_weight,
+			"lift_capacity": lift_capacity,
+			"engine_thrust": engine_power,
+			"required_thrust": required_power,
+			"effective_range_km": effective_range_km,
+			"min_range_km": MIN_HELICOPTER_RANGE_KM,
+			"parts_cost": parts_cost,
+			"total_complexity": total_complexity,
+			"failure_risk": failure_risk,
+			"production_turns": production_turns,
+			"firepower": firepower,
+			"defense": defense,
+			"hp": int(fuselage.get("hp", 40)),
+			"mobility": mobility,
+			"fuel_use": int(engine.get("fuel_use", 2)),
+			"stealth": stealth,
+			"cyber_bonus": cyber_bonus,
+			"combat_score": combat_score
+		}
+	}
+
+
 static func evaluate_ship_design(
 	hull_id: String,
 	propulsion_id: String,
@@ -313,6 +432,8 @@ static func unlock_part(state: RefCounted, catalog: RefCounted, part_id: String)
 		return {"ok": false, "message": "Peça não encontrada no catálogo."}
 	if int(part.get("era_unlocked", 1)) > state.era:
 		return {"ok": false, "message": "Tecnologia exclusiva da Era %d." % int(part.get("era_unlocked", 1))}
+	if not HelicopterProgramScript.is_part_available(state, part):
+		return {"ok": false, "message": HelicopterProgramScript.locked_message()}
 	if state.unlocked_part_ids.has(part_id):
 		return {"ok": false, "message": "Esta peça já foi pesquisada."}
 	var cost: float = float(part.get("research_cost", 0))
@@ -357,10 +478,12 @@ static func create_vehicle_blueprint(
 	slot_parts: Dictionary,
 	complexity_reduction: int = 0
 ) -> Dictionary:
+	if vehicle_type == "helicopter" and not HelicopterProgramScript.is_available(state):
+		return {"ok": false, "message": HelicopterProgramScript.locked_message(), "evaluation": {}}
 	for k: String in slot_parts.keys():
 		var pid: String = str(slot_parts[k])
 		if not state.unlocked_part_ids.has(pid):
-			return {"ok": false, "message": "Peça ainda não pesquisada: %s." % pid, "evaluation": {}}
+			return {"ok": false, "message": "Peça ainda não pesquisada: %s." % str(catalog.get_part(pid).get("name", "peça desconhecida")), "evaluation": {}}
 
 	var ind_lvl: float = float(state.nation.get("industry", 40.0))
 	var res_lvl: float = float(state.nation.get("research", 35.0))
@@ -377,9 +500,33 @@ static func create_vehicle_blueprint(
 			catalog,
 			complexity_reduction
 		)
+	elif vehicle_type == "helicopter":
+		eval_result = evaluate_helicopter_design(
+			str(slot_parts.get("fuselage", "")),
+			str(slot_parts.get("rotor", "")),
+			str(slot_parts.get("engine", "")),
+			str(slot_parts.get("mission", "")),
+			ind_lvl,
+			res_lvl,
+			catalog,
+			complexity_reduction
+		)
 	elif vehicle_type == "ship":
-		var country: Dictionary = catalog.get_country(state.player_country_id)
-		var is_coastal: bool = bool(country.get("is_coastal", true))
+		var is_coastal: bool = true
+		var found_coastal_meta: bool = false
+		if "nations" in state and typeof(state.get("nations")) == TYPE_DICTIONARY:
+			var nations_d: Dictionary = state.get("nations") as Dictionary
+			if nations_d.has(state.player_country_id):
+				var nd: Dictionary = nations_d[state.player_country_id] as Dictionary
+				is_coastal = bool(nd.get("is_coastal", true))
+				found_coastal_meta = true
+		if not found_coastal_meta and "nation" in state and typeof(state.get("nation")) == TYPE_DICTIONARY and (state.get("nation") as Dictionary).has("is_coastal"):
+			is_coastal = bool((state.get("nation") as Dictionary).get("is_coastal", true))
+			found_coastal_meta = true
+		if not found_coastal_meta and catalog != null:
+			var country: Dictionary = catalog.get_country(state.player_country_id)
+			if not country.is_empty():
+				is_coastal = bool(country.get("is_coastal", true))
 		eval_result = evaluate_ship_design(
 			str(slot_parts.get("hull", "")),
 			str(slot_parts.get("propulsion", "")),
@@ -412,7 +559,7 @@ static func create_vehicle_blueprint(
 
 	var clean_name: String = GameStateScript.sanitize_display_name(blueprint_name, 32)
 	if clean_name.is_empty():
-		var prefix: String = "Blindado" if vehicle_type == "tank" else ("Aeronave" if vehicle_type == "aircraft" else "Navio")
+		var prefix: String = "Blindado" if vehicle_type == "tank" else ("Aeronave" if vehicle_type == "aircraft" else ("Helicóptero" if vehicle_type == "helicopter" else "Navio"))
 		clean_name = "%s Modelo %d" % [prefix, state.next_blueprint_seq]
 
 	var bp_id: String = "bp_%d" % state.next_blueprint_seq
@@ -490,11 +637,11 @@ static func start_production(state: RefCounted, blueprint_id: String) -> Diction
 	state.production_queue.append(order)
 	return {
 		"ok": true,
-		"message": "Linha de produção iniciada para '%s' (%d turnos · $ %.1fM/turno · Total $ %.1fM)." % [
+		"message": "Linha de produção iniciada para '%s' (%d turnos · $ %sM por turno · Total $ %sM)." % [
 			str(target_bp.get("name", "")),
 			prod_turns,
-			cost_per_turn,
-			float(breakdown["total_treasury_cost"])
+			CurrencyFormatterScript.dec(cost_per_turn),
+			CurrencyFormatterScript.dec(float(breakdown["total_treasury_cost"]))
 		],
 		"order": order
 	}
@@ -536,7 +683,7 @@ static func cancel_production_order(state: RefCounted, order_id: String) -> Dict
 				"ok": true,
 				"refund_treasury": refund_treasury,
 				"refund_ore": refund_ore,
-				"message": "Produção de '%s' cancelada. Reembolso de materiais: +$ %.1fM e +%.1f MIN." % [nm, refund_treasury, refund_ore]
+				"message": "Produção de '%s' cancelada. Reembolso de materiais: +$ %sM e +%s de minério." % [nm, CurrencyFormatterScript.dec(refund_treasury), CurrencyFormatterScript.dec(refund_ore)]
 			}
 	return {"ok": false, "message": "Ordem de produção não encontrada."}
 
@@ -583,8 +730,8 @@ static func retire_obsolete_units(state: RefCounted, blueprint_id: String, quant
 				"ok": true,
 				"retired_count": actual,
 				"ore_recovered": ore_back,
-				"message": "%d unidade(s) de '%s' aposentada(s): manutenção/petróleo reduzidos e +%.1f MIN reciclado." % [
-					actual, str(bp.get("name", "")), ore_back
+				"message": "%d unidade(s) de '%s' aposentada(s): manutenção/petróleo reduzidos e +%s de minério reciclado." % [
+					actual, str(bp.get("name", "")), CurrencyFormatterScript.dec(ore_back)
 				]
 			}
 	return {"ok": false, "message": "Projeto não encontrado."}
@@ -640,8 +787,8 @@ static func export_obsolete_units(
 				"buyer_id": chosen_buyer,
 				"buyer_name": buyer_name,
 				"revenue": revenue,
-				"message": "%d unidade(s) de '%s' vendida(s) para %s: +$ %.1fM no Tesouro e +%d relação diplomática!" % [
-					actual, str(bp.get("name", "")), buyer_name, revenue, 4 * actual
+				"message": "%d unidade(s) de '%s' vendida(s) para %s: +$ %sM no Tesouro e +%d relação diplomática!" % [
+					actual, str(bp.get("name", "")), buyer_name, CurrencyFormatterScript.dec(revenue), 4 * actual
 				]
 			}
 	return {"ok": false, "message": "Projeto não encontrado."}

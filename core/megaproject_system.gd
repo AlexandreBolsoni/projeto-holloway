@@ -355,7 +355,7 @@ static func export_empire_summary_to_file(
 	DirAccess.make_dir_recursive_absolute(abs_dir)
 	var f: FileAccess = FileAccess.open(target_path, FileAccess.WRITE)
 	if f == null:
-		return {"ok": false, "message": "Não foi possível gravar dossiê em %s." % target_path}
+		return {"ok": false, "message": "Não foi possível gravar o resumo neste aparelho."}
 	f.store_string(JSON.stringify(summary, "\t"))
 	f.flush()
 	f.close()
@@ -365,5 +365,5 @@ static func export_empire_summary_to_file(
 		"path": target_path,
 		"summary": summary,
 		"formatted_text": str(summary.get("formatted_text", "")),
-		"message": "Resumo do Império exportado com sucesso em %s!" % target_path
+		"message": "Resumo do Império guardado neste aparelho, em %s." % target_path.get_file()
 	}

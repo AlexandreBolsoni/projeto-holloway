@@ -35,5 +35,10 @@ static func fmt(amount_millions: float, show_sign: bool = false, force_int_milli
 	return "%s$ %sM" % [sign_prefix, m_str]
 
 
+## Número com uma casa e vírgula, como se escreve em português ("+2,5").
+static func dec(value: float, show_sign: bool = false) -> String:
+	return (("%+.1f" if show_sign else "%.1f") % value).replace(".", ",")
+
+
 static func fmt_rate(amount_millions: float, show_sign: bool = true) -> String:
 	return "%s/T" % fmt(amount_millions, show_sign, false)

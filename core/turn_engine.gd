@@ -17,6 +17,7 @@ const DramaticDirectorScript = preload("res://core/dramatic_director.gd")
 const NeutralityFlashpointsScript = preload("res://core/neutrality_flashpoints.gd")
 const EndingSystemScript = preload("res://core/ending_system.gd")
 const WeeklyChallengeSystemScript = preload("res://core/weekly_challenge_system.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
 
 
@@ -91,8 +92,17 @@ static func advance_turn(
 	# STAGE 2: Cabinet multipliers, engagement approval and loyalty updates
 	var cabinet_report: Dictionary = CabinetSystemScript.apply_turn_effects(state, catalog)
 
-	# STAGE 3: Consolidate player actions (weapon production + Megaprojects + safe automation)
+	# STAGE 3: Consolidate player actions (weapon production + Megaprojects + safe automation + OOB personnel)
 	var completed_units: Array[String] = WeaponDesignerScript.advance_production(state)
+	if state.nation.has("force_structure"):
+		var has_sup_s: bool = float(economy_report.get("supply_factor", 1.0)) >= 0.85
+		MilitaryOobSystemScript.process_personnel_turn(
+			state.nation, state.player_country_id,
+			float(state.nation.get("health", 55.0)),
+			float(state.nation.get("sanitation", 55.0)),
+			has_sup_s, state.get_active_fronts_count() == 0
+		)
+		MilitaryOobSystemScript.rebalance_equipment_allocations(state.nation, state.blueprints, state.era)
 	var megaproject_report: Dictionary = MegaprojectSystemScript.advance_turn(state, catalog)
 	var automation_events: Array[String] = []
 	for ap_ev: String in ProductionPlannerScript.process_auto_production(state, catalog, "quarterly"):

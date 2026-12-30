@@ -6,6 +6,8 @@ extends RefCounted
 ## - Permite perder conquistas em cascata até cair do topo (viabilizando "O Império que Caiu").
 
 const TerritoryControlSystemScript = preload("res://core/free_mode/territory_control_system.gd")
+const WarEligibilityServiceScript = preload("res://core/war_eligibility_service.gd")
+const MilitaryOobSystemScript = preload("res://core/military_oob_system.gd")
 const TreatySystemScript = preload("res://core/free_mode/treaty_system.gd")
 
 
@@ -148,7 +150,7 @@ static func process_overstretch_turn(state: RefCounted, rng: RefCounted) -> Dict
 					if state.nations.has(orig_id):
 						var orig_n: Dictionary = (state.nations[orig_id] as Dictionary).duplicate(true)
 						orig_n["is_eliminated"] = false
-						orig_n["divisions"] = maxi(3, int(orig_n.get("divisions", 3)))
+						MilitaryOobSystemScript.change_land_divisions(orig_n, 0, 3)
 						state.nations[orig_id] = orig_n
 					newly_lost += 1
 					var reb_msg: String = "REBELIÃO COORDENADA: %s proclamou independência e retomou o território sob sobrecarga imperial!" % str(td.get("name", tid))
@@ -240,15 +242,21 @@ static func _form_global_coalition(state: RefCounted, _rng: RefCounted) -> Array
 		TreatySystemScript.cancel_all_treaties_between(state, mid, pid)
 		state.set_tension(mid, pid, 92.0)
 		if not player_terrs.is_empty():
-			# Target player's occupied provinces first, then homeland!
-			var target_tid: String = player_terrs[i % player_terrs.size()]
+			# Target player's reachable occupied provinces first, then reachable homeland!
+			var target_tid: String = ""
 			for pt: String in player_terrs:
-				if pt != pid and not TerritoryControlSystemScript.has_active_war_for_territory(state, pt):
+				if pt != pid and bool(WarEligibilityServiceScript.can_start_war(state, mid, pt).get("allowed", false)):
 					target_tid = pt
 					break
-			var mn: Dictionary = state.nations[mid] as Dictionary
-			var send_divs: int = maxi(2, int(floori(float(int(mn.get("divisions", 4))) * 0.45)))
-			TerritoryControlSystemScript.declare_territorial_war(state, mid, target_tid, false, send_divs)
+			if target_tid.is_empty():
+				for pt2: String in player_terrs:
+					if bool(WarEligibilityServiceScript.can_start_war(state, mid, pt2).get("allowed", false)):
+						target_tid = pt2
+						break
+			if not target_tid.is_empty():
+				var mn: Dictionary = state.nations[mid] as Dictionary
+				var send_divs: int = maxi(2, int(floori(float(int(mn.get("divisions", 4))) * 0.45)))
+				TerritoryControlSystemScript.declare_territorial_war(state, mid, target_tid, false, send_divs)
 	return members
 
 

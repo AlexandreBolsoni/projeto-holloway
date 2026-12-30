@@ -319,7 +319,7 @@
       "pillar_label": "Ciência & Ciberdefesa",
       "title": "Defesa Cibernética e Satélites de {country}",
       "prompt": "Redes bancárias e usinas elétricas tornaram-se alvos estratégicos no século XXI. Como {country} protegerá sua infraestrutura crítica?",
-      "tutorial_hint": "Um Ministro da Ciência competente acelera o desbloqueio das 144 peças da Oficina.",
+      "tutorial_hint": "Um Ministro da Ciência competente acelera o desbloqueio das 192 peças da Oficina.",
       "choices": [
         {
           "id": "fm_s2_prom",
@@ -366,7 +366,7 @@
           "stance": "promise",
           "tag": "Diplomacia Ativa",
           "label": "Liderar cúpula de integração e comércio regional",
-          "description": "Eleva seu prestígio nas urnas (+5.5% votos) e acalma o cenário externo.",
+          "description": "Eleva seu prestígio nas urnas (+5,5% dos votos) e acalma o cenário externo.",
           "vote_delta": 5.5,
           "budget_shift": {"industry": 4, "defense": -4},
           "start_bonus": {"treasury": 12.0, "tension_delta": -3.0}

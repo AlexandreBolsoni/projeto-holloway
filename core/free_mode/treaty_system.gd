@@ -27,7 +27,7 @@ const TREATY_SPECS: Dictionary = {
 		"duration_turns": 16,
 		"tension_cool_per_turn": 1.5,
 		"max_tension_to_sign": 48.0,
-		"description": "Proíbe invasão por 16 turnos e entrega suprimentos (Minério/Petróleo) + $ 6M/T."
+		"description": "Proíbe invasão por 16 turnos e entrega suprimentos (Minério/Petróleo) + $ 6M por turno."
 	},
 	"alliance_protection": {
 		"id": "alliance_protection",
@@ -351,6 +351,31 @@ static func break_treaty(state: RefCounted, breaker_id: String, partner_id: Stri
 	}
 
 
+## Poucas propostas por vez e com prazo: sem isso os 39 vizinhos enchem a mesa do jogador a cada turno.
+const MAX_PENDING_PROPOSALS: int = 3
+const PROPOSAL_LIFETIME_TURNS: int = 3
+
+
+## Quem não teve resposta no prazo retira a proposta, sem ofensa.
+static func expire_old_proposals(state: RefCounted) -> int:
+	var kept: Array = []
+	for p_v: Variant in state.pending_ai_proposals:
+		if state.turn - int((p_v as Dictionary).get("created_turn", 0)) < PROPOSAL_LIFETIME_TURNS and kept.size() < MAX_PENDING_PROPOSALS:
+			kept.append(p_v)
+	var dropped: int = state.pending_ai_proposals.size() - kept.size()
+	state.pending_ai_proposals = kept
+	return dropped
+
+
+static func can_queue_proposal(state: RefCounted, proposer_id: String) -> bool:
+	if state.pending_ai_proposals.size() >= MAX_PENDING_PROPOSALS:
+		return false
+	for p_v: Variant in state.pending_ai_proposals:
+		if str((p_v as Dictionary).get("proposer_id", "")) == proposer_id:
+			return false
+	return true
+
+
 static func queue_ai_proposal(
 	state: RefCounted,
 	proposer_id: String,
@@ -361,10 +386,8 @@ static func queue_ai_proposal(
 		return {}
 	if has_active_treaty(state, proposer_id, state.player_country_id, treaty_type):
 		return {}
-	for p_v: Variant in state.pending_ai_proposals:
-		var p: Dictionary = p_v as Dictionary
-		if str(p.get("proposer_id", "")) == proposer_id and str(p.get("type", "")) == treaty_type:
-			return {}
+	if not can_queue_proposal(state, proposer_id):
+		return {}
 
 	var spec: Dictionary = get_treaty_spec(treaty_type)
 	var pid: String = "prop_%d" % state.next_proposal_seq

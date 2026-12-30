@@ -1,5 +1,7 @@
 class_name EraTransitionSystem
 extends RefCounted
+
+const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")
 ## Diretor de Transição das 6 Fases Históricas + Endgame Infinito (1938–2035+):
 ## Fase 1 (era_1_ww2: 1938–1945 · 32T) -> Fase 2 (peace_1_rebuild: 1946–1952 · 28T)
 ## -> Fase 3 (era_2_coldwar: 1953–1989 · 48T) -> Fase 4 (peace_2_global: 1990–2024 · 44T)
@@ -104,7 +106,7 @@ static func _transition_phase1_to_peace1(state: RefCounted, catalog: RefCounted)
 		"to_era": 1,
 		"phase_id": "peace_1_rebuild",
 		"winning_bloc": winning_bloc,
-		"summary": "Armistício de 1945 assinado! O bloco '%s' emergiu vitorioso da 2ª Guerra Mundial. Inicia-se a Paz I — Reconstrução & Diplomacia (1946–1952 · 28 turnos): hora de erguer Megaprojetos Nacionais, recuperar a economia e preparar o país para as eleições e a nova ordem." % _era1_bloc_name(winning_bloc)
+		"summary": "Armistício de 1945 assinado! O bloco '%s' emergiu vitorioso da 2ª Guerra Mundial. Inicia-se a Paz I — Reconstrução & Diplomacia (1946–1952 · 28 turnos): hora de erguer Megaprojetos Nacionais, recuperar a economia e preparar o país para as eleições e a nova ordem. A Oficina de Helicópteros está aberta." % _era1_bloc_name(winning_bloc)
 	}
 	state.era_history.append(rec)
 	return {"ok": true, "transition": rec}
@@ -328,8 +330,8 @@ static func _transition_peace2_to_era3_ww3(state: RefCounted, catalog: RefCounte
 		"tech_leap_score": roundf(tech_leap_score * 10.0) / 10.0,
 		"auto_unlocked_modules": auto_unlocked,
 		"starting_cyber_defense": state.cyber_defense_level,
-		"summary": "3ª Guerra Tecnológica (2025–2035 · 40 turnos) iniciada! Seu salto científico (índice %.1f) desbloqueou %d módulo(s) de vanguarda da Era III e elevou a Ciberdefesa para %.0f." % [
-			tech_leap_score,
+		"summary": "3ª Guerra Tecnológica (2025–2035 · 40 turnos) iniciada! Seu salto científico (índice %s) desbloqueou %d módulo(s) de vanguarda da Era III e elevou a Ciberdefesa para %.0f." % [
+			CurrencyFormatterScript.dec(tech_leap_score),
 			auto_unlocked.size(),
 			state.cyber_defense_level
 		]

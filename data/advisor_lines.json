@@ -5,7 +5,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Comandante, escolha qual país você vai liderar a partir de 1938. Cada nação começa com território, recursos naturais e forças militares diferentes para atravessar as 3 Eras da história."
+    "text": "Escolha o país que você vai liderar a partir de 1938. Cada um começa com território, recursos e tropas diferentes. Use as setas para trocar de país."
   },
   {
     "id": "adv_nation_select_detail",
@@ -13,7 +13,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Como ler os valores: $ mil = milhares, $ M = milhões e $ B = bilhões no Caixa do país. Nações com litoral podem construir frotas navais; países sem saída para o mar focam em indústria, aviação e acordos diplomáticos. Se faltar petróleo, você pode comprar no Mercado Global ou construir refinarias próprias na aba País."
+    "text": "Países com litoral montam marinha. Os sem mar apostam em indústria, aviação e acordos. Se faltar petróleo, dá para comprar no mercado ou construir refinarias. O dinheiro aparece em $ mil, $ M (milhões) e $ B (bilhões)."
   },
   {
     "id": "adv_candidacy_01",
@@ -21,7 +21,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Estamos às vésperas da guerra em 1938, Comandante. Antes de assumir o governo, você terá 5 debates decisivos que definem seu apoio popular e o dinheiro inicial do país."
+    "text": "Estamos às vésperas da guerra, em 1938. Antes do governo vêm 5 debates. Eles definem seu apoio e o dinheiro do começo."
   },
   {
     "id": "adv_candidacy_02",
@@ -29,7 +29,7 @@
     "tier": "intro",
     "order": 2,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Promessas dão muitos votos na hora, mas cobram resultados até o Turno 4. Respostas técnicas rendem menos votos imediatos, porém entregam mais dinheiro no Caixa e pontos de Pesquisa (P&D) na posse."
+    "text": "Promessas rendem muitos votos, mas precisam ser cumpridas até o 4º turno. Respostas técnicas rendem menos votos e mais dinheiro e pesquisa."
   },
   {
     "id": "adv_candidacy_detail",
@@ -37,7 +37,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Dica eleitoral: vencer acima de 50% garante Aprovação extra no Turno 1. Evite assumir mais de 2 ou 3 promessas ao mesmo tempo — cumprir cada meta até o Turno 4 dá +8% de Aprovação e +$ 20M no Caixa, mas descumprir tira -10% de Aprovação."
+    "text": "Passar de 50% dos votos garante mais aprovação no começo. Evite mais de 2 ou 3 promessas. Cada uma cumprida rende 8% de aprovação e $ 20M. Cada uma quebrada custa 10% de aprovação."
   },
   {
     "id": "adv_map_01",
@@ -45,7 +45,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Este é o Mapa Estratégico de 1938. Arraste para explorar o mundo e toque em qualquer país para enviar missões diplomáticas, fechar acordos secretos, espionar (Era II+) ou declarar guerra. Para ver o que significa cada sigla, toque em 'GUIA & SIGLAS'."
+    "text": "Este é o mapa do mundo em 1938. Arraste para explorar e toque em um país para mandar uma missão diplomática, fechar um acordo secreto ou declarar guerra."
   },
   {
     "id": "adv_map_02",
@@ -53,7 +53,7 @@
     "tier": "intro",
     "order": 2,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Para reforçar seu exército, use 'Recrutar +1 Divisão · $ 20M'. Quando estiver em guerra, selecione tropas com [+1] ou [MÁX] e toque em 'ENVIAR OFENSIVA' para empurrar a linha de frente conforme o relógio avança (Play/Pausa e 1x/5x/10x)."
+    "text": "Toque no contador da direita para ver suas tropas e recrutar, por $ 20M cada divisão. Na guerra, escolha quantas divisões mandar e lance a ofensiva. A frente avança enquanto o tempo corre, no botão do meio."
   },
   {
     "id": "adv_map_detail",
@@ -61,7 +61,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Resumo dos recursos: MIN (Minério para fábricas e divisões), PET (Petróleo para mover blindados, aviões e navios — se zerar, seu exército perde 35% de força), ALI (Alimentos para a população) e P&D (Pesquisa para criar armas novas na Oficina). Ao vencer uma guerra, você escolhe entre Ocupação Cooperativa (menos revolta) ou Extrativa (mais receita)."
+    "text": "O minério alimenta as fábricas. O petróleo move tanques, aviões e navios: sem ele, seu exército perde 35% da força. Os alimentos sustentam a população. Ao vencer uma guerra, você escolhe entre cooperar, com menos revolta, ou extrair, com mais renda."
   },
   {
     "id": "adv_cabinet_01",
@@ -69,7 +69,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Aqui no Gabinete você comanda 4 Ministros: Defesa, Economia, Saúde e Ciência. Cada ministro melhora diretamente os resultados da sua área — fique de olho na Lealdade para evitar crises políticas."
+    "text": "São 4 ministros: Defesa, Economia, Saúde e Ciência. Cada um melhora a própria área. Fique de olho na lealdade para evitar crises."
   },
   {
     "id": "adv_cabinet_detail",
@@ -77,7 +77,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Como gerir os ministros: alta Competência aumenta a produção e o poder da pasta; Engajamento ajuda a manter a população satisfeita. Se você reduzir o orçamento de uma área abaixo de 15% na aba País, a Lealdade daquele ministro cai todo turno. Trocar um ministro custa $ 15M."
+    "text": "Competência aumenta o resultado da pasta. Verba abaixo de 15% derruba a lealdade do ministro a cada turno. Trocar um ministro custa $ 15M."
   },
   {
     "id": "adv_country_01",
@@ -85,7 +85,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Na aba País você decide para onde vai o dinheiro do governo (total de 100%), acompanha se o saldo do próximo turno fecha no verde ou no vermelho, compra recursos no Mercado Global e pode investir em Refinarias de Petróleo."
+    "text": "Aqui você divide o dinheiro do governo entre as quatro áreas e vê se o próximo turno fecha com sobra ou com falta."
   },
   {
     "id": "adv_country_detail",
@@ -93,7 +93,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Se faltar Petróleo (PET), você tem 3 saídas: comprar lotes rápidos no Mercado Global, fechar acordo com um país produtor no Mapa ou expandir sua Indústria Petrolífera Nacional aqui em País (3 níveis que geram até +10 PET permanentes por turno). Se surgir algum alerta de crise, ajuste o orçamento antes do prazo acabar."
+    "text": "Se faltar petróleo, há três saídas: comprar no mercado, fechar acordo com um país produtor ou investir na sua indústria do petróleo, que chega a render 10 a mais por turno. Quando aparecer um aviso de crise, ajuste a verba antes do prazo."
   },
   {
     "id": "adv_workshop_01",
@@ -101,7 +101,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Esta é a Oficina 3D de Armamentos! Escolha entre Tanques, Aviões ou Navios, gire o modelo com o dedo, desbloqueie peças novas com seus pontos de Pesquisa (P&D) e produza unidades para fortalecer seu exército."
+    "text": "Na Oficina você monta tanques, aviões, helicópteros e navios. Gire o modelo com o dedo, troque as peças e mande produzir."
   },
   {
     "id": "adv_workshop_detail",
@@ -109,7 +109,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Atenção ao parecer dos engenheiros: um veículo só é aprovado se o Motor aguentar o Peso total e o Chassi suportar o Recuo da arma. Armas de eras antigas perdem força ao longo das décadas — sempre pesquise peças novas da Era atual para manter vantagem nas batalhas."
+    "text": "Os engenheiros só aprovam se o motor aguentar o peso e o chassi aguentar o recuo da arma. Peças novas custam P&D, os pontos que a ciência rende. Armas de eras passadas perdem força com o tempo."
   },
   {
     "id": "adv_era2_workshop_unlock",
@@ -117,7 +117,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Diretor de P&D Militar",
-    "text": "Comandante, entramos na Era II (Guerra Fria)! Liberamos 48 peças novas na Oficina: blindados modernos, turbinas a jato, radares avançados e navios lança-mísseis. Vale atualizar seus projetos e aposentar ou exportar modelos antigos da Era I."
+    "text": "Chegamos à Guerra Fria. A Oficina ganhou peças novas: blindados modernos, jatos, radares e navios com mísseis. Atualize seus projetos antigos."
   },
   {
     "id": "adv_era3_workshop_unlock",
@@ -125,7 +125,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Diretor de P&D Militar",
-    "text": "Comandante, chegamos à Era III (Guerra Tecnológica)! Mais 48 peças de ponta estão disponíveis na Oficina: blindados em rede, caças furtivos, mísseis hipersônicos e navios de defesa aérea. Modernize sua linha de produção para dominar os combates."
+    "text": "Chegamos à guerra tecnológica. A Oficina ganhou caças furtivos, mísseis hipersônicos e navios de defesa aérea. Atualize sua produção."
   },
   {
     "id": "adv_free_select_01",
@@ -133,7 +133,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Bem-vindo ao Modo Livre (2026+), Comandante! Escolha qualquer um dos 40 países disponíveis. Você pode fazer a Eleição e montar seu Gabinete passo a passo, ou entrar direto no Mapa com 4 ministros escolhidos automaticamente."
+    "text": "No Modo Livre você escolhe um entre 40 países, em 2026, e o jogo não tem data para acabar. Dá para passar pela eleição ou ir direto ao mapa."
   },
   {
     "id": "adv_free_select_detail",
@@ -141,7 +141,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Qual opção escolher? 'Eleição + Gabinete' deixa você definir seu apoio popular inicial e escolher cada ministro antes de começar. Já 'Ir Direto ao Mapa' começa a partida na hora, sorteando automaticamente um Gabinete completo para você não perder nenhum bônus."
+    "text": "Com a eleição, você define seu apoio inicial e escolhe cada ministro. Pulando a eleição, a partida começa na hora com 4 ministros sorteados."
   },
   {
     "id": "adv_free_candidacy_01",
@@ -149,7 +149,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Bem-vindo às eleições de 2026, Comandante! Você vai responder 5 debates atuais que definem o apoio popular, a confiança do país e os recursos iniciais do seu mandato no Modo Livre."
+    "text": "Bem-vindo às eleições de 2026. São 5 debates atuais, que definem seu apoio e os recursos do começo."
   },
   {
     "id": "adv_free_candidacy_02",
@@ -157,7 +157,7 @@
     "tier": "intro",
     "order": 2,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Promessas rendem mais votos imediatos, enquanto respostas técnicas reforçam o Caixa e a Pesquisa (P&D) logo na posse. Em seguida, você escolhe os 4 ministros do seu Gabinete e entra direto no Mapa Mundial."
+    "text": "Promessas rendem mais votos. Respostas técnicas rendem dinheiro e P&D. Depois você escolhe os 4 ministros e entra no mapa."
   },
   {
     "id": "adv_free_candidacy_detail",
@@ -165,7 +165,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Dica para começar forte em 2026: vencer com mais de 50% dá fôlego extra na aprovação inicial. Evite acumular muitas promessas ao mesmo tempo e escolha uma postura alinhada ao plano do seu país (economia, ciência ou defesa)."
+    "text": "Passar de 50% dos votos dá fôlego na aprovação. Evite muitas promessas ao mesmo tempo e siga o plano do seu país: economia, ciência ou defesa."
   },
   {
     "id": "adv_free_map_01",
@@ -173,7 +173,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Você está no comando no Mapa Mundial de 2026, Comandante! Toque em qualquer país para ver a relação diplomática, assinar acordos comerciais e alianças ou iniciar uma invasão. Para o tempo avançar, toque em 'PAUSADO' no topo ou em 'AVANÇAR TURNO'."
+    "text": "Este é o mundo em 2026. Toque em um país para ver a relação, propor acordos ou invadir. O botão do meio controla o tempo."
   },
   {
     "id": "adv_free_map_02",
@@ -181,7 +181,7 @@
     "tier": "intro",
     "order": 2,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Deslize o painel inferior para cima para ler todas as informações — ele se expande sozinho enquanto você rola. Se você invadir um país ou for atacado, um alerta vermelho aparece no topo do mapa para você comandar suas tropas na hora."
+    "text": "Arraste a faixa de baixo para cima para ver mais sobre o país. Se uma guerra começar, um aviso aparece no topo do mapa e leva você até ela."
   },
   {
     "id": "adv_free_map_detail",
@@ -189,7 +189,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Guia rápido do Mapa: use 'PROPOSTAS' para aceitar ou recusar acordos de outros governos, 'BASTIDORES' para aproximar ou criar atrito entre dois países e 'MENU' no canto superior direito para pausar, abrir Configurações ou Salvar e Sair. Nas rotas 3D: verde/amarelo = comércio, azul = diplomacia, vermelho = guerra ativa (com botões +1 DIV, MÁX, OFENSIVA, CESSAR-FOGO e PAZ NEGOCIADA)."
+    "text": "Em Propostas você responde acordos de outros governos. Em Bastidores, aproxima ou afasta dois países. No menu de três riscos você salva e sai. As rotas verdes e amarelas são comércio, as azuis são diplomacia e as vermelhas são guerra."
   },
   {
     "id": "adv_free_cabinet_01",
@@ -197,7 +197,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Aqui no Gabinete você gerencia seus 4 Ministros: Defesa (força militar), Economia (dinheiro e indústria), Saúde (estabilidade e aprovação) e Ciência (velocidade de pesquisa). Você pode trocar qualquer ministro por $ 15M quando mudar de estratégia."
+    "text": "São 4 ministros: Defesa, Economia, Saúde e Ciência. Você pode trocar qualquer um por $ 15M quando mudar de plano."
   },
   {
     "id": "adv_free_cabinet_detail",
@@ -205,7 +205,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Como escolher bem: prefira alta Competência na área que você quer acelerar agora (por exemplo, Defesa antes de uma guerra ou Economia para enriquecer o país). Evite deixar a verba de qualquer ministério abaixo de 15% na aba País para não derrubar a Lealdade do titular."
+    "text": "Prefira competência alta na área que você quer acelerar agora. Não deixe a verba de uma pasta abaixo de 15%, porque isso derruba a lealdade do ministro."
   },
   {
     "id": "adv_free_country_01",
@@ -213,7 +213,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Na aba País você controla as finanças da nação: distribua o Orçamento entre Defesa, Indústria, Saúde e Ciência (100%), acompanhe o saldo do próximo turno, compre recursos no Mercado Global e construa Refinarias de Petróleo."
+    "text": "Aqui você divide o dinheiro entre defesa, indústria, saúde e ciência, acompanha o próximo turno e cuida do petróleo."
   },
   {
     "id": "adv_free_country_detail",
@@ -221,7 +221,7 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Dicas práticas de gestão: você também pode ativar o Auto-Recrutamento de tropas — ele só forma novas divisões quando o Caixa está seguro acima de $ 40M e com saldo positivo, evitando quebrar o país. Na parte de baixo você acompanha todos os seus Tratados e rotas comerciais ativas."
+    "text": "O recrutamento automático só forma divisões quando há mais de $ 40M em caixa e sobra dinheiro no turno. Embaixo ficam seus tratados e rotas de comércio."
   },
   {
     "id": "adv_free_workshop_01",
@@ -229,7 +229,7 @@
     "tier": "intro",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Bem-vindo à Oficina 3D! Aqui você cria e fabrica Tanques, Caças e Navios modernos para o seu país. Gire o veículo com o dedo no Hangar, pesquise peças novas usando Pesquisa (P&D) e coloque seus projetos em produção."
+    "text": "Na Oficina você monta tanques, aviões, helicópteros e navios modernos. Gire o modelo com o dedo, troque as peças e mande produzir."
   },
   {
     "id": "adv_free_workshop_detail",
@@ -237,6 +237,6 @@
     "tier": "detail",
     "order": 1,
     "speaker": "Chefe de Estado-Maior",
-    "text": "Fique de olho no parecer dos engenheiros (Peso × Motor e Recuo × Chassi): quando o projeto é aprovado, cada unidade fabricada aparece na barra lateral direita do Mapa e aumenta diretamente o poder de ataque e defesa das suas divisões."
+    "text": "Os engenheiros só aprovam se o motor aguentar o peso e o chassi aguentar o recuo. Cada unidade pronta entra no contador da direita do mapa e reforça suas divisões."
   }
 ]

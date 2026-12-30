@@ -212,7 +212,7 @@ static func _is_trigger_met(state: RefCounted, crisis: Dictionary) -> bool:
 	var metric: String = str(trig.get("metric", ""))
 	var op: String = str(trig.get("operator", "<"))
 	var threshold: float = float(trig.get("threshold", 0.0))
-	var value: float = _read_metric(state, metric)
+	var value: float = read_metric(state, metric)
 
 	match op:
 		"<":
@@ -227,7 +227,7 @@ static func _is_trigger_met(state: RefCounted, crisis: Dictionary) -> bool:
 			return false
 
 
-static func _read_metric(state: RefCounted, metric: String) -> float:
+static func read_metric(state: RefCounted, metric: String) -> float:
 	var stockpile: Dictionary = state.nation.get("stockpile", {}) as Dictionary
 	match metric:
 		"health":

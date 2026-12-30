@@ -4,6 +4,8 @@
 # Godot-specific ignores
 *.translation
 *.import
+# A configuração de cada imagem, som e modelo vai junto; sem ela o jogo muda em outra máquina.
+!assets/**/*.import
 
 # Imported textures and samples
 .import/
@@ -23,6 +25,9 @@ android/
 *.p12
 *.mobileprovision
 *.cer
+
+# Cópia de segurança automática do Blender
+*.blend1
 
 # Local saves / test logs
 *.log

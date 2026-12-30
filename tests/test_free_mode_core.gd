@@ -271,12 +271,22 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 		t.assert_eq(picked, pick_cid, "Hitgrid 128 KB do Modo Livre deve identificar '%s' com precisão" % pick_cid)
 
 	# Verify Story-Mode parity UI labels & buttons
+	var saved_props: Array = tr_st.pending_ai_proposals.duplicate(true)
+	tr_st.pending_ai_proposals = [{"id": "prop_test", "proposer_id": "arg", "proposer_name": "Argentina", "type": "trade_resources", "label": "Acordo", "duration_turns": 16, "reason": ""}]
+	fm_shell.call("refresh_all")
 	var prop_btn: Button = fm_shell.find_child("FreeModeProposalsBtn", true, false) as Button
-	t.assert_true(prop_btn != null and prop_btn.text.begins_with("PROPOSTAS (") and prop_btn.text.find("IA") == -1, "Botão de Propostas deve exibir 'PROPOSTAS (N)' sem a escrita 'IA'")
+	t.assert_true(prop_btn != null and prop_btn.text == "Ver propostas", "Com propostas esperando, a gaveta deve oferecer 'Ver propostas'")
+	if prop_btn != null:
+		prop_btn.pressed.emit()
+	t.assert_true(fm_shell._proposals_modal.visible and fm_shell.find_child("AcceptProposal_prop_test", true, false) != null and fm_shell.find_child("RefuseProposal_prop_test", true, false) != null, "A tela de propostas deve mostrar quem propõe e deixar aceitar ou recusar")
+	t.assert_true(_all_texts(fm_shell._proposals_modal).find("Argentina") != -1, "A proposta deve dizer de qual país veio")
+	fm_shell.call("handle_back_request")
+	t.assert_false(fm_shell._proposals_modal.visible, "Voltar fecha as propostas")
+	tr_st.pending_ai_proposals = saved_props
+	fm_shell.call("refresh_all")
 	var intr_btn: Button = fm_shell.find_child("FreeModeIntrigueBtn", true, false) as Button
-	t.assert_true(intr_btn != null and intr_btn.text == "BASTIDORES", "Botão de influência entre países deve exibir 'BASTIDORES'")
-	t.assert_true(fm_shell.find_child("FreeModeTopHelpButton", true, false) != null, "Modo Livre deve exibir botão '?' do Comandante de Estado no topo")
-	t.assert_true(fm_shell.find_child("FreeModePauseBtn", true, false) != null and fm_shell.find_child("FreeModeSpeedBtn", true, false) != null, "Modo Livre deve ter controles de Pausa e Velocidade (1x/5x/10x) no topo")
+	t.assert_true(intr_btn != null and intr_btn.text == "Bastidores", "A gaveta deve levar aos Bastidores")
+	t.assert_true(fm_shell.find_child("PauseToggleButton", true, false) != null and fm_shell.find_child("TimeSpeedButton", true, false) != null, "Modo Livre deve ter o botão do tempo com a bolha de velocidade")
 	for tab_k: String in ["map", "cabinet", "country", "workshop"]:
 		t.assert_true(fm_shell.find_child("FreeNavTab_%s" % tab_k, true, false) != null, "BottomNav do Modo Livre deve conter aba '%s'" % tab_k)
 
@@ -301,7 +311,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_true(fm_shell.find_child("FreeModeCabinetTab", true, false) != null, "Modo Livre deve usar CabinetTab real do jogo base")
 	t.assert_true(fm_shell.find_child("FreeModeForceInspector", true, false) != null, "Modo Livre deve integrar ForceInspectorDrawer completo")
 	t.assert_true(fm_shell.find_child("FreeModeTurnReportModal", true, false) != null, "Modo Livre deve exibir TurnReportModal ao avançar turno")
-	for f_btn_k: String in ["tank", "aircraft", "ship", "troops"]:
+	for f_btn_k: String in ["tank", "aircraft", "helicopter", "ship", "troops", "intel"]:
 		t.assert_true(fm_shell.find_child("FreeForceSidebarBtn_%s" % f_btn_k, true, false) != null, "Barra lateral direita do Modo Livre deve ter botão '%s'" % f_btn_k)
 
 	# Verify 3D Living Map (Trade/Civil routes, Diplomatic flight, War routes, Ocean routing & Patrol troops)
@@ -322,23 +332,40 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 			var r_pts: Array = living_3d.call("build_ocean_route_3d", str(sp_arr[0]), str(sp_arr[1])) as Array
 			t.assert_true(r_pts.size() >= 2 and bool(living_3d.call("is_route_strictly_ocean", r_pts)), "Rota marítima %s -> %s deve navegar 100%% em água (zero células de terra!)" % [str(sp_arr[0]), str(sp_arr[1])])
 
-	# Verify Centered Icon-Only Utility Buttons (Help, Mute, Recenter Globe)
-	for icon_btn_name: String in ["FreeModeTopHelpButton", "FreeModeMuteBtn", "FreeModeRecenterBtn"]:
-		var ib: Button = fm_shell.find_child(icon_btn_name, true, false) as Button
-		t.assert_true(ib != null and ib.icon != null and ib.text.is_empty() and ib.icon_alignment == HORIZONTAL_ALIGNMENT_CENTER, "Botão de ícone '%s' deve estar centralizado sem deslocamento lateral" % icon_btn_name)
+	# Todo número do jogo tem um lugar com nome: caixa, legitimidade, temor, recursos, pesquisa e territórios.
+	fm_shell.call("_select_tab", "country")
+	var country_txt: String = _all_texts(fm_shell._country_tab_panel)
+	for word: String in ["por turno", "de legitimidade", "Temor", "Aprovação", "Indústria", "Pesquisa", "Saúde", "territórios", "Orçamento"]:
+		t.assert_true(country_txt.find(word) != -1, "A tela do País deve mostrar '%s'" % word)
+	for sub: Array in [["treasury", ["em caixa", "pontos de pesquisa"]], ["resources", ["Petróleo", "Minério", "Alimentos", "Refinarias"]], ["treaties", ["Tratados"]], ["news", ["No mundo"]]]:
+		fm_shell._country_tab_panel.call("open_page", str(sub[0]))
+		var sub_txt: String = _all_texts(fm_shell._country_tab_panel)
+		for w2: String in sub[1]:
+			t.assert_true(sub_txt.find(w2) != -1, "A página '%s' do País deve mostrar '%s'" % [sub[0], w2])
+		t.assert_eq(str(fm_shell.call("handle_back_request")), "nav_back", "Voltar na página '%s' leva ao começo do País" % sub[0])
+	fm_shell.call("open_commander_glossary", "free_country")
+	var help_txt: String = _all_texts(fm_shell._help_sheet)
+	t.assert_true(fm_shell._help_sheet.visible and help_txt.find("Legitimidade") != -1 and help_txt.find("Temor") != -1, "A ajuda do País deve explicar legitimidade e temor")
+	fm_shell.call("handle_back_request")
 
-	# Verify ALL 9 Clickable HUD Metric Explanation Popovers (4 KPIs + 5 Resources!)
-	var pop_node: ColorRect = fm_shell.find_child("FreeModeMetricPopover", true, false) as ColorRect
-	var pop_title: Label = fm_shell.find_child("FreeModeMetricPopoverTitle", true, false) as Label
-	var pop_body: Label = fm_shell.find_child("FreeModeMetricPopoverBody", true, false) as Label
-	t.assert_true(pop_node != null and pop_title != null and pop_body != null, "FreeModeShell deve possuir balão explicativo FreeModeMetricPopover")
-	for kpi_btn_name: String in ["FreeKpiBtn_territories", "FreeKpiBtn_treasury", "FreeKpiBtn_legitimacy", "FreeKpiBtn_fear", "FreeResBtn_ore", "FreeResBtn_oil", "FreeResBtn_food", "FreeResBtn_science", "FreeResBtn_divisions"]:
-		var mb: Button = fm_shell.find_child(kpi_btn_name, true, false) as Button
-		t.assert_true(mb != null, "Indicador HUD clicável '%s' deve existir" % kpi_btn_name)
-		if mb != null and pop_node != null:
-			mb.pressed.emit()
-			t.assert_true(pop_node.visible and not pop_title.text.is_empty() and not pop_body.text.is_empty(), "Tocar em '%s' deve abrir balão explicativo com texto pt-BR" % kpi_btn_name)
-			pop_node.visible = false
+	# As propostas têm limite e prazo: nunca se acumulam na mesa do jogador.
+	var pr_st: RefCounted = FreeModeStateScript.create_new("bra", 202688)
+	var most_props: int = 0
+	for _pt: int in range(10):
+		FreeModeTurnEngineScript.advance_turn(pr_st, false)
+		pr_st.pending_free_event = null
+		most_props = maxi(most_props, pr_st.pending_ai_proposals.size())
+		for pr_v: Variant in pr_st.pending_ai_proposals:
+			t.assert_true(pr_st.turn - int((pr_v as Dictionary)["created_turn"]) <= TreatySystemScript.PROPOSAL_LIFETIME_TURNS, "Proposta sem resposta deve sair da mesa no prazo")
+	t.assert_true(most_props >= 1 and most_props <= TreatySystemScript.MAX_PENDING_PROPOSALS, "Propostas esperando resposta devem ficar entre 1 e %d (obtido %d)" % [TreatySystemScript.MAX_PENDING_PROPOSALS, most_props])
+
+	# A previsão de recursos mostrada é a mesma conta que o turno aplica.
+	var flow_st: RefCounted = FreeModeStateScript.create_new("bra", 202699)
+	flow_st.nations["bra"]["stockpile"] = {"ore": 100.0, "oil": 100.0, "food": 100.0}
+	var flow: Dictionary = FreeModeNationalOpsScript.compute_resource_change(flow_st, "bra")
+	FreeModeTurnEngineScript.advance_turn(flow_st, false)
+	var after_stock: Dictionary = (flow_st.nations["bra"] as Dictionary).get("stockpile", {}) as Dictionary
+	t.assert_true(absf(float(after_stock["food"]) - 100.0 - float(flow["food"])) < 0.2, "A mudança de alimentos prevista (%.1f) deve bater com o turno (%.1f)" % [float(flow["food"]), float(after_stock["food"]) - 100.0])
 
 	# LIVE TAB-SWITCHING & MODAL STRESS TEST (Prevents ANY crash in Gabinete, País, Oficina 3D, ForceInspector & TurnReport!)
 	fm_shell.call("_select_tab", "cabinet")
@@ -462,19 +489,19 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	t.assert_eq(FreeModeEndingEngineScript.ENDING_IDS.size(), 8, "FreeModeEndingEngine deve definir exatamente 8 finais dinâmicos")
 	t.assert_eq(raw_end_leaks, 0, "ZERO variáveis cruas '{...}' permitidas em qualquer dos 8 finais dinâmicos")
 
-	# Verify FreeModeEndingModal renders with 'CONTINUAR JOGANDO LIVREMENTE' and clears pending_ending cleanly
+	# Verify FreeModeEndingModal renders with 'Continuar jogando' and clears pending_ending cleanly
 	var sample_end: Dictionary = FreeModeEndingEngineScript.build_ending_record(tr_st, "fm_ending_decade_2036")
 	t.assert_true(bool(sample_end.get("can_continue_sandbox", false)), "Marcos de vitória/legado devem permitir continuar jogando livremente")
 	tr_st.pending_ending = sample_end
 	fm_shell.call("_present_pending_free_event_if_any")
 	await tree.process_frame
-	var end_modal: ColorRect = fm_shell.find_child("FreeModeEndingModal", true, false) as ColorRect
+	var end_modal: Control = fm_shell.find_child("FreeModeEndingModal", true, false) as Control
 	var cont_sandbox_btn: Button = fm_shell.find_child("FreeEndingContinueSandboxBtn", true, false) as Button
-	t.assert_true(end_modal != null and end_modal.visible and cont_sandbox_btn != null, "FreeModeShell deve exibir FreeModeEndingModal com botão 'CONTINUAR JOGANDO LIVREMENTE'")
+	t.assert_true(end_modal != null and end_modal.visible and cont_sandbox_btn != null, "FreeModeShell deve exibir FreeModeEndingModal com o botão de continuar jogando")
 	if cont_sandbox_btn != null:
 		cont_sandbox_btn.pressed.emit()
 		await tree.process_frame
-		t.assert_true(not end_modal.visible and tr_st.pending_ending == null, "Botão 'CONTINUAR JOGANDO LIVREMENTE' deve fechar epílogo e prosseguir no sandbox")
+		t.assert_true(not end_modal.visible and tr_st.pending_ending == null, "O botão de continuar deve fechar epílogo e prosseguir no sandbox")
 
 	t.assert_eq(_count_small_fonts(fm_shell, 22), 0, "FreeModeShell deve manter todas as fontes >= 22 px")
 	t.assert_eq(_count_visible_scrollbars(fm_shell), 0, "FreeModeShell não deve exibir barra de rolagem lateral")
@@ -482,6 +509,17 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	host.queue_free()
 	await tree.process_frame
 	_cleanup_test_files()
+
+
+static func _all_texts(node: Node) -> String:
+	var acc: String = ""
+	if node is Label:
+		acc += (node as Label).text + "\n"
+	elif node is Button:
+		acc += (node as Button).text + "\n"
+	for ch: Node in node.get_children():
+		acc += _all_texts(ch)
+	return acc
 
 
 static func _count_small_fonts(node: Node, min_px: int) -> int:
