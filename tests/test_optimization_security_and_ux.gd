@@ -219,7 +219,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	(main.get("_about_licenses_modal") as Control).call("open_page", "credits")
 	about_txt += _collect_all_label_text(main.get("_about_licenses_modal") as Control)
 	(main.get("_about_licenses_modal") as Control).call("close_modal")
-	t.assert_contains(about_txt, "1.2.0", "A tela Sobre deve exibir a versão v1.2.0")
+	t.assert_contains(about_txt, "1.2.1", "A tela Sobre deve exibir a versão v1.2.1")
 	t.assert_contains(about_txt, "Alexandre Hackbardt Bolsoni", "A tela Sobre deve creditar Alexandre Hackbardt Bolsoni")
 	t.assert_true(title_txt.find("100% OFFLINE") == -1 and title_txt.find("SIMULAÇÃO DETERMINÍSTICA") == -1, "Menu Inicial não deve mais exibir textos técnicos genéricos")
 

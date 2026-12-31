@@ -31,7 +31,12 @@ func show_report(report: Dictionary, state: RefCounted) -> void:
 	var crises: Dictionary = report.get("crises", {}) as Dictionary
 	var nation: Dictionary = state.nation as Dictionary
 	body.add_child(kit.gap(16.0))
-	body.add_child(kit.note(_when(report), 15.0))
+	var top: HBoxContainer = kit.hbox(10.0)
+	var when: Label = kit.note(_when(report), 15.0)
+	when.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(when)
+	top.add_child(BrandMarkScript.seal(int(state.era), 54.0))
+	body.add_child(top)
 	var net: float = float(econ.get("net_treasury", 0.0))
 	var big: Label = kit.head(signed_money(net), 74.0, kit.accent if net >= 0.0 else kit.danger)
 	big.name = "ReportNet"

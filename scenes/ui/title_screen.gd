@@ -15,12 +15,13 @@ signal settings_requested()
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 const Kit = preload("res://scenes/ui/kit/layout_kit.gd")
+const BrandMarkScript = preload("res://scenes/ui/kit/brand_mark.gd")
 const SceneBackdropScript = preload("res://scenes/ui/kit/scene_backdrop.gd")
 const AmbientParticlesScript = preload("res://scenes/ui/kit/ambient_particles.gd")
 const FreeModeStateScript = preload("res://core/free_mode/free_mode_state.gd")
 const LegacyProfileManagerScript = preload("res://core/legacy_profile_manager.gd")
 
-const APP_VERSION_LABEL: String = "v1.2.0"
+const APP_VERSION_LABEL: String = "v1.2.1"
 const DEVELOPER_CREDITS: String = "Desenvolvido por Alexandre Hackbardt Bolsoni"
 
 const PAGE_MAIN: String = "main"
@@ -67,7 +68,7 @@ var _main_story_tap: Button
 var _main_free_tap: Button
 var _main_story_text: Control
 var _main_free_text: Control
-var _main_title: Label
+var _main_title: TextureRect
 var _main_shelf: HBoxContainer
 var _main_particles: Array[Control] = []
 
@@ -189,8 +190,8 @@ func _build_main_page() -> void:
 	_main_extra_bg = _add_backdrop(root, EXTRA_BG)
 	_main_particles.append(_add_particles(root, 2))
 
-	_main_title = Kit.label("Projeto Holloway", 28.0, Color("#EFE6CC"), Kit.font_menu())
-	_main_title.name = "TitleMainLabel"
+	_main_title = BrandMarkScript.picture("logo_flat_wide", 142.0)
+	_main_title.name = "TitleMainLogo"
 	root.add_child(_main_title)
 
 	_main_story_text = _make_door("Modo História", "Um país atravessando três eras", Color("#EFE6CC"), Color("#CFC5A8"), STORY_ACCENT)
@@ -395,7 +396,7 @@ func _layout_main(w: float, h: float, top: float, bottom: float) -> void:
 	var s1: float = _cover_scale(story_h / 374.0)
 	_main_story_bg.call("place_image", Rect2((w - 390.0 * s1) * 0.5, minf(0.0, story_h - 374.0 * s1) + top * 0.5, 390.0 * s1, 374.0 * s1), 0.0 if s1 >= 0.999 else 0.14)
 	_main_story_bg.call("glow", AmbientParticlesScript.COLORS[0], Rect2(60.0, 0.0, 280.0, story_h * 0.8), 0.0)
-	_main_story_bg.call("fades", Color("#1A1005"), 0.0, 100.0 + top, story_h - 178.0, story_h - 82.0, 0.9, 0.85)
+	_main_story_bg.call("fades", Color("#1A1005"), 30.0 + top, 128.0 + top, story_h - 178.0, story_h - 82.0, 0.9, 0.96)
 
 	Kit.place(_main_free_bg, 0.0, free_top, w, free_h)
 	var s2: float = _cover_scale(free_h / 346.0)
@@ -409,7 +410,7 @@ func _layout_main(w: float, h: float, top: float, bottom: float) -> void:
 	_main_extra_bg.call("param", "veil_color", Color("#0A1626B8"))
 	_main_extra_bg.call("param", "cut_top", SLOPE * Kit.U)
 
-	Kit.place(_main_title, 20.0, 18.0 + top, w - 40.0, 40.0)
+	Kit.place(_main_title, 18.0, 13.0 + top, 142.0, 38.0)
 	Kit.place(_main_story_text, 20.0, story_h - 116.0, w - 34.0, 76.0)
 	Kit.place(_main_free_text, 20.0, extra_top - 70.0, w - 34.0, 76.0)
 	Kit.place(_main_story_tap, 0.0, 0.0, w, free_top + 26.0)

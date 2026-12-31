@@ -30,6 +30,7 @@ const AudioManagerScript = preload("res://core/audio_manager.gd")
 const FreeModeStateScript = preload("res://core/free_mode/free_mode_state.gd")
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
+const BrandMarkScript = preload("res://scenes/ui/kit/brand_mark.gd")
 const IconRegistryScript = preload("res://scenes/theme/icon_registry.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 const WorldMapScene = preload("res://scenes/map/world_map_25d.tscn")
@@ -567,7 +568,7 @@ func _build_shell() -> void:
 	_free_mode_select.visible = false
 	_free_mode_select.start_free_mode_requested.connect(func(cid: String, with_prologue: bool) -> void:
 		if with_prologue: _on_start_free_mode(cid, true)
-		else: _load_then(_on_start_free_mode.bind(cid, false), _country_year(cid, "2026"), "Preparando o mapa")
+		else: _load_then(_on_start_free_mode.bind(cid, false), _country_year(cid, "2026"), "Preparando o mapa", BrandMarkScript.FREE_MODE_LOOK)
 	)
 	_free_mode_select.back_requested.connect(_show_title_screen)
 	add_child(_free_mode_select)
@@ -577,10 +578,13 @@ func _build_shell() -> void:
 		await get_tree().process_frame
 	_title_screen = TitleScreenScript.new()
 	_title_screen.name = "TitleScreen"
-	_title_screen.continue_career_requested.connect(func() -> void: _load_then(_on_continue_save, SavesScreenScript.save_title(SaveManagerScript.peek_save_summary(catalog)), "Abrindo a partida"))
+	_title_screen.continue_career_requested.connect(func() -> void:
+		var saved: Dictionary = SaveManagerScript.peek_save_summary(catalog)
+		_load_then(_on_continue_save, SavesScreenScript.save_title(saved), "Abrindo a partida", clampi(int(saved.get("era", 1)), 1, 3))
+	)
 	_title_screen.new_career_requested.connect(_on_new_career_requested)
 	_title_screen.free_mode_requested.connect(_show_free_mode_select)
-	_title_screen.continue_free_mode_requested.connect(func() -> void: _load_then(_on_continue_free_mode, SavesScreenScript.save_title(FreeModeStateScript.peek_save_summary()), "Abrindo a partida"))
+	_title_screen.continue_free_mode_requested.connect(func() -> void: _load_then(_on_continue_free_mode, SavesScreenScript.save_title(FreeModeStateScript.peek_save_summary()), "Abrindo a partida", BrandMarkScript.FREE_MODE_LOOK))
 	_title_screen.saves_requested.connect(_open_saves_screen)
 	_title_screen.weekly_challenge_requested.connect(_open_weekly_challenge_modal)
 	_title_screen.legacy_hall_requested.connect(_open_legacy_hall_modal)
@@ -779,14 +783,14 @@ func _close_opening() -> void:
 
 ## Mostra a tela cheia de carregamento enquanto a partida é montada.
 ## Sem tela (testes), monta direto.
-func _load_then(work: Callable, title: String, status: String) -> void:
+func _load_then(work: Callable, title: String, status: String, look: int = 1) -> void:
 	if DisplayServer.get_name() == "headless" or _loading_screen == null:
 		work.call()
 		return
 	if _loading_busy:
 		return
 	_loading_busy = true
-	_loading_screen.call("open_full", title, status)
+	_loading_screen.call("open_full", title, status, -1, look)
 	_loading_screen.call("set_progress", 0.35)
 	for _i: int in range(14):
 		await get_tree().process_frame

@@ -76,9 +76,15 @@ func _rebuild() -> void:
 			_topic("Criação e desenvolvimento", TitleScreenScript.DEVELOPER_CREDITS.replace("Desenvolvido por ", ""))
 			_topic("Motor do jogo", "Godot Engine")
 		_:
-			header("Projeto Holloway", "", close_modal)
+			header("Sobre", "", close_modal)
 			(body.find_child("PageBackButton", true, false) as Button).name = "CloseAboutLicensesButton"
-			var ver: Label = kit.note("Versão %s" % TitleScreenScript.APP_VERSION_LABEL.trim_prefix("v"), 15.0)
+			body.add_child(kit.gap(10.0))
+			var logo: TextureRect = BrandMarkScript.picture("logo_flat", 150.0)
+			logo.name = "AboutLogo"
+			logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			body.add_child(logo)
+			body.add_child(kit.gap(12.0))
+			var ver: Label = kit.note("Projeto Holloway, versão %s" % TitleScreenScript.APP_VERSION_LABEL.trim_prefix("v"), 15.0)
 			ver.name = "AppVersionLabel"
 			body.add_child(ver)
 			_topic("Privacidade", "O jogo funciona sem internet, não tem anúncios e não coleta nenhum dado seu.")

@@ -8,6 +8,7 @@ signal finished()
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const AboutLicensesModalScript = preload("res://scenes/ui/about_licenses_modal.gd")
+const BrandMarkScript = preload("res://scenes/ui/kit/brand_mark.gd")
 const EraKitScript = preload("res://scenes/ui/kit/era_kit.gd")
 
 const MAP_PATH: String = "res://assets/map/world_base_neutral.png"
@@ -268,8 +269,11 @@ func _build_credits(record: Dictionary, era: int) -> void:
 		_credits.remove_child(ch)
 		ch.queue_free()
 	var disp_f: Font = HollowayThemeScript.get_font_display(era)
-	_add_credit("Projeto Holloway", 72, INK, disp_f, 0)
-	_add_credit("%s, de 1938 a %s" % [str(record.get("country_name", "")), str(record.get("ended_at_date", ""))], 32, MUTED, null, 6)
+	var logo: TextureRect = BrandMarkScript.picture("logo_flat", 220.0)
+	logo.name = "CreditsLogo"
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_credits.add_child(logo)
+	_add_credit("%s, de 1938 a %s" % [str(record.get("country_name", "")), str(record.get("ended_at_date", ""))], 32, MUTED, null, 40)
 	_add_credit("%d turnos no comando" % int(record.get("total_turns", 0)), 32, MUTED, null, 0)
 
 	_add_credit("Criado e desenvolvido por", 28, MUTED, null, 150)

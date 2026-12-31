@@ -197,7 +197,13 @@ func _build_result() -> void:
 	body.add_child(kit.note(str(_session.get("year_label", "")) if mid else ("Janeiro de 2026" if _free_mode_2026 else "Janeiro de 1938"), 15.0))
 	var big: Label = kit.head("%.0f%%" % votes, 112.0, kit.accent)
 	big.name = "ResultVotes"
-	body.add_child(big)
+	big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var top: HBoxContainer = kit.hbox(8.0)
+	top.add_child(big)
+	var seal: TextureRect = BrandMarkScript.seal(BrandMarkScript.FREE_MODE_LOOK if _free_mode_2026 else _get_theme_era(), 132.0)
+	seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(seal)
+	body.add_child(top)
 	body.add_child(kit.body("dos votos. Você venceu." if won else "dos votos. Você governa em coalizão.", 16.0, kit.muted))
 	body.add_child(kit.gap(24.0))
 	var t: Label = kit.head("Mais um mandato" if mid else "Agora o governo é seu", 30.0)

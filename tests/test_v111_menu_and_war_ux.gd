@@ -34,7 +34,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	host.add_child(ts)
 	await tree.process_frame
 
-	t.assert_eq(TitleScreenScript.APP_VERSION_LABEL, "v1.2.0", "Versão oficial deve ser v1.2.0")
+	t.assert_eq(TitleScreenScript.APP_VERSION_LABEL, "v1.2.1", "Versão oficial deve ser v1.2.1")
 	t.assert_eq(TitleScreenScript.DEVELOPER_CREDITS, "Desenvolvido por Alexandre Hackbardt Bolsoni", "Crédito oficial do desenvolvedor deve ser Alexandre Hackbardt Bolsoni")
 
 	# Três menus: principal, Modo História e Modo Livre, cada um em sua página.

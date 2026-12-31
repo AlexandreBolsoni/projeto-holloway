@@ -4,12 +4,14 @@ extends Control
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 const Kit = preload("res://scenes/ui/kit/layout_kit.gd")
+const BrandMarkScript = preload("res://scenes/ui/kit/brand_mark.gd")
 const SceneBackdropScript = preload("res://scenes/ui/kit/scene_backdrop.gd")
 const AmbientParticlesScript = preload("res://scenes/ui/kit/ambient_particles.gd")
 const MiniLoaderScript = preload("res://scenes/ui/kit/mini_loader.gd")
 
 const SCENES: Array[String] = ["ltank1", "lship1", "laircraft1"]
 const BG: Color = Color("#120B04")
+const LOGO_W: float = 190.0
 const TIPS: Array[String] = [
 	"Toda crise grave avisa dois turnos antes. Use esse tempo.",
 	"Na oficina, os engenheiros dizem o que está sobrando e o que falta.",
@@ -23,6 +25,7 @@ var _bg: TextureRect
 var _bar_fill: ColorRect
 var _bar_back: ColorRect
 var _title: Label
+var _logo: TextureRect
 var _status: Label
 var _tip: Label
 var _popup: ColorRect
@@ -58,6 +61,9 @@ func _build_full() -> void:
 	var p: Control = AmbientParticlesScript.new(0)
 	p.name = "Particles"
 	_full.add_child(p)
+	_logo = BrandMarkScript.picture("logo_stacked_1", LOGO_W)
+	_logo.name = "LoadingLogo"
+	_full.add_child(_logo)
 	_bar_back = Kit.rule(Color(1, 1, 1, 0.2), 3.0)
 	_full.add_child(_bar_back)
 	_bar_fill = Kit.rule(Color("#DDB04E"), 3.0)
@@ -110,10 +116,12 @@ func _layout() -> void:
 	var w: float = size.x / Kit.U
 	var base_y: float = h - 218.0
 	var fit: float = minf(1.0, h / 844.0)
+	var logo_top: float = 34.0 + HollowayThemeScript.get_safe_area_top_inset(size.y) / Kit.U
 	_bg.call("place_image", Rect2((w - 390.0 * fit) * 0.5, (h - 844.0 * fit) * 0.35, 390.0 * fit, 844.0 * fit), 0.0 if fit >= 0.999 else 0.12)
-	_bg.call("fades", BG, -2.0, -1.0, h - 330.0, h - 125.0, 0.95)
+	_bg.call("fades", BG, logo_top + 60.0, logo_top + LOGO_W * 0.911 + 110.0, h - 330.0, h - 125.0, 0.95, 0.94)
 	_bg.call("glow", AmbientParticlesScript.COLORS[0], Rect2(30.0, 60.0, 330.0, 420.0), 0.0, 80.0, 0.12)
 	(_full.get_node("Particles") as Control).call("set_area", Rect2(Vector2.ZERO, size))
+	Kit.place(_logo, (w - LOGO_W) * 0.5, logo_top, LOGO_W, LOGO_W * 0.911)
 	Kit.place(_bar_back, 30.0, base_y, w - 60.0, 3.0)
 	_bar_fill.position = _bar_back.position
 	Kit.place(_title, 30.0, base_y + 16.0, w - 60.0, 54.0)
@@ -122,8 +130,9 @@ func _layout() -> void:
 	_sync_bar()
 
 
-## Abre a tela cheia.
-func open_full(title: String, status: String, scene: int = -1) -> void:
+## Abre a tela cheia. look: era da partida, ou o Modo Livre, para o metal da logo.
+func open_full(title: String, status: String, scene: int = -1, look: int = 1) -> void:
+	BrandMarkScript.set_asset(_logo, "logo_stacked_%d" % clampi(look, 1, BrandMarkScript.FREE_MODE_LOOK))
 	_scene_index = scene if scene >= 0 else randi() % SCENES.size()
 	_bg.call("set_image", "res://assets/menu/boot/%s.webp" % SCENES[_scene_index])
 	_title.text = title
@@ -164,6 +173,7 @@ func close() -> void:
 	visible = false
 	_popup.visible = false
 	_bg.call("release")
+	_logo.texture = null
 
 
 func _process(delta: float) -> void:

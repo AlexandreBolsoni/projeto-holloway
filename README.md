@@ -38,7 +38,13 @@
 
 ---
 
-## ✨ Novidades da v1.2.0
+## ✨ Novidades da v1.2.1
+
+- **Ícone novo:** o selo do governo em desenho chapado, com o H formado por uma coluna e um míssil. Acompanha as cores do celular nos aparelhos com ícone temático.
+- **Logo nova** na abertura, no menu, nos créditos e no carregamento, com uma versão para cada época e outra para o Modo Livre.
+- **Selo do governo** na posse, no relatório do turno, nas decisões de crise e nos finais com vitória.
+
+### Da v1.2.0
 
 - **Visual novo em todas as telas:** menus, mapa, gabinete, país, oficina e configurações redesenhados, sempre no escuro, com uma cor para cada época.
 - **Mapa novo:** de longe, só ícones; de perto, bases desenhadas vistas de cima, com hangares, pistas e portos, e zoom até três vezes mais próximo.
@@ -254,7 +260,7 @@ python projeto-holloway/tools/verify_release_bundle.py "projeto-holloway/builds/
 
 <div align="center">
 
-**PROJETO HOLLOWAY · v1.2.0**  
+**PROJETO HOLLOWAY · v1.2.1**  
 Desenvolvido por **Alexandre Hackbardt Bolsoni**
 
 *Estratégia geopolítica, economia nacional e engenharia modular 3D — 100% offline na palma da mão.*

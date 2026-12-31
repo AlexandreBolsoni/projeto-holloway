@@ -9,6 +9,7 @@ signal export_empire_summary_requested()
 
 const ResourceCacheScript = preload("res://core/resource_cache.gd")
 const ART_H: float = 250.0
+const SEAL_W: float = 116.0
 
 var _export_status: Label
 
@@ -82,8 +83,8 @@ func show_ending(record: Dictionary, era: int = 3, legacy_result: Dictionary = {
 	show_page()
 
 
-## Imagem da era, com as bordas sumindo no fundo da tela.
-func _art(e: int) -> Control:
+## Imagem da era, com as bordas sumindo no fundo da tela e o selo da nação na frente.
+func _art(e: int, look: int = 0) -> Control:
 	var box: Control = Control.new()
 	box.clip_contents = true
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -120,6 +121,14 @@ func _art(e: int) -> Control:
 			3:
 				f.anchor_left = 0.8
 		box.add_child(f)
+	var side_px: float = SEAL_W * Kit.U
+	var seal: TextureRect = BrandMarkScript.seal(look if look > 0 else e, SEAL_W)
+	seal.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	seal.offset_left = -side_px
+	seal.offset_right = 0.0
+	seal.offset_top = -side_px * 1.04
+	seal.offset_bottom = -side_px * 0.04
+	box.add_child(seal)
 	return box
 
 

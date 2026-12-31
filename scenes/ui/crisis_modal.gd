@@ -38,6 +38,7 @@ const SPECIAL_EFFECTS: Dictionary = {
 	"betray_bloc": ["Sai do bloco", -1], "open_hostile_war": ["Começa uma guerra", -1], "open_war_aggressor": ["Guerra contra o agressor", -1],
 	"impose_aggressor_embargo": ["Embargo comercial", -1], "escort_patrol_bonus": ["Escolta naval", 1]
 }
+const SEALED_MODES: Array[String] = ["crisis", "random_event", "storylet", "occupation"]
 const STANCES: Dictionary = {"allied": "Aliado", "friendly": "Amigável", "tense": "Tenso", "hostile": "Hostil"}
 
 var _current_id: String = ""
@@ -79,6 +80,10 @@ func _heading(kicker: String, title: String, text: String, side: String = "") ->
 
 
 func _finish_event(sfx: String) -> void:
+	# Só o que o seu governo decide leva o selo; propostas de fora, não.
+	if _modal_mode in SEALED_MODES:
+		body.add_child(kit.gap(14.0))
+		body.add_child(BrandMarkScript.stamp(kit.era, 104.0))
 	finish()
 	if _audio_mgr != null:
 		_audio_mgr.call("play_sfx", sfx)

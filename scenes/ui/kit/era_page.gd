@@ -4,6 +4,7 @@ extends Control
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 const Kit = preload("res://scenes/ui/kit/layout_kit.gd")
+const BrandMarkScript = preload("res://scenes/ui/kit/brand_mark.gd")
 const EraKitScript = preload("res://scenes/ui/kit/era_kit.gd")
 const UIFxScript = preload("res://scenes/ui/ui_fx.gd")
 const CurrencyFormatterScript = preload("res://core/currency_formatter.gd")

@@ -9,6 +9,7 @@ signal finished()
 
 const HollowayThemeScript = preload("res://scenes/theme/holloway_theme.gd")
 const Kit = preload("res://scenes/ui/kit/layout_kit.gd")
+const BrandMarkScript = preload("res://scenes/ui/kit/brand_mark.gd")
 const SceneBackdropScript = preload("res://scenes/ui/kit/scene_backdrop.gd")
 const AmbientParticlesScript = preload("res://scenes/ui/kit/ambient_particles.gd")
 const AudioManagerScript = preload("res://core/audio_manager.gd")
@@ -170,9 +171,8 @@ func _build_final() -> void:
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_final.add_child(shade)
-	var t: Label = Kit.label("Projeto Holloway", 57.0, PAPER, Kit.font_menu())
+	var t: TextureRect = BrandMarkScript.picture("logo_letter_1", 350.0)
 	t.name = "FinalTitle"
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_final.add_child(t)
 	var e: Label = Kit.label("Toque para entrar", 23.0, Color("#FFC867"), Kit.font_menu())
 	e.name = "FinalEnter"
@@ -226,7 +226,7 @@ func _layout() -> void:
 	_flame.pivot_offset = FLAME_AT * k2 * Kit.U
 	(_final.get_node("Particles") as Control).call("set_area", Rect2(Vector2.ZERO, size))
 	Kit.place(_final.get_node("Shade") as Control, 0.0, h - 330.0, w, 330.0)
-	Kit.place(_final.get_node("FinalTitle") as Control, 0.0, h - 188.0, w, 66.0)
+	Kit.place(_final.get_node("FinalTitle") as Control, (w - 350.0) * 0.5, h - 222.0, 350.0, 94.0)
 	Kit.place(_final.get_node("FinalEnter") as Control, 0.0, h - 112.0, w, 40.0)
 	Kit.place(_bar_back, 60.0, h - 62.0, w - 120.0, 3.0)
 	_bar_fill.position = _bar_back.position

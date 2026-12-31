@@ -11,6 +11,8 @@ const GameStateScript = preload("res://core/game_state.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
 const FreeModeStateScript = preload("res://core/free_mode/free_mode_state.gd")
 const AudioManagerScript = preload("res://core/audio_manager.gd")
+const BrandMarkScript = preload("res://scenes/ui/kit/brand_mark.gd")
+const LoadingScreenScript = preload("res://scenes/ui/loading_screen.gd")
 
 
 static func run(t: RefCounted, tree: SceneTree) -> void:
@@ -21,6 +23,8 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 		FileAccess.file_exists("res://docs/STORE_COMPLIANCE_BIBLE.md"),
 		"docs/STORE_COMPLIANCE_BIBLE.md deve existir no repositório"
 	)
+
+	_test_brand(t, tree)
 
 	# -------------------------------------------------------------------------
 	# 2. ABOUT & LICENSES MODAL (CREDITOS, LICENCAS OPEN SOURCE, PRIVACIDADE, TIPOGRAFIA >= 22px, ZERO SCROLLBARS/EMOJIS)
@@ -58,7 +62,7 @@ static func run(t: RefCounted, tree: SceneTree) -> void:
 	var joined_text: String = "\n".join(PackedStringArray(audit["all_text"] as Array))
 	for required_token: String in [
 		"PROJETO HOLLOWAY",
-		"1.2.0",
+		"1.2.1",
 		"Alexandre Hackbardt Bolsoni",
 		"Godot Engine",
 		"MIT",
@@ -411,3 +415,30 @@ static func _check_file_hygiene(file_path: String, ext: String, issues: Array[St
 				issues.append("BETA:%s:%d" % [file_path, li + 1])
 			if not allow_template_file and re_raw_placeholder.search(lit) != null:
 				issues.append("RAW_PLACEHOLDER:%s:%d:%s" % [file_path, li + 1, lit])
+
+
+## Ícone, logos e selo: tudo que as telas pedem existe, e o ícone tem as camadas do Android.
+static func _test_brand(t: RefCounted, tree: SceneTree) -> void:
+	for item: Array in [["icon", 512], ["icon_192", 192], ["icon_foreground", 432], ["icon_background", 432], ["icon_monochrome", 432], ["icon_splash", 432]]:
+		var tex: Texture2D = load("res://assets/%s.png" % str(item[0])) as Texture2D
+		t.assert_true(tex != null and tex.get_width() == int(item[1]) and tex.get_height() == int(item[1]), "Ícone %s deve ser quadrado de %d px" % [str(item[0]), int(item[1])])
+	var presets: String = FileAccess.get_file_as_string("res://export_presets.cfg")
+	if not presets.is_empty():
+		for layer: String in ["foreground", "background", "monochrome"]:
+			t.assert_true(presets.contains("adaptive_%s_432x432=\"res://assets/icon_%s.png\"" % [layer, layer]), "O APK deve levar a camada %s do ícone" % layer)
+	for asset: String in ["logo_letter_1", "logo_flat", "logo_flat_wide"]:
+		var pic: TextureRect = BrandMarkScript.picture(asset, 100.0)
+		t.assert_true(pic.texture != null, "Logo %s deve existir" % asset)
+		pic.free()
+	var loading: Control = LoadingScreenScript.new()
+	tree.root.add_child(loading)
+	for look: int in [1, 2, 3, BrandMarkScript.FREE_MODE_LOOK]:
+		var mark: TextureRect = BrandMarkScript.seal(look, 50.0)
+		t.assert_true(mark.texture != null, "Selo %d deve existir" % look)
+		mark.free()
+		loading.call("open_full", "Brasil", "Abrindo", 0, look)
+		var logo: TextureRect = loading.find_child("LoadingLogo", true, false) as TextureRect
+		t.assert_true(logo.texture != null and logo.texture.resource_path.ends_with("logo_stacked_%d.webp" % look), "O carregamento deve mostrar a logo da era %d" % look)
+	loading.call("close")
+	t.assert_true((loading.find_child("LoadingLogo", true, false) as TextureRect).texture == null, "Fechar o carregamento deve soltar a logo da memória")
+	loading.queue_free()

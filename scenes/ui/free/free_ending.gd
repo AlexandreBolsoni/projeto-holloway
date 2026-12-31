@@ -17,7 +17,7 @@ func show_free_ending(ending: Dictionary, legacy: Dictionary, total_territories:
 	body.add_child(t)
 	body.add_child(kit.note(FreeTextScript.tidy(str(ending.get("subtitle", ""))), 15.0))
 	if won:
-		body.add_child(_art(3))
+		body.add_child(_art(3, BrandMarkScript.FREE_MODE_LOOK))
 	else:
 		body.add_child(kit.gap(12.0))
 	var story: Label = kit.body(plain(FreeTextScript.tidy(str(ending.get("narrative", "")))), 16.0)
